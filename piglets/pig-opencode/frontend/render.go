@@ -1033,8 +1033,18 @@ func renderEditorWithCursor(text string, cursorUTF16, width, maxRows int, fg, bg
 			i += sz
 			continue
 		}
-		rw := runeWidth(r)
-		if rw == 0 {
+		if r == '\r' {
+			i += sz
+			continue
+		}
+		disp := string(r)
+		if r == '\t' {
+			disp = "    "
+		} else if r < 0x20 || (r >= 0x7f && r <= 0x9f) {
+			disp = fmt.Sprintf("\\x%02x", r)
+		}
+		rw := visibleWidth(disp)
+		if rw <= 0 {
 			rw = 1
 		}
 		if curW+rw > width && curW > 0 {
@@ -1044,7 +1054,7 @@ func renderEditorWithCursor(text string, cursorUTF16, width, maxRows int, fg, bg
 			cursorRow = len(lines)
 			placedCursor = true
 		}
-		curLine = append(curLine, cell{ch: string(r), w: rw, cursor: isCur})
+		curLine = append(curLine, cell{ch: disp, w: rw, cursor: isCur})
 		curW += rw
 		i += sz
 	}
@@ -1421,7 +1431,7 @@ func (s *session) renderMarkdownBodyLocked(text string, width int) []string {
 			out = append(out, bar+bgHex(bg)+" "+ansiReset+padRightBg(hdr, bg, innerW))
 		}
 		for _, cl := range codeBuf {
-			styled := s.highlightCodeLineLocked(cl, fenceLang, bg)
+			styled := s.highlightCodeLineLocked(sanitizeTerminalLine(cl), fenceLang, bg)
 			out = append(out, bar+bgHex(bg)+" "+ansiReset+padRightBg(styled, bg, innerW))
 		}
 		codeBuf = codeBuf[:0]
@@ -1945,10 +1955,11 @@ func (s *session) renderToolCardLocked(card fe.ToolCard, width int) []string {
 	}
 	renderDiffLines := func(diffText string) []string {
 		var diffOut []string
-		for i, dl := range strings.Split(strings.TrimRight(diffText, "\n"), "\n") {
+		for i, rawDL := range strings.Split(strings.TrimRight(strings.ReplaceAll(diffText, "\r\n", "\n"), "\n"), "\n") {
 			if i >= 16 && !card.Expanded {
 				break
 			}
+			dl := sanitizeTerminalLine(rawDL)
 			switch {
 			case strings.HasPrefix(dl, "@@"):
 				diffOut = append(diffOut, row(fgHex(s.theme.Info)+bgHex(bg)+dl+ansiReset))
@@ -1972,7 +1983,7 @@ func (s *session) renderToolCardLocked(card fe.ToolCard, width int) []string {
 		}
 		out = append(out, row(fgHex(s.theme.Primary)+bgHex(bg)+"$ "+fgHex(s.theme.Text)+cmd+ansiReset))
 		if card.Output != "" {
-			lines := strings.Split(strings.TrimRight(card.Output, "\n"), "\n")
+			lines := strings.Split(strings.TrimRight(strings.ReplaceAll(card.Output, "\r\n", "\n"), "\n"), "\n")
 			limit := 10
 			if card.Expanded && len(lines) > limit {
 				limit = len(lines)
@@ -1982,7 +1993,7 @@ func (s *session) renderToolCardLocked(card fe.ToolCard, width int) []string {
 					out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("… %d more lines", len(lines)-limit)+ansiReset))
 					break
 				}
-				out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+l+ansiReset))
+				out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+sanitizeTerminalLine(l)+ansiReset))
 			}
 		}
 	case "edit":
@@ -2024,7 +2035,7 @@ func (s *session) renderToolCardLocked(card fe.ToolCard, width int) []string {
 		}
 		out = append(out, row(fgHex(s.theme.Accent)+bgHex(bg)+hdr+ansiReset))
 		if card.Output != "" {
-			lines := strings.Split(strings.TrimRight(card.Output, "\n"), "\n")
+			lines := strings.Split(strings.TrimRight(strings.ReplaceAll(card.Output, "\r\n", "\n"), "\n"), "\n")
 			limit := 8
 			if card.Expanded && len(lines) > limit {
 				limit = len(lines)
@@ -2034,14 +2045,14 @@ func (s *session) renderToolCardLocked(card fe.ToolCard, width int) []string {
 					out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("… %d more lines", len(lines)-limit)+ansiReset))
 					break
 				}
-				out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+l+ansiReset))
+				out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+sanitizeTerminalLine(l)+ansiReset))
 			}
 		}
 	case "todowrite":
 		out = append(out, row(fgHex(s.theme.Primary)+bgHex(bg)+"# Todos"+ansiReset))
 		if card.Output != "" {
-			for _, tl := range strings.Split(strings.TrimSpace(card.Output), "\n") {
-				out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+tl+ansiReset))
+			for _, tl := range strings.Split(strings.TrimSpace(strings.ReplaceAll(card.Output, "\r\n", "\n")), "\n") {
+				out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+sanitizeTerminalLine(tl)+ansiReset))
 			}
 		}
 	default:
@@ -2382,3 +2393,24 @@ func truncateLeft(s string, maxCols int) string {
 
 // Keep utf16 import used for UTF-16 helpers if needed by tests.
 var _ = utf16.Encode
+
+// sanitizeTerminalLine replaces tabs with 4 spaces, drops CR, and escapes C0/C1
+// control bytes (including ESC) so untrusted tool output, diffs, and code blocks
+// cannot inject escape sequences or corrupt frame width.
+func sanitizeTerminalLine(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	for _, r := range s {
+		switch {
+		case r == '\t':
+			b.WriteString("    ")
+		case r == '\r':
+			continue
+		case r < 0x20 || (r >= 0x7f && r <= 0x9f):
+			fmt.Fprintf(&b, "\\x%02x", r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}

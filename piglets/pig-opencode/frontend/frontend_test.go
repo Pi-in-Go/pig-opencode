@@ -1216,3 +1216,59 @@ func TestBorderlessModalsAndSoftWrappedComposer(t *testing.T) {
 		t.Fatalf("expected borderless modal header + ▌ selection indicator, got:\n%s", modalPlain)
 	}
 }
+
+func TestRenderSanitizesTabsAndControlBytes(t *testing.T) {
+	out := &syncBuffer{}
+	s, err := Frontend().Open(fe.Env{
+		Out:     out,
+		Columns: 60,
+		Getenv:  func(string) string { return "" },
+	})
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+	sess := s.(*session)
+	sess.mu.Lock()
+	sess.cols = 60
+	sess.rows = 30
+	sess.mu.Unlock()
+
+	if err := s.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "t1", Index: 0, Node: fe.ToolCard{
+				Name: "shell", Header: "$ echo", Status: fe.ToolDone, Expanded: true,
+				Output: "\tindented\t\x1b[31mINJECTED\x1b[0m\r\n",
+			}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "t2", Index: 1, Node: fe.ToolCard{
+				Name: "edit", Header: "edit a.go", Status: fe.ToolDone,
+				Diff: &fe.Diff{Path: "a.go", Text: "+\treturn\t\x1b[2Jbad\r\n"},
+			}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "m1", Index: 2, Node: fe.MarkdownText{
+				Role: fe.RoleAssistant,
+				Text: "```go\n\tfunc f() { _ = \"\x1b[31mred\" }\n```",
+			}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "ed", Index: 0, Node: fe.Editor{
+				Text: "hello\t\x1bworld", Cursor: 5,
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+
+	sess.mu.Lock()
+	lines := sess.composeFrameLocked(60, 30)
+	sess.mu.Unlock()
+	for i, ln := range lines {
+		if strings.ContainsRune(ln, '\t') {
+			t.Fatalf("row %d contains raw tab: %q", i, ln)
+		}
+		if w := visibleWidth(ln); w > 60 {
+			t.Fatalf("row %d width = %d > 60: %q", i, w, stripANSI(ln))
+		}
+	}
+	joined := stripANSI(strings.Join(lines, "\n"))
+	if !strings.Contains(joined, "\\x1b") {
+		t.Fatalf("expected escaped \\x1b control byte in rendered output:\n%s", joined)
+	}
+}

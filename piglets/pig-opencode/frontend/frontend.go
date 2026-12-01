@@ -49,13 +49,17 @@ func (f *opencodeFrontend) Open(env fe.Env) (fe.Session, error) {
 	}
 	cols := env.Columns
 	rows := 24
-	if c, r, ok := queryTerminalSize(); ok {
-		if c > 0 {
-			cols = c
+	if cols <= 0 {
+		if c, r, ok := queryTerminalSize(); ok {
+			if c > 0 {
+				cols = c
+			}
+			if r > 0 {
+				rows = r
+			}
 		}
-		if r > 0 {
-			rows = r
-		}
+	} else if _, r, ok := queryTerminalSize(); ok && r > 0 && env.Getenv == nil {
+		rows = r
 	}
 	if cols <= 0 {
 		cols = 80
