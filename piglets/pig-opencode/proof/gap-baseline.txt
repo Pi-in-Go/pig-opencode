@@ -1,0 +1,2 @@
+# Shrink-only gap baseline (managed by porter portmap --update-baseline)
+cmd:/terminal

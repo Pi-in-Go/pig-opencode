@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PIG_COMMIT: '3a5a35ae8ae17f89288fbcc2fc5ed3397357e7ee' # PiG v0.9.0
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Check out PiG v0.9.0
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: MichaelKinsy/PiG
+          ref: ${{ env.PIG_COMMIT }}
+          path: .pig-src
+          persist-credentials: false
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: .pig-src/.go-version
+          cache-dependency-path: '**/go.sum'
+
+      - name: Check gofmt
+        run: |
+          set -euo pipefail
+          unformatted=$(gofmt -l components piglets)
+          if [ -n "$unformatted" ]; then
+            echo "Unformatted Go files:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet and test Go modules (-race)
+        run: |
+          set -euo pipefail
+          WORK_DIR=$(mktemp -d)
+          cat > "$WORK_DIR/go.work" <<EOF
+          go 1.26.0
+          use (
+            $PWD/components/pig-opencode/extensions/pig-opencode
+            $PWD/piglets/pig-opencode/frontend
+          )
+          replace github.com/MichaelKinsy/PiG/extensions/sdk => $PWD/.pig-src/extensions/sdk
+          EOF
+          GOWORK="$WORK_DIR/go.work" go -C components/pig-opencode/extensions/pig-opencode vet ./...
+          GOWORK="$WORK_DIR/go.work" go -C components/pig-opencode/extensions/pig-opencode test -count=1 -race ./...
+          GOWORK="$WORK_DIR/go.work" go -C piglets/pig-opencode/frontend vet ./...
+          GOWORK="$WORK_DIR/go.work" go -C piglets/pig-opencode/frontend test -count=1 -race ./...
+          GOOS=windows GOWORK="$WORK_DIR/go.work" go -C piglets/pig-opencode/frontend vet ./...
+
+      - name: Build PiG v0.9.0
+        run: |
+          set -euo pipefail
+          mkdir -p .pig-bin
+          go -C .pig-src build -trimpath -o ../.pig-bin/pig ./cmd/pig
+
+      - name: Stage and validate Piglet manifest
+        env:
+          PIG_HOME: ${{ runner.temp }}/pig-home
+          PIG_SOURCE_ROOT: ${{ github.workspace }}/.pig-src
+        run: |
+          set -euo pipefail
+          rm -rf dist/staged
+          mkdir -p dist/staged/piglets/pig-opencode/packages
+          cp -R piglets/pig-opencode/. dist/staged/piglets/pig-opencode/
+          cp -R components/pig-opencode dist/staged/piglets/pig-opencode/packages/pig-opencode
+          sed 's|local:\.\./\.\./components/pig-opencode|local:./packages/pig-opencode|g' \
+            piglets/pig-opencode/piglet.yaml > dist/staged/piglets/pig-opencode/piglet.yaml
+          ./.pig-bin/pig piglet validate dist/staged/piglets/pig-opencode/piglet.yaml
+
+      - name: Build fused Piglet binary (linux/amd64)
+        env:
+          PIG_HOME: ${{ runner.temp }}/pig-home
+          PIG_SOURCE_ROOT: ${{ github.workspace }}/.pig-src
+        run: |
+          set -euo pipefail
+          ./.pig-bin/pig piglet build dist/staged/piglets/pig-opencode/piglet.yaml \
+            --format binary \
+            --targets linux/amd64 \
+            --out dist/pig-opencode
+          ls -lh dist/pig-opencode

@@ -1,0 +1,18 @@
+{
+  "origin": "original",
+  "authors": ["Michael Kinsy"],
+  "license": "MIT",
+  "licenseFile": "../../LICENSE",
+  "upstreams": [],
+  "dependencies": [
+    {
+      "name": "opencode",
+      "authors": ["Anomaly"],
+      "url": "https://github.com/anomalyco/opencode",
+      "revision": "4e517ca4987fd57daffef1b47dd16c31c165b114",
+      "license": "MIT",
+      "licenseFile": "licenses/opencode-LICENSE",
+      "attributionFile": "CREDITS.md"
+    }
+  ]
+}
