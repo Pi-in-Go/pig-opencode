@@ -194,6 +194,8 @@ type session struct {
 	// Interactive UX state.
 	sidebarHidden   bool
 	leaderPending   bool
+	lastFrameTheme  string
+	lastStatusTheme string
 	detailsExpanded bool
 	scrollOffset    int
 	maxScroll       int
@@ -383,6 +385,8 @@ func (s *session) HandleInput(data string) bool {
 			sendCmd = "/editor"
 		case "g":
 			sendCmd = "/timeline"
+		case "h":
+			sendCmd = "/help"
 		case "l":
 			sendCmd = "/sessions"
 		case "m":
@@ -390,7 +394,8 @@ func (s *session) HandleInput(data string) bool {
 		case "t":
 			sendCmd = "/themes"
 		default:
-			// Unrecognized leader key: cancel leader cleanly.
+			// Unrecognized leader key: cancel leader cleanly and clear indicator.
+			_ = s.paintLocked()
 			s.mu.Unlock()
 			return true
 		}
@@ -399,6 +404,9 @@ func (s *session) HandleInput(data string) bool {
 			if ed, hasEd := s.findEditorLocked(); hasEd {
 				edLen = utf16Len(ed.Text)
 			}
+		}
+		if !repainted {
+			_ = s.paintLocked()
 		}
 		s.mu.Unlock()
 		if sendCmd != "" && s.env.Send != nil {
@@ -463,9 +471,10 @@ func (s *session) HandleInput(data string) bool {
 			return true
 		}
 	}
-	// 5. Ctrl+X: start leader chord.
+	// 5. Ctrl+X: start leader chord and repaint footer indicator.
 	if tui.MatchesKey(data, tui.Key.Ctrl("x")) {
 		s.leaderPending = true
+		_ = s.paintLocked()
 		s.mu.Unlock()
 		return true
 	}
@@ -1019,12 +1028,21 @@ func (s *session) Apply(frame fe.Frame) error {
 	if s.closed {
 		return nil
 	}
+	frameThemeChanged := false
+	var frameThemePalette ThemePalette
 	if frame.Theme != nil {
-		if frame.Theme.Name != "" {
+		key := fmt.Sprintf("%s:%v", strings.ToLower(strings.TrimSpace(frame.Theme.Name)), frame.Theme.Dark)
+		if key != s.lastFrameTheme {
+			s.lastFrameTheme = key
 			if t, ok := builtinThemes[strings.ToLower(strings.TrimSpace(frame.Theme.Name))]; ok {
-				s.theme = t
+				frameThemePalette = t
+				frameThemeChanged = true
 			} else if !frame.Theme.Dark {
-				s.theme = ResolveTheme("opencode-light")
+				frameThemePalette = ResolveTheme("opencode-light")
+				frameThemeChanged = true
+			} else if strings.EqualFold(strings.TrimSpace(frame.Theme.Name), "dark") {
+				frameThemePalette = ResolveTheme("opencode")
+				frameThemeChanged = true
 			}
 		}
 	}
@@ -1032,10 +1050,16 @@ func (s *session) Apply(frame fe.Frame) error {
 		s.applyOpLocked(op)
 	}
 	// Check if extension status specifies a theme override (opencode:theme=<name>).
-	if st := s.parseStatusesLocked(); st.theme != "" {
+	// When PiG's host theme changes via `/settings -> Theme`, let that take effect
+	// immediately unless opencode:theme also changed on the same frame.
+	st := s.parseStatusesLocked()
+	statusThemeChanged := st.theme != "" && st.theme != s.lastStatusTheme
+	if statusThemeChanged {
+		s.lastStatusTheme = st.theme
 		s.theme = ResolveTheme(st.theme)
+	} else if frameThemeChanged {
+		s.theme = frameThemePalette
 	}
-
 	// Sync Knight Rider sliding-bar spinner ticker with Working node presence
 	// (matching OpenCode v2.4.3 prompt/index.tsx interval={40}ms).
 	if _, ok := s.findWorkingLocked(); ok {

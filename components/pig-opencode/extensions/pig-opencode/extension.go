@@ -115,6 +115,12 @@ func Extension() *sdk.Extension {
 			_ = ctx.RegisterSprite(OpenCodeSpriteDefinition())
 			_ = ctx.SetLogin(OpenCodeLoginDefinition())
 			_ = ctx.AddAutocompleteProvider(alphabeticalSlashAutocompleteFactory)
+			_, _ = ctx.OnThemeChange(func(tctx sdk.Context, theme sdk.UITheme) {
+				mapped := mapHostThemeToOpenCode(theme)
+				if mapped != "" && !strings.EqualFold(mapped, state.getTheme()) {
+					state.setTheme(tctx, mapped)
+				}
+			})
 		}
 		state.publishStatus(ctx)
 		return nil, nil
@@ -403,6 +409,27 @@ func (s *runtimeState) setTheme(ctx sdk.Context, theme string) {
 	s.theme = theme
 	s.mu.Unlock()
 	s.safeSetStatus(ctx, "opencode:theme", theme)
+}
+
+// mapHostThemeToOpenCode maps PiG's host theme (e.g. from `/settings -> Theme`)
+// to an OpenCode palette name so `/settings -> Theme` updates OpenCode's rendered palette.
+func mapHostThemeToOpenCode(theme sdk.UITheme) string {
+	name := strings.ToLower(strings.TrimSpace(theme.Name))
+	if name == "" {
+		return ""
+	}
+	if canonical, ok := lookupOpenCodeTheme(name); ok {
+		return canonical
+	}
+	switch name {
+	case "light":
+		return "opencode-light"
+	case "dark":
+		return "opencode"
+	case "system", "auto":
+		return "opencode"
+	}
+	return ""
 }
 
 func (s *runtimeState) getTodos() []TodoItem {

@@ -938,7 +938,9 @@ func (s *session) renderPromptBoxLocked(width int, st opencodeStatus, footer fe.
 	// 6. Below-prompt hint row (matching OpenCode v2.4.3 prompt/index.tsx:1963-2047).
 	var leftHint, rightHint string
 	_, working := s.findWorkingLocked()
-	if working {
+	if s.leaderPending {
+		leftHint = styleFgBold(s.theme.Primary, "^X …") + " " + styleFg(s.theme.TextMuted, "leader")
+	} else if working {
 		barSpinner := renderKnightRiderSpinner(s.spinFrame, accent, s.theme.Background)
 		leftHint = " " + barSpinner + "  " + styleFg(s.theme.Text, "esc") + " " + styleFg(s.theme.TextMuted, "interrupt")
 	} else if hasFooter && footer.Cwd != "" {

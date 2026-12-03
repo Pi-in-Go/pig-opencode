@@ -1553,3 +1553,71 @@ func TestKittyKeyReleaseIgnoredAndLeaderChordWorks(t *testing.T) {
 		t.Fatalf("expected paletteOpen=false after Kitty Esc")
 	}
 }
+
+func TestLeaderChordHelpAndFooterIndicatorAndHostThemeSync(t *testing.T) {
+	out := &syncBuffer{}
+	var sent []string
+	s, err := Frontend().Open(fe.Env{
+		Out:     out,
+		Columns: 100,
+		Send:    func(text string) { sent = append(sent, text) },
+	})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+
+	if err := s.Apply(fe.Frame{
+		Theme: &fe.Theme{Name: "dark", Dark: true},
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Text: "", Cursor: 0, Sendable: true}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 1, Node: fe.Footer{
+				Model:             "gpt-5",
+				Cwd:               "/tmp/demo",
+				ExtensionStatuses: []string{"opencode:theme=opencode"},
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply initial: %v", err)
+	}
+
+	// Ctrl+X sets leaderPending and shows "^X …" in footer.
+	if !s.HandleInput("\x18") {
+		t.Fatalf("expected Ctrl+X to be handled")
+	}
+	sess := s.(*session)
+	sess.mu.Lock()
+	leaderFrame := stripANSI(strings.Join(sess.composeFrameLocked(100, 24), "\n"))
+	sess.mu.Unlock()
+	if !strings.Contains(leaderFrame, "^X …") {
+		t.Fatalf("expected ^X … leader indicator in footer while leaderPending, got:\n%s", leaderFrame)
+	}
+
+	// 'h' completes Ctrl+X h -> /help and clears leader indicator.
+	if !s.HandleInput("h") {
+		t.Fatalf("expected Ctrl+X h to be handled")
+	}
+	if len(sent) != 1 || sent[0] != "/help" {
+		t.Fatalf("expected [/help], got %v", sent)
+	}
+	sess.mu.Lock()
+	afterFrame := stripANSI(strings.Join(sess.composeFrameLocked(100, 24), "\n"))
+	sess.mu.Unlock()
+	if strings.Contains(afterFrame, "^X …") {
+		t.Fatalf("expected ^X … indicator to clear after chord completes")
+	}
+
+	// Switching host theme via /settings -> Theme (e.g. light) updates palette even when
+	// opencode:theme status has not changed yet.
+	if err := s.Apply(fe.Frame{
+		Theme: &fe.Theme{Name: "light", Dark: false},
+	}); err != nil {
+		t.Fatalf("Apply light theme: %v", err)
+	}
+	sess.mu.Lock()
+	lightBg := sess.theme.Background
+	sess.mu.Unlock()
+	if lightBg != ResolveTheme("opencode-light").Background {
+		t.Fatalf("expected opencode-light palette after host light theme change, got bg=%s", lightBg)
+	}
+}

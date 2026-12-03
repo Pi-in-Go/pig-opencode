@@ -159,7 +159,7 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 		return nil
 	})
 
-	ext.Command("themes", "Switch OpenCode theme (47 built-in themes)", s.cmdThemes)
+	ext.Command("themes", "Switch OpenCode theme (48 built-in themes)", s.cmdThemes)
 	ext.Command("models", "List or switch available models", s.cmdModels)
 	ext.Command("mcps", "List configured and registered MCP servers", func(ctx sdk.Context, _ string) error {
 		return s.cmdMCPs(ctx)
@@ -277,6 +277,25 @@ func (s *runtimeState) cmdAgents(ctx sdk.Context, args string) error {
 	return nil
 }
 
+// lookupOpenCodeTheme resolves a theme name case-insensitively against OpenCodeThemes
+// (plus built-in light/classic aliases).
+func lookupOpenCodeTheme(name string) (string, bool) {
+	key := strings.ToLower(strings.TrimSpace(name))
+	if key == "" {
+		return "", false
+	}
+	for _, t := range OpenCodeThemes {
+		if strings.EqualFold(t, key) {
+			return t, true
+		}
+	}
+	switch key {
+	case "opencode-light", "opencode-classic":
+		return key, true
+	}
+	return "", false
+}
+
 func (s *runtimeState) cmdThemes(ctx sdk.Context, args string) error {
 	target := strings.TrimSpace(args)
 	if target == "" {
@@ -299,8 +318,13 @@ func (s *runtimeState) cmdThemes(ctx sdk.Context, args string) error {
 	if target == "" {
 		return nil
 	}
-	s.setTheme(ctx, target)
-	ctx.Notify(fmt.Sprintf("Switched theme to %s", target), "info")
+	canonical, ok := lookupOpenCodeTheme(target)
+	if !ok {
+		ctx.Notify(fmt.Sprintf("Unknown theme %q — run /themes to pick from %d themes", target, len(OpenCodeThemes)), "error")
+		return nil
+	}
+	s.setTheme(ctx, canonical)
+	ctx.Notify(fmt.Sprintf("Switched theme to %s", canonical), "info")
 	return nil
 }
 
@@ -903,6 +927,12 @@ func (s *runtimeState) cmdDiff(ctx sdk.Context) error {
 	cwd := s.effectiveCwd(ctx)
 	gitCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
+	checkCmd := exec.CommandContext(gitCtx, "git", "--no-optional-locks", "rev-parse", "--is-inside-work-tree")
+	checkCmd.Dir = cwd
+	if checkOut, checkErr := checkCmd.CombinedOutput(); checkErr != nil || strings.TrimSpace(string(checkOut)) != "true" {
+		ctx.Notify("Not a git repository.", "info")
+		return nil
+	}
 	statCmd := exec.CommandContext(gitCtx, "git", "--no-optional-locks", "diff", "--stat")
 	statCmd.Dir = cwd
 	statOut, statErr := statCmd.CombinedOutput()
@@ -913,7 +943,6 @@ func (s *runtimeState) cmdDiff(ctx sdk.Context) error {
 	diffCmd := exec.CommandContext(gitCtx, "git", "--no-optional-locks", "diff")
 	diffCmd.Dir = cwd
 	diffOut, _ := diffCmd.CombinedOutput()
-
 	statText := strings.TrimSpace(string(statOut))
 	diffText := strings.TrimSpace(string(diffOut))
 	if statText == "" && diffText == "" {
@@ -994,7 +1023,7 @@ func (s *runtimeState) cmdHelp(ctx sdk.Context) error {
 		"  /speed [tier]      Toggle or set model speed tier (standard|fast)",
 		"  /stats             Show session statistics (turns, tools, tokens, cost)",
 		"  /status            Show agent, model, config, skills, MCP, modified files",
-		"  /themes [name]     Switch OpenCode theme (47 themes)",
+		"  /themes [name]     Switch OpenCode theme (48 themes)",
 		"  /thinking [level]  Cycle or set thinking level [alias: /variants]",
 		"  /timeline          Browse conversation branch timeline and jump",
 		"  /undo              Revert last turn's file edits & conversation branch",

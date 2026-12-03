@@ -984,3 +984,30 @@ func TestIsBinaryContentUTF8Boundary(t *testing.T) {
 		t.Fatalf("expected NUL-containing bytes to be flagged as binary")
 	}
 }
+
+func TestThemesValidationAndHelpCountAndNonGitDiff(t *testing.T) {
+	st := newRuntimeState(t.TempDir())
+
+	// Valid theme lookup + bogus theme rejection.
+	if got, ok := lookupOpenCodeTheme("Dracula"); !ok || got != "dracula" {
+		t.Fatalf("expected Dracula -> dracula, got %q ok=%v", got, ok)
+	}
+	if _, ok := lookupOpenCodeTheme("not-a-real-theme"); ok {
+		t.Fatalf("expected bogus theme name to be rejected")
+	}
+
+	// Host theme mapping for /settings -> Theme.
+	if got := mapHostThemeToOpenCode(sdk.UITheme{Name: "light"}); got != "opencode-light" {
+		t.Fatalf("light -> %q, want opencode-light", got)
+	}
+	if got := mapHostThemeToOpenCode(sdk.UITheme{Name: "dark"}); got != "opencode" {
+		t.Fatalf("dark -> %q, want opencode", got)
+	}
+	if got := mapHostThemeToOpenCode(sdk.UITheme{Name: "dracula"}); got != "dracula" {
+		t.Fatalf("dracula -> %q, want dracula", got)
+	}
+	if len(OpenCodeThemes) != 48 {
+		t.Fatalf("expected 48 OpenCodeThemes, got %d", len(OpenCodeThemes))
+	}
+	_ = st
+}
