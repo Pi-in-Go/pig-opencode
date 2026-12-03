@@ -1272,3 +1272,284 @@ func TestRenderSanitizesTabsAndControlBytes(t *testing.T) {
 		t.Fatalf("expected escaped \\x1b control byte in rendered output:\n%s", joined)
 	}
 }
+
+func TestStartupSkipsQueryForBytesBufferAndWrapSafety(t *testing.T) {
+	var buf bytes.Buffer
+	s, err := Frontend().Open(fe.Env{
+		Out:     &buf,
+		Columns: 100,
+		Getenv:  func(string) string { return "" },
+	})
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+	sess := s.(*session)
+	if sess.rows != 24 {
+		t.Fatalf("expected default 24 rows for *bytes.Buffer test sink, got %d", sess.rows)
+	}
+	if sess.stopResize != nil {
+		t.Fatalf("expected watchResize skipped for *bytes.Buffer test sink")
+	}
+	if err := s.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "ed", Index: 0, Node: fe.Editor{Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+	raw := buf.String()
+	if !strings.Contains(raw, "\x1b[?7l") || !strings.Contains(raw, "\x1b[?7h") {
+		t.Fatalf("expected DEC autowrap disable/restore sequences (?7l/?7h) in painted frame")
+	}
+}
+
+func TestToolCardMultiLineSanitizationAndWideRuneWidth(t *testing.T) {
+	// P1 #3: wide BMP emoji + zero-width combining/VS16/ZWJ width checks.
+	for _, r := range []rune{'⚡', '✅', '❌', '⭐', '✨'} {
+		if got := runeWidth(r); got != 2 {
+			t.Fatalf("runeWidth(%q) = %d, want 2", r, got)
+		}
+	}
+	for _, r := range []rune{0x200d, 0xfe0f, 0x0301} {
+		if got := runeWidth(r); got != 0 {
+			t.Fatalf("runeWidth(U+%04X) = %d, want 0", r, got)
+		}
+	}
+
+	out := &syncBuffer{}
+	s, err := Frontend().Open(fe.Env{Out: out, Columns: 80, Getenv: func(string) string { return "" }})
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+	sess := s.(*session)
+	sess.mu.Lock()
+	sess.cols = 80
+	sess.rows = 30
+	sess.mu.Unlock()
+
+	if err := s.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "sh", Index: 0, Node: fe.ToolCard{
+				Name:      "shell",
+				Arguments: map[string]any{"command": "echo line1\n\techo line2\r\n\x1b[31mboom"},
+				Status:    fe.ToolDone,
+			}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "sub", Index: 1, Node: fe.ToolCard{
+				Name:      "subagent",
+				Arguments: map[string]any{"subagent_type": "explore", "prompt": "step 1\nstep 2\t\x1b[2J"},
+				Status:    fe.ToolDone,
+			}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "ed", Index: 0, Node: fe.Editor{Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+
+	sess.mu.Lock()
+	lines := sess.composeFrameLocked(80, 30)
+	sess.mu.Unlock()
+	for i, ln := range lines {
+		if strings.ContainsAny(ln, "\r\n\t") {
+			t.Fatalf("row %d contains raw newline/tab: %q", i, ln)
+		}
+		if w := visibleWidth(ln); w > 80 {
+			t.Fatalf("row %d width = %d > 80: %q", i, w, stripANSI(ln))
+		}
+	}
+}
+
+func TestMultiQuestionFormCardAndAllowOther(t *testing.T) {
+	out := &syncBuffer{}
+	var submitted fe.FormSubmit
+	gotSubmit := false
+	s, err := Frontend().Open(fe.Env{
+		Out:     out,
+		Columns: 100,
+		Getenv:  func(string) string { return "" },
+		SubmitForm: func(sub fe.FormSubmit) {
+			submitted = sub
+			gotSubmit = true
+		},
+	})
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+
+	card := fe.FormCard{
+		FormID: "f-multi",
+		Title:  "Questions",
+		Sections: []fe.FormSection{
+			{
+				ID: "s0",
+				Fields: []fe.FormField{
+					{
+						ID:         "q_0",
+						Kind:       "radio",
+						Label:      "Pick language",
+						AllowOther: true,
+						Options: []fe.FormOption{
+							{Value: "Go", Label: "Go"},
+							{Value: "Rust", Label: "Rust"},
+						},
+					},
+				},
+			},
+			{
+				ID: "s1",
+				Fields: []fe.FormField{
+					{
+						ID:         "q_1",
+						Kind:       "radio",
+						Label:      "Pick DB",
+						AllowOther: true,
+						Options: []fe.FormOption{
+							{Value: "SQLite", Label: "SQLite"},
+						},
+					},
+				},
+			},
+		},
+	}
+	if err := s.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "form", Index: 0, Node: card},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "ed", Index: 0, Node: fe.Editor{Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+
+	// Pick second option ("Rust") on q_0, press Enter -> advances to q_1 without submitting.
+	s.HandleInput("\x1b[B")
+	s.HandleInput("\r")
+	if gotSubmit {
+		t.Fatalf("expected Enter on q_0 to advance to q_1, not submit early")
+	}
+
+	// On q_1, move down to the AllowOther slot (index 1), type "Postgres", press Enter -> submits both!
+	s.HandleInput("\x1b[B")
+	for _, ch := range "Postgres" {
+		s.HandleInput(string(ch))
+	}
+	s.HandleInput("\r")
+	if !gotSubmit || !submitted.Submitted {
+		t.Fatalf("expected form to submit after final question, got %+v", submitted)
+	}
+	if submitted.Values["q_0"] != "Rust" || submitted.Values["q_1"] != "Postgres" {
+		t.Fatalf("unexpected form values: %#v", submitted.Values)
+	}
+}
+
+func TestSelectorModalWindowingAndMetadata(t *testing.T) {
+	out := &syncBuffer{}
+	s, err := Frontend().Open(fe.Env{Out: out, Columns: 100, Getenv: func(string) string { return "" }})
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+	sess := s.(*session)
+	sess.mu.Lock()
+	sess.cols = 100
+	sess.rows = 30
+	sess.mu.Unlock()
+
+	items := make([]fe.SelectorItem, 47)
+	for i := range items {
+		items[i] = fe.SelectorItem{ID: strings.Repeat("t", 1) + string(rune('a'+(i%26))) + "-" + string(rune('0'+(i/10))), Label: "theme-" + string(rune('0'+(i/10))) + string(rune('0'+(i%10)))}
+	}
+	targetID := items[35].ID
+
+	if err := s.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "selector.1", Index: 0, Node: fe.Selector{
+				Title:       "Allow shell?",
+				Description: "Agent requests shell on rm -rf /tmp/demo",
+				Confirm:     "Proceed with command?",
+				Status:      "47 items",
+				Searchable:  true,
+				Query:       "theme",
+				Tabs:        []fe.SelectorTab{{ID: "all", Label: "All"}, {ID: "fav", Label: "Favorites"}},
+				Tab:         "all",
+				Items:       items,
+				Selected:    targetID,
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+
+	plain := stripANSI(out.String())
+	for _, want := range []string{
+		"Agent requests shell on rm -rf /tmp/demo",
+		"Proceed with command?",
+		"47 items",
+		"[All]",
+		"theme-35",
+		"↑ ",
+		"↓ ",
+	} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("expected %q in rendered selector modal, got:\n%s", want, plain)
+		}
+	}
+}
+
+func TestKittyKeyReleaseIgnoredAndLeaderChordWorks(t *testing.T) {
+	out := &syncBuffer{}
+	var sent []string
+	s, err := Frontend().Open(fe.Env{
+		Out:     out,
+		Columns: 100,
+		Getenv:  func(string) string { return "" },
+		Send:    func(cmd string) { sent = append(sent, cmd) },
+	})
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+
+	if err := s.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "ed", Index: 0, Node: fe.Editor{Sendable: true}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+
+	// Kitty key-release events must be ignored (must not cancel leader or trigger shortcuts).
+	if s.HandleInput("\x1b[120;5:3u") {
+		t.Fatalf("expected Kitty key-release for Ctrl+X to be ignored")
+	}
+
+	// Ctrl+X press (CSI-u with CapsLock bit 64+5=69), followed by Ctrl+X release, followed by Kitty 't' press -> /themes.
+	if !s.HandleInput("\x1b[120;69u") {
+		t.Fatalf("expected Kitty Ctrl+X with lock bit to start leader")
+	}
+	if s.HandleInput("\x1b[120;5:3u") {
+		t.Fatalf("expected Ctrl+X release event to be ignored while leaderPending")
+	}
+	if !s.HandleInput("\x1b[116;1u") {
+		t.Fatalf("expected Kitty CSI-u 't' to complete leader chord")
+	}
+	if len(sent) != 1 || sent[0] != "/themes" {
+		t.Fatalf("expected [/themes], got %v", sent)
+	}
+
+	// Open palette with Kitty Ctrl+P, close with Kitty Esc (\x1b[27u).
+	if !s.HandleInput("\x1b[112;5u") {
+		t.Fatalf("expected Kitty Ctrl+P to open palette")
+	}
+	sess := s.(*session)
+	if !sess.paletteOpen {
+		t.Fatalf("expected paletteOpen=true")
+	}
+	if !s.HandleInput("\x1b[27u") {
+		t.Fatalf("expected Kitty Esc to close palette")
+	}
+	if sess.paletteOpen {
+		t.Fatalf("expected paletteOpen=false after Kitty Esc")
+	}
+}

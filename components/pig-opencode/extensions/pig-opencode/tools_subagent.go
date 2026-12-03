@@ -236,7 +236,19 @@ func (s *runtimeState) runWithChildSession(
 		s.mu.Unlock()
 	}
 
-	if err := child.Prompt(context.Background(), prompt); err != nil {
+	promptCtx, cancelPrompt := context.WithCancel(context.Background())
+	defer cancelPrompt()
+	if done := ctx.Done(); done != nil {
+		go func() {
+			select {
+			case <-done:
+				cancelPrompt()
+			case <-promptCtx.Done():
+			}
+		}()
+	}
+
+	if err := child.Prompt(promptCtx, prompt); err != nil {
 		return fmt.Sprintf("subagent prompt failed: %v", err), "error", nil
 	}
 

@@ -932,8 +932,22 @@ func (s *runtimeState) handleSkill(ctx sdk.Context, params map[string]any) (any,
 	}, nil
 }
 
-func atomicWriteFile(path string, data []byte, perm os.FileMode) error {
-	dir := filepath.Dir(path)
+func atomicWriteFile(path string, data []byte, defaultPerm os.FileMode) error {
+	if defaultPerm == 0 {
+		defaultPerm = 0o644
+	}
+	targetPath := path
+	perm := defaultPerm
+	if info, err := os.Stat(path); err == nil {
+		if p := info.Mode().Perm(); p != 0 {
+			perm = p
+		}
+		if resolved, rerr := filepath.EvalSymlinks(path); rerr == nil && resolved != "" {
+			targetPath = resolved
+		}
+	}
+
+	dir := filepath.Dir(targetPath)
 	tmp, err := os.CreateTemp(dir, ".pig-opencode-*")
 	if err != nil {
 		return err
@@ -953,7 +967,7 @@ func atomicWriteFile(path string, data []byte, perm os.FileMode) error {
 		_ = os.Remove(tmpName)
 		return err
 	}
-	if err := os.Rename(tmpName, path); err != nil {
+	if err := os.Rename(tmpName, targetPath); err != nil {
 		_ = os.Remove(tmpName)
 		return err
 	}
@@ -964,6 +978,17 @@ func isBinaryContent(data []byte) bool {
 	sample := data
 	if len(sample) > 4096 {
 		sample = sample[:4096]
+		// Trim up to 3 trailing incomplete UTF-8 sequence bytes cut by the 4096-byte boundary.
+		for trim := 0; trim < 3 && len(sample) > 0; trim++ {
+			if utf8.Valid(sample) {
+				break
+			}
+			last := sample[len(sample)-1]
+			if last < 0x80 {
+				break
+			}
+			sample = sample[:len(sample)-1]
+		}
 	}
 	if bytes.IndexByte(sample, 0) >= 0 {
 		return true

@@ -92,6 +92,7 @@ func BuiltinAgents() map[string]BuiltinAgentInfo {
 				PermissionRule{Permission: "patch", Pattern: planDir + "/*", Action: ActionAllow},
 				PermissionRule{Permission: "patch", Pattern: ".opencode/plans/*.md", Action: ActionAllow},
 				PermissionRule{Permission: "patch", Pattern: "**/.opencode/plans/*.md", Action: ActionAllow},
+				PermissionRule{Permission: "execute", Pattern: "*", Action: ActionDeny},
 			),
 		},
 		"general": {
@@ -272,7 +273,10 @@ func (pe *PermissionEngine) Evaluate(permission, pattern string) PermissionActio
 	}
 	normPerm := normalizePermissionKey(permission)
 	normalizedPattern := filepath.ToSlash(expandHomePath(pattern))
-	basePattern := filepath.Base(normalizedPattern)
+	basePattern := ""
+	if normPerm != "shell" {
+		basePattern = filepath.Base(normalizedPattern)
+	}
 
 	matched := PermissionAction("")
 	for _, r := range pe.rules {
@@ -296,9 +300,17 @@ func (pe *PermissionEngine) Evaluate(permission, pattern string) PermissionActio
 func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentName string) error {
 	normPerm := normalizePermissionKey(permission)
 
-	// Plan mode additionally blocks mutating shell/bash commands.
+	// Plan mode additionally blocks mutating shell/bash commands and Code Mode execution.
 	if agentName == "plan" && normPerm == "shell" && isMutatingBashCommand(pattern) {
 		return fmt.Errorf("permission denied in plan mode: mutating shell command %q is disallowed; switch to /build to make changes", truncateSingleLine(pattern, 80))
+	}
+	if normPerm == "execute" {
+		if agentName == "plan" {
+			return fmt.Errorf("permission denied in plan mode: execute tool is disallowed; switch to /build to run Code Mode")
+		}
+		if pe.Evaluate("shell", "*") == ActionDeny || pe.Evaluate("edit", "*") == ActionDeny {
+			return fmt.Errorf("permission denied: execute requires shell and edit permissions (agent: %s)", agentName)
+		}
 	}
 
 	action := pe.Evaluate(normPerm, pattern)

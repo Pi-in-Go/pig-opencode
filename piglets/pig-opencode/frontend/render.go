@@ -1822,15 +1822,48 @@ func (s *session) renderFormCardLocked(card fe.FormCard, width int) []string {
 
 	fields := flattenFormFields(card)
 	for fi, f := range fields {
+		activeField := fi == s.form.fieldIdx
 		if f.Label != "" {
-			out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+f.Label+ansiReset))
+			lbl := sanitizeSingleRow(f.Label)
+			if len(fields) > 1 {
+				prefix := fmt.Sprintf("[%d/%d] ", fi+1, len(fields))
+				if activeField {
+					out = append(out, row(ansiBold+fgHex(s.theme.Secondary)+bgHex(bg)+prefix+fgHex(s.theme.Text)+lbl+ansiReset))
+				} else {
+					out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+prefix+lbl+ansiReset))
+				}
+			} else {
+				out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+lbl+ansiReset))
+			}
 		}
 		if f.Description != "" {
-			out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+f.Description+ansiReset))
+			out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+sanitizeSingleRow(f.Description)+ansiReset))
+		}
+		if isTextFormField(f) {
+			val := sanitizeSingleRow(s.form.otherText[f.ID])
+			placeholder := sanitizeSingleRow(f.Placeholder)
+			if placeholder == "" {
+				placeholder = "Type your answer…"
+			}
+			if activeField {
+				cursor := fgHex("#080808") + bgHex(s.theme.Primary) + " " + ansiReset
+				body := fgHex(s.theme.Text) + bgHex(s.theme.BackgroundElement) + "> " + val + cursor
+				if val == "" {
+					body = fgHex(s.theme.TextMuted) + bgHex(s.theme.BackgroundElement) + "> " + placeholder + " " + cursor
+				}
+				out = append(out, bar+bgHex(s.theme.BackgroundElement)+" "+ansiReset+padRightBg(body, s.theme.BackgroundElement, innerW))
+			} else {
+				if val == "" {
+					out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+"  "+placeholder+ansiReset))
+				} else {
+					out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+"  "+val+ansiReset))
+				}
+			}
+			continue
 		}
 		isMulti := strings.EqualFold(f.Kind, "checkbox")
 		for oi, opt := range f.Options {
-			focused := fi == s.form.fieldIdx && oi == s.form.optIdx
+			focused := activeField && oi == s.form.optIdx
 			cursor := "  "
 			if focused {
 				cursor = "▸ "
@@ -1853,24 +1886,69 @@ func (s *session) renderFormCardLocked(card fe.FormCard, width int) []string {
 			if label == "" {
 				label = opt.Value
 			}
+			label = sanitizeSingleRow(label)
 			numPrefix := fmt.Sprintf("%d. ", oi+1)
 			if focused {
 				line := fgHex(s.theme.Secondary) + bgHex(s.theme.BackgroundElement) + cursor + mark + numPrefix + ansiBold + label + ansiReset
 				if opt.Description != "" {
-					line += fgHex(s.theme.TextMuted) + bgHex(s.theme.BackgroundElement) + " — " + opt.Description + ansiReset
+					line += fgHex(s.theme.TextMuted) + bgHex(s.theme.BackgroundElement) + " — " + sanitizeSingleRow(opt.Description) + ansiReset
 				}
 				out = append(out, bar+bgHex(s.theme.BackgroundElement)+" "+ansiReset+padRightBg(line, s.theme.BackgroundElement, innerW))
 			} else {
 				line := fgHex(s.theme.Text) + bgHex(bg) + cursor + mark + numPrefix + label + ansiReset
 				if opt.Description != "" {
-					line += fgHex(s.theme.TextMuted) + bgHex(bg) + " — " + opt.Description + ansiReset
+					line += fgHex(s.theme.TextMuted) + bgHex(bg) + " — " + sanitizeSingleRow(opt.Description) + ansiReset
 				}
+				out = append(out, row(line))
+			}
+		}
+		if f.AllowOther {
+			otherIdx := len(f.Options)
+			focused := activeField && s.form.optIdx == otherIdx
+			cursor := "  "
+			if focused {
+				cursor = "▸ "
+			}
+			otherVal := sanitizeSingleRow(s.form.otherText[f.ID])
+			var mark string
+			if isMulti {
+				if strings.TrimSpace(otherVal) != "" {
+					mark = "☑ "
+				} else {
+					mark = "☐ "
+				}
+			} else {
+				if focused || (strings.TrimSpace(otherVal) != "" && s.form.singlePick[f.ID] == s.form.otherText[f.ID]) {
+					mark = "◉ "
+				} else {
+					mark = "○ "
+				}
+			}
+			numPrefix := fmt.Sprintf("%d. ", otherIdx+1)
+			if focused {
+				textPart := otherVal
+				if textPart == "" {
+					textPart = "Type your own answer…"
+				}
+				caret := fgHex("#080808") + bgHex(s.theme.Primary) + " " + ansiReset
+				line := fgHex(s.theme.Secondary) + bgHex(s.theme.BackgroundElement) + cursor + mark + numPrefix + ansiBold + "Other: " + ansiReset +
+					fgHex(s.theme.Text) + bgHex(s.theme.BackgroundElement) + textPart + caret
+				out = append(out, bar+bgHex(s.theme.BackgroundElement)+" "+ansiReset+padRightBg(line, s.theme.BackgroundElement, innerW))
+			} else {
+				textPart := otherVal
+				if textPart == "" {
+					textPart = "Type your own answer"
+				}
+				line := fgHex(s.theme.TextMuted) + bgHex(bg) + cursor + mark + numPrefix + "Other: " + textPart + ansiReset
 				out = append(out, row(line))
 			}
 		}
 	}
 
 	hint := "↑/↓ move · space toggle · 1-9 pick · enter submit · esc cancel"
+	if len(fields) > 1 {
+		hint = "tab/shift+tab switch · ↑/↓ move · enter next/submit · ctrl+s submit · esc cancel"
+	}
 	out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+hint+ansiReset))
 	return out
 }
@@ -1898,37 +1976,39 @@ func (s *session) renderToolCardLocked(card fe.ToolCard, width int) []string {
 		if p == "" {
 			p = strings.TrimPrefix(card.Header, "read ")
 		}
-		return []string{clipANSI(styleFg(s.theme.TextMuted, "→ Read ")+styleFg(s.theme.Text, p), width)}
+		return []string{clipANSI(styleFg(s.theme.TextMuted, "→ Read ")+styleFg(s.theme.Text, sanitizeSingleRow(p)), width)}
 	case "glob":
-		pat := argStr("pattern")
+		pat := sanitizeSingleRow(argStr("pattern"))
 		return []string{clipANSI(styleFg(s.theme.TextMuted, "✱ Glob ")+styleFg(s.theme.Text, fmt.Sprintf("%q", pat)), width)}
 	case "grep":
-		pat := argStr("pattern")
+		pat := sanitizeSingleRow(argStr("pattern"))
 		return []string{clipANSI(styleFg(s.theme.TextMuted, "✱ Grep ")+styleFg(s.theme.Text, fmt.Sprintf("%q", pat)), width)}
 	case "skill":
-		sn := argStr("id", "name", "skill")
+		sn := sanitizeSingleRow(argStr("id", "name", "skill"))
 		return []string{clipANSI(styleFg(s.theme.TextMuted, "→ Skill ")+styleFg(s.theme.Text, sn), width)}
 	case "webfetch":
-		u := argStr("url")
+		u := sanitizeSingleRow(argStr("url"))
 		return []string{clipANSI(styleFg(s.theme.TextMuted, "% WebFetch ")+styleFg(s.theme.Info, u), width)}
 	case "websearch":
-		q := argStr("query", "q")
+		q := sanitizeSingleRow(argStr("query", "q"))
 		return []string{clipANSI(styleFg(s.theme.Info, "◈ WebSearch ")+styleFg(s.theme.Text, fmt.Sprintf("%q", q)), width)}
 	case "question":
 		q := argStr("question", "header", "title")
 		if q == "" {
 			q = card.Header
 		}
+		q = sanitizeSingleRow(q)
 		if q != "" {
 			return []string{clipANSI(styleFg(s.theme.Secondary, "? Question ")+styleFg(s.theme.Text, q), width)}
 		}
 		return []string{clipANSI(styleFg(s.theme.Secondary, "? Question"), width)}
 	case "subagent", "task":
-		agent := argStr("subagent_type", "agent", "type")
+		agent := sanitizeSingleRow(argStr("subagent_type", "agent", "type"))
 		desc := argStr("description", "prompt")
 		if desc == "" {
 			desc = card.Header
 		}
+		desc = sanitizeSingleRow(desc)
 		label := "✓ Subagent"
 		if agent != "" {
 			label += " [" + agent + "]"
@@ -1981,6 +2061,7 @@ func (s *session) renderToolCardLocked(card fe.ToolCard, width int) []string {
 		if cmd == "" {
 			cmd = strings.TrimPrefix(card.Header, "$ ")
 		}
+		cmd = sanitizeSingleRow(cmd)
 		out = append(out, row(fgHex(s.theme.Primary)+bgHex(bg)+"$ "+fgHex(s.theme.Text)+cmd+ansiReset))
 		if card.Output != "" {
 			lines := strings.Split(strings.TrimRight(strings.ReplaceAll(card.Output, "\r\n", "\n"), "\n"), "\n")
@@ -2001,7 +2082,7 @@ func (s *session) renderToolCardLocked(card fe.ToolCard, width int) []string {
 		if p == "" && card.Diff != nil {
 			p = card.Diff.Path
 		}
-		out = append(out, row(fgHex(s.theme.Secondary)+bgHex(bg)+"← Edit "+fgHex(s.theme.Text)+p+ansiReset))
+		out = append(out, row(fgHex(s.theme.Secondary)+bgHex(bg)+"← Edit "+fgHex(s.theme.Text)+sanitizeSingleRow(p)+ansiReset))
 		diffText := ""
 		if card.Diff != nil {
 			diffText = card.Diff.Text
@@ -2026,9 +2107,9 @@ func (s *session) renderToolCardLocked(card fe.ToolCard, width int) []string {
 		}
 	case "write":
 		p := argStr("filePath", "path", "file_path")
-		out = append(out, row(fgHex(s.theme.Success)+bgHex(bg)+"# Wrote "+fgHex(s.theme.Text)+p+ansiReset))
+		out = append(out, row(fgHex(s.theme.Success)+bgHex(bg)+"# Wrote "+fgHex(s.theme.Text)+sanitizeSingleRow(p)+ansiReset))
 	case "execute":
-		desc := argStr("description")
+		desc := sanitizeSingleRow(argStr("description"))
 		hdr := "⚡ CodeMode"
 		if desc != "" {
 			hdr += " " + desc
@@ -2060,7 +2141,7 @@ func (s *session) renderToolCardLocked(card fe.ToolCard, width int) []string {
 		if hdr == "" {
 			hdr = card.Name
 		}
-		out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+hdr+ansiReset))
+		out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+sanitizeSingleRow(hdr)+ansiReset))
 	}
 
 	return out
@@ -2194,6 +2275,26 @@ func (s *session) dialogHeaderRow(title string, inset, innerW int) string {
 	return s.dialogRow(left+bgHex(bg)+strings.Repeat(" ", gap)+ansiReset+right, inset, innerW)
 }
 
+func modalWindowBounds(total, selIdx, visible int) (start, end int) {
+	if total <= visible || visible <= 0 {
+		return 0, total
+	}
+	if selIdx < 0 {
+		selIdx = 0
+	}
+	if selIdx >= total {
+		selIdx = total - 1
+	}
+	start = selIdx - visible/2
+	if start < 0 {
+		start = 0
+	}
+	if start+visible > total {
+		start = total - visible
+	}
+	return start, start + visible
+}
+
 func (s *session) renderSelectorModalLocked(sel fe.Selector, cols int) []string {
 	_, inset, innerW := dialogDimensions(cols, 64)
 	bg := s.theme.BackgroundPanel
@@ -2205,34 +2306,104 @@ func (s *session) renderSelectorModalLocked(sel fe.Selector, cols int) []string 
 	}
 	var out []string
 	out = append(out, s.dialogRow("", inset, innerW))
-	out = append(out, s.dialogHeaderRow(title, inset, innerW))
+	out = append(out, s.dialogHeaderRow(sanitizeSingleRow(title), inset, innerW))
+	if len(sel.Tabs) > 0 {
+		var tb strings.Builder
+		for i, tab := range sel.Tabs {
+			if i > 0 {
+				tb.WriteString(fgHex(s.theme.TextMuted) + bgHex(bg) + "  " + ansiReset)
+			}
+			lbl := sanitizeSingleRow(tab.Label)
+			if tab.ID == sel.Tab {
+				tb.WriteString(ansiBold + fgHex(s.theme.Primary) + bgHex(bg) + "[" + lbl + "]" + ansiReset)
+			} else {
+				tb.WriteString(fgHex(s.theme.TextMuted) + bgHex(bg) + lbl + ansiReset)
+			}
+		}
+		out = append(out, s.dialogRow(tb.String(), inset, innerW))
+	}
+	if strings.TrimSpace(sel.Description) != "" {
+		for _, dl := range wrapPlain(strings.ReplaceAll(sel.Description, "\r\n", "\n"), innerW) {
+			out = append(out, s.dialogRow(fgHex(s.theme.Text)+bgHex(bg)+sanitizeTerminalLine(dl)+ansiReset, inset, innerW))
+		}
+	}
 	if sel.Searchable {
-		q := sel.Query
+		q := sanitizeSingleRow(sel.Query)
 		if q == "" {
-			q = "Type to filter…"
-		}
-		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+q+ansiReset, inset, innerW))
-	}
-	out = append(out, s.dialogRow("", inset, innerW))
-	maxItems := 10
-	for i, item := range sel.Items {
-		if i >= maxItems {
-			break
-		}
-		mark := ""
-		if item.Checked {
-			mark = "✓ "
-		}
-		if item.ID == sel.Selected {
-			line := " " + fgHex(s.theme.Text) + bgHex(selBg) + ansiBold + mark + item.Label + ansiReset
-			out = append(out, s.dialogSelectedRow(line, inset, innerW))
+			out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"Type to filter…"+ansiReset, inset, innerW))
 		} else {
-			line := " " + fgHex(s.theme.Text) + bgHex(bg) + mark + item.Label + ansiReset
-			out = append(out, s.dialogRow(line, inset, innerW))
+			out = append(out, s.dialogRow(fgHex(s.theme.Text)+bgHex(bg)+"> "+q+fgHex("#080808")+bgHex(s.theme.Primary)+" "+ansiReset, inset, innerW))
+		}
+	}
+	if strings.TrimSpace(sel.Confirm) != "" {
+		for _, cl := range wrapPlain(strings.ReplaceAll(sel.Confirm, "\r\n", "\n"), innerW) {
+			out = append(out, s.dialogRow(ansiBold+fgHex(s.theme.Warning)+bgHex(bg)+sanitizeTerminalLine(cl)+ansiReset, inset, innerW))
+		}
+	}
+	if strings.TrimSpace(sel.Status) != "" {
+		out = append(out, s.dialogRow(fgHex(s.theme.Info)+bgHex(bg)+sanitizeSingleRow(sel.Status)+ansiReset, inset, innerW))
+	}
+	out = append(out, s.dialogRow("", inset, innerW))
+
+	if sel.Loading {
+		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"Loading…"+ansiReset, inset, innerW))
+	} else if len(sel.Items) == 0 && strings.TrimSpace(sel.Confirm) == "" {
+		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"No items"+ansiReset, inset, innerW))
+	} else if len(sel.Items) > 0 {
+		maxItems := 10
+		selIdx := 0
+		for i, item := range sel.Items {
+			if item.ID == sel.Selected {
+				selIdx = i
+				break
+			}
+		}
+		start, end := modalWindowBounds(len(sel.Items), selIdx, maxItems)
+		if start > 0 {
+			out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("↑ %d more", start)+ansiReset, inset, innerW))
+		}
+		for i := start; i < end; i++ {
+			item := sel.Items[i]
+			indent := ""
+			if item.Depth > 0 {
+				d := item.Depth
+				if d > 6 {
+					d = 6
+				}
+				indent = strings.Repeat("  ", d)
+			}
+			mark := ""
+			if item.Checked {
+				mark = "✓ "
+			}
+			label := sanitizeSingleRow(item.Label)
+			detail := sanitizeSingleRow(item.Detail)
+			if item.ID == sel.Selected {
+				line := " " + fgHex(s.theme.Text) + bgHex(selBg) + ansiBold + indent + mark + label + ansiReset
+				if detail != "" {
+					line += fgHex(s.theme.TextMuted) + bgHex(selBg) + "  " + detail + ansiReset
+				}
+				out = append(out, s.dialogSelectedRow(line, inset, innerW))
+			} else {
+				line := " " + fgHex(s.theme.Text) + bgHex(bg) + indent + mark + label + ansiReset
+				if detail != "" {
+					line += fgHex(s.theme.TextMuted) + bgHex(bg) + "  " + detail + ansiReset
+				}
+				out = append(out, s.dialogRow(line, inset, innerW))
+			}
+		}
+		if end < len(sel.Items) {
+			out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("↓ %d more", len(sel.Items)-end)+ansiReset, inset, innerW))
 		}
 	}
 	out = append(out, s.dialogRow("", inset, innerW))
-	out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"enter select · esc close"+ansiReset, inset, innerW))
+	hint := "enter select · esc close"
+	if strings.TrimSpace(sel.Confirm) != "" {
+		hint = "enter confirm · esc cancel"
+	} else if len(sel.Tabs) > 0 {
+		hint = "tab switch · enter select · esc close"
+	}
+	out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+hint+ansiReset, inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
 	return out
 }
@@ -2245,22 +2416,53 @@ func (s *session) renderSettingsModalLocked(set fe.Settings, cols int) []string 
 	var out []string
 	out = append(out, s.dialogRow("", inset, innerW))
 	out = append(out, s.dialogHeaderRow("Settings", inset, innerW))
+	if set.Searchable {
+		q := sanitizeSingleRow(set.Query)
+		if q == "" {
+			out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"Type to filter…"+ansiReset, inset, innerW))
+		} else {
+			out = append(out, s.dialogRow(fgHex(s.theme.Text)+bgHex(bg)+"> "+q+fgHex("#080808")+bgHex(s.theme.Primary)+" "+ansiReset, inset, innerW))
+		}
+	}
 	out = append(out, s.dialogRow("", inset, innerW))
+
+	maxItems := 12
+	selIdx := 0
+	var selectedDesc string
 	for i, item := range set.Items {
-		if i >= 12 {
+		if item.ID == set.Selected {
+			selIdx = i
+			selectedDesc = item.Description
 			break
 		}
-		val := item.Value
+	}
+	start, end := modalWindowBounds(len(set.Items), selIdx, maxItems)
+	if start > 0 {
+		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("↑ %d more", start)+ansiReset, inset, innerW))
+	}
+	for i := start; i < end; i++ {
+		item := set.Items[i]
+		val := sanitizeSingleRow(item.Value)
 		if item.Submenu {
 			val = "›"
 		}
+		label := sanitizeSingleRow(item.Label)
 		if item.ID == set.Selected {
-			line := " " + fgHex(s.theme.Text) + bgHex(selBg) + ansiBold + item.Label + ansiReset +
+			line := " " + fgHex(s.theme.Text) + bgHex(selBg) + ansiBold + label + ansiReset +
 				fgHex(s.theme.TextMuted) + bgHex(selBg) + "  " + val + ansiReset
 			out = append(out, s.dialogSelectedRow(line, inset, innerW))
 		} else {
-			line := " " + fgHex(s.theme.Text) + bgHex(bg) + item.Label + "  " + fgHex(s.theme.TextMuted) + val + ansiReset
+			line := " " + fgHex(s.theme.Text) + bgHex(bg) + label + "  " + fgHex(s.theme.TextMuted) + val + ansiReset
 			out = append(out, s.dialogRow(line, inset, innerW))
+		}
+	}
+	if end < len(set.Items) {
+		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("↓ %d more", len(set.Items)-end)+ansiReset, inset, innerW))
+	}
+	if strings.TrimSpace(selectedDesc) != "" {
+		out = append(out, s.dialogRow("", inset, innerW))
+		for _, dl := range wrapPlain(strings.ReplaceAll(selectedDesc, "\r\n", "\n"), innerW) {
+			out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+sanitizeTerminalLine(dl)+ansiReset, inset, innerW))
 		}
 	}
 	out = append(out, s.dialogRow("", inset, innerW))
@@ -2413,4 +2615,32 @@ func sanitizeTerminalLine(s string) string {
 		}
 	}
 	return b.String()
+}
+
+// sanitizeSingleRow collapses newlines/carriage returns to spaces, tabs to two spaces,
+// and escapes C0/C1 control characters so single-row headers/commands/prompts never
+// inject raw newlines or escape sequences into a frame row.
+func sanitizeSingleRow(s string) string {
+	var b strings.Builder
+	b.Grow(len(s))
+	prevSpace := false
+	for _, r := range s {
+		switch {
+		case r == '\r' || r == '\n':
+			if !prevSpace {
+				b.WriteByte(' ')
+				prevSpace = true
+			}
+		case r == '\t':
+			b.WriteString("  ")
+			prevSpace = true
+		case r < 0x20 || (r >= 0x7f && r <= 0x9f):
+			fmt.Fprintf(&b, "\\x%02x", r)
+			prevSpace = false
+		default:
+			b.WriteRune(r)
+			prevSpace = r == ' '
+		}
+	}
+	return strings.TrimSpace(b.String())
 }

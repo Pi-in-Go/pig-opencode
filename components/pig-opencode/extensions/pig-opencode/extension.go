@@ -1,6 +1,8 @@
 package pigopencode
 
 import (
+	"bytes"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -9,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
@@ -185,15 +188,7 @@ func Extension() *sdk.Extension {
 			return nil, nil
 		}
 		cwd := state.effectiveCwd(ctx)
-		var cmd *exec.Cmd
-		if runtime.GOOS == "windows" {
-			cmd = exec.Command("cmd", "/C", cmdline)
-		} else {
-			cmd = exec.Command("sh", "-c", cmdline)
-		}
-		cmd.Dir = cwd
-		out, err := cmd.CombinedOutput()
-		output := strings.TrimRight(string(out), "\n")
+		output, err := runBangCommand(ctx, cwd, cmdline, 30*time.Second, 256*1024)
 		if err != nil {
 			if output != "" {
 				output += "\n"
@@ -542,7 +537,123 @@ func (s *runtimeState) publishStatus(ctx sdk.Context) {
 
 func (s *runtimeState) safeSetStatus(ctx sdk.Context, key, val string) {
 	defer func() { _ = recover() }()
+	if strings.HasPrefix(key, "opencode:") {
+		if val == "" {
+			ctx.ClearStatus(key)
+			return
+		}
+		ctx.SetStatus(key, key+"="+val)
+		return
+	}
 	ctx.SetStatus(key, val)
+}
+
+type limitedBuffer struct {
+	mu        sync.Mutex
+	buf       bytes.Buffer
+	limit     int
+	truncated bool
+}
+
+func (l *limitedBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.limit <= 0 {
+		return l.buf.Write(p)
+	}
+	rem := l.limit - l.buf.Len()
+	if rem <= 0 {
+		l.truncated = true
+		return len(p), nil
+	}
+	if len(p) > rem {
+		_, _ = l.buf.Write(p[:rem])
+		l.truncated = true
+		return len(p), nil
+	}
+	return l.buf.Write(p)
+}
+
+func (l *limitedBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.buf.String()
+}
+
+func (l *limitedBuffer) Truncated() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.truncated
+}
+
+// runBangCommand executes a `!cmd` input hook command with a hard timeout,
+// bounded output buffer, and process-group kill on timeout or cancellation.
+func runBangCommand(ctx sdk.Context, cwd, cmdline string, timeout time.Duration, maxBytes int) (string, error) {
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+	if maxBytes <= 0 {
+		maxBytes = 256 * 1024
+	}
+	runCtx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+
+	var cmd *exec.Cmd
+	if runtime.GOOS == "windows" {
+		cmd = exec.Command("cmd", "/C", cmdline)
+	} else {
+		cmd = exec.Command("sh", "-c", cmdline)
+	}
+	cmd.Dir = cwd
+	setProcAttr(cmd)
+
+	outBuf := &limitedBuffer{limit: maxBytes}
+	cmd.Stdout = outBuf
+	cmd.Stderr = outBuf
+
+	if err := cmd.Start(); err != nil {
+		return "", err
+	}
+
+	waitCh := make(chan error, 1)
+	go func() {
+		waitCh <- cmd.Wait()
+	}()
+
+	var reqDone <-chan struct{}
+	if ctx.Done() != nil {
+		reqDone = ctx.Done()
+	}
+
+	var waitErr error
+	timedOut := false
+	cancelled := false
+	select {
+	case waitErr = <-waitCh:
+	case <-runCtx.Done():
+		timedOut = true
+		killProcessGroup(cmd)
+		waitErr = <-waitCh
+	case <-reqDone:
+		cancelled = true
+		killProcessGroup(cmd)
+		waitErr = <-waitCh
+	}
+
+	output := strings.TrimRight(outBuf.String(), "\n")
+	if outBuf.Truncated() {
+		if output != "" {
+			output += "\n"
+		}
+		output += fmt.Sprintf("(output truncated at %d bytes)", maxBytes)
+	}
+	if timedOut {
+		return output, fmt.Errorf("command timed out after %s", timeout)
+	}
+	if cancelled {
+		return output, fmt.Errorf("command cancelled")
+	}
+	return output, waitErr
 }
 
 func (s *runtimeState) checkPermission(ctx sdk.Context, permission, pattern string) error {

@@ -1,6 +1,7 @@
 package pigopencode
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -8,8 +9,10 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
@@ -848,5 +851,136 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 	gpt5Tools := activeToolListForModel("gpt-5", &OpenCodeConfig{})
 	if len(gpt5Tools) != 11 {
 		t.Fatalf("expected 11 GPT-5 wire tools, got %d: %v", len(gpt5Tools), gpt5Tools)
+	}
+}
+
+func TestBangCommandTimeoutAndOutputCap(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("unix sleep test")
+	}
+	tmp := t.TempDir()
+
+	// Timeout kills long-running command promptly.
+	start := time.Now()
+	_, err := runBangCommand(sdk.Context{}, tmp, "sleep 30", 150*time.Millisecond, 64*1024)
+	elapsed := time.Since(start)
+	if err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Fatalf("expected timeout error, got %v", err)
+	}
+	if elapsed > 5*time.Second {
+		t.Fatalf("expected prompt timeout kill, took %s", elapsed)
+	}
+
+	// Output cap bounds large stdout.
+	out, err := runBangCommand(sdk.Context{}, tmp, "head -c 4096 /dev/zero | tr '\\0' 'A'", 5*time.Second, 256)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !strings.Contains(out, "(output truncated at 256 bytes)") {
+		t.Fatalf("expected truncation marker in output, got len=%d: %q", len(out), out)
+	}
+}
+
+func TestPermissionBypassesFixed(t *testing.T) {
+	// P1 #8a: shell command must NOT match via filepath.Base fallback (`#/git status` vs `git status*`).
+	cfg := &OpenCodeConfig{
+		PermissionRules: []PermissionRule{
+			{Permission: "shell", Pattern: "*", Action: ActionDeny},
+			{Permission: "shell", Pattern: "git status*", Action: ActionAllow},
+		},
+	}
+	pe := NewPermissionEngine("build", cfg)
+	if got := pe.Evaluate("shell", "git status -s"); got != ActionAllow {
+		t.Fatalf("expected git status -s allowed, got %s", got)
+	}
+	if got := pe.Evaluate("shell", "rm -rf /tmp/x #/git status"); got != ActionDeny {
+		t.Fatalf("expected spoofed path-suffix shell command to be denied, got %s", got)
+	}
+
+	// P1 #8b: execute tool must be denied in Plan mode and when shell/edit is denied.
+	planPE := NewPermissionEngine("plan", &OpenCodeConfig{})
+	if err := planPE.Check(sdk.Context{}, "execute", "*", "plan"); err == nil {
+		t.Fatalf("expected execute tool to be denied in plan mode")
+	}
+	denyShellCfg := &OpenCodeConfig{
+		PermissionRules: []PermissionRule{
+			{Permission: "shell", Pattern: "*", Action: ActionDeny},
+		},
+	}
+	buildDenyPE := NewPermissionEngine("build", denyShellCfg)
+	if err := buildDenyPE.Check(sdk.Context{}, "execute", "*", "build"); err == nil {
+		t.Fatalf("expected execute tool to be denied when shell is denied")
+	}
+}
+
+func TestAtomicWritePreservesModeAndSymlink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("unix mode/symlink test")
+	}
+	tmp := t.TempDir()
+
+	// Preserve executable file mode on overwrite.
+	script := filepath.Join(tmp, "run.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho old\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := atomicWriteFile(script, []byte("#!/bin/sh\necho new\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(script)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o755 {
+		t.Fatalf("expected preserved mode 0755, got %04o", info.Mode().Perm())
+	}
+
+	// Preserve symlink instead of replacing it with a regular file.
+	target := filepath.Join(tmp, "real.txt")
+	link := filepath.Join(tmp, "link.txt")
+	if err := os.WriteFile(target, []byte("before"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := atomicWriteFile(link, []byte("after"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	linfo, err := os.Lstat(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if linfo.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("expected %s to remain a symlink after atomicWriteFile", link)
+	}
+	got, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "after" {
+		t.Fatalf("expected symlink target content 'after', got %q", string(got))
+	}
+	tinfo, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tinfo.Mode().Perm() != 0o600 {
+		t.Fatalf("expected symlink target mode 0600 preserved, got %04o", tinfo.Mode().Perm())
+	}
+}
+
+func TestIsBinaryContentUTF8Boundary(t *testing.T) {
+	// Construct a valid UTF-8 file where a 4-byte emoji straddles the 4096-byte sample boundary.
+	var buf bytes.Buffer
+	buf.Write(bytes.Repeat([]byte("a"), 4094))
+	buf.WriteString("🚀") // 4 bytes: occupies [4094..4098), so [:4096] cuts mid-rune
+	buf.WriteString("tail")
+	if isBinaryContent(buf.Bytes()) {
+		t.Fatalf("expected valid UTF-8 text with multi-byte rune at 4096 boundary not to be flagged as binary")
+	}
+	// Actual NUL byte is still binary.
+	if !isBinaryContent([]byte("hello\x00world")) {
+		t.Fatalf("expected NUL-containing bytes to be flagged as binary")
 	}
 }
