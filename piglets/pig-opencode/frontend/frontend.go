@@ -66,16 +66,21 @@ func (f *opencodeFrontend) Open(env fe.Env) (fe.Session, error) {
 		cols = 80
 	}
 	themeName := "opencode"
+	noColor := false
 	if env.Getenv != nil {
 		if v := strings.TrimSpace(env.Getenv("OPENCODE_THEME")); v != "" {
 			themeName = v
 		}
+		noColor = env.Getenv("NO_COLOR") != ""
+	} else {
+		noColor = noColorEnabled()
 	}
 	s := &session{
 		env:       env,
 		cols:      cols,
 		rows:      rows,
 		theme:     ResolveTheme(themeName),
+		noColor:   noColor,
 		mainNodes: make([]treeNode, 0, 16),
 		dockNodes: make([]treeNode, 0, 6),
 		overlays:  make([]treeNode, 0, 2),
@@ -177,6 +182,8 @@ type session struct {
 	prevWidth   int
 	prevHeight  int
 	inAltScr    bool
+	mouseActive bool
+	noColor     bool
 	suspended   bool
 	closed      bool
 	stopResize  func()
@@ -220,11 +227,20 @@ func (s *session) Screen() (fe.Screen, bool) {
 	return fe.Screen{Columns: cols, Rows: rows}, true
 }
 
+func (s *session) mouseDisabled() bool {
+	return s.env.Getenv != nil && s.env.Getenv("PIG_OPENCODE_NO_MOUSE") == "1"
+}
+
 func (s *session) enterAltScreenLocked() {
 	if s.inAltScr || s.env.Out == nil {
 		return
 	}
-	_, _ = io.WriteString(s.env.Out, "\x1b[?1049h\x1b[2J\x1b[H")
+	seq := "\x1b[?1049h\x1b[2J\x1b[H"
+	if !s.mouseDisabled() {
+		seq += "\x1b[?1000h\x1b[?1006h"
+		s.mouseActive = true
+	}
+	_, _ = io.WriteString(s.env.Out, seq)
 	s.inAltScr = true
 }
 
@@ -232,7 +248,13 @@ func (s *session) leaveAltScreenLocked() {
 	if !s.inAltScr || s.env.Out == nil {
 		return
 	}
-	_, _ = io.WriteString(s.env.Out, "\x1b[?25h\x1b[?1049l")
+	var seq string
+	if s.mouseActive {
+		seq = "\x1b[?1006l\x1b[?1000l"
+		s.mouseActive = false
+	}
+	seq += "\x1b[?25h\x1b[?1049l"
+	_, _ = io.WriteString(s.env.Out, seq)
 	s.inAltScr = false
 }
 
@@ -1159,7 +1181,11 @@ func (s *session) paintLocked() error {
 	}
 	painted := make([]string, rows)
 	for i, line := range lines {
-		painted[i] = paintRowOnBg(line, s.theme.Background, cols)
+		if s.noColor {
+			painted[i] = padRightANSI(stripColorANSI(line), cols)
+		} else {
+			painted[i] = paintRowOnBg(line, s.theme.Background, cols)
+		}
 	}
 
 	var b strings.Builder

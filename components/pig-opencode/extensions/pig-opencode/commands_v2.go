@@ -1,12 +1,14 @@
 package pigopencode
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
@@ -479,7 +481,9 @@ type gitWorktreeEntry struct {
 }
 
 func listGitWorktrees(cwd string) ([]gitWorktreeEntry, error) {
-	cmd := exec.Command("git", "worktree", "list", "--porcelain")
+	gitCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(gitCtx, "git", "worktree", "list", "--porcelain")
 	cmd.Dir = cwd
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -556,7 +560,9 @@ func (s *runtimeState) createGitWorktree(cwd, branch, targetPath, baseRef string
 	}
 
 	// Check if branch already exists; if so check it out, otherwise create -b.
-	checkCmd := exec.Command("git", "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
+	gitCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	checkCmd := exec.CommandContext(gitCtx, "git", "show-ref", "--verify", "--quiet", "refs/heads/"+branch)
 	checkCmd.Dir = cwd
 	branchExists := checkCmd.Run() == nil
 
@@ -569,7 +575,7 @@ func (s *runtimeState) createGitWorktree(cwd, branch, targetPath, baseRef string
 			gitArgs = append(gitArgs, strings.TrimSpace(baseRef))
 		}
 	}
-	cmd := exec.Command("git", gitArgs...)
+	cmd := exec.CommandContext(gitCtx, "git", gitArgs...)
 	cmd.Dir = cwd
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -593,7 +599,9 @@ func removeGitWorktree(cwd, targetPath string, force bool) error {
 		args = append(args, "--force")
 	}
 	args = append(args, absPath)
-	cmd := exec.Command("git", args...)
+	gitCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(gitCtx, "git", args...)
 	cmd.Dir = cwd
 	out, err := cmd.CombinedOutput()
 	if err != nil {

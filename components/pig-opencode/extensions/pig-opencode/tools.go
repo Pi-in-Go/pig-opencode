@@ -2,6 +2,7 @@ package pigopencode
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -703,7 +704,7 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 	}
 
 	timeout := time.Duration(timeoutMs) * time.Millisecond
-	cmd := buildShellCmd(command, workdir, sessionID)
+	cmd := buildShellCmd(context.Background(), command, workdir, sessionID)
 	setProcAttr(cmd)
 	tmpFile, err := os.CreateTemp("", "opencode-shell-*.log")
 	if err != nil {
@@ -802,16 +803,19 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 	}
 }
 
-func buildShellCmd(command, workdir, sessionID string) *exec.Cmd {
+func buildShellCmd(ctx context.Context, command, workdir, sessionID string) *exec.Cmd {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.Command("cmd.exe", "/C", command)
+		cmd = exec.CommandContext(ctx, "cmd.exe", "/C", command)
 	} else {
 		shell := os.Getenv("SHELL")
 		if shell == "" {
 			shell = "/bin/sh"
 		}
-		cmd = exec.Command(shell, "-c", command)
+		cmd = exec.CommandContext(ctx, shell, "-c", command)
 	}
 	if workdir != "" {
 		cmd.Dir = workdir

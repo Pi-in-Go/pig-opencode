@@ -142,7 +142,7 @@ func Extension() *sdk.Extension {
 		return nil, nil
 	})
 
-	ext.OnEvent(sdk.EventBeforeAgentStart, func(ctx sdk.Context, _ map[string]any) (any, error) {
+	ext.OnEvent(sdk.EventBeforeAgentStart, func(ctx sdk.Context, data map[string]any) (any, error) {
 		cwd := state.effectiveCwd(ctx)
 		cfg := state.getConfig()
 		state.mu.Lock()
@@ -166,8 +166,20 @@ func Extension() *sdk.Extension {
 		}
 		state.syncActiveTools(ctx, modelID)
 		prompt := BuildSystemPromptWithModel(cwd, providerID, modelID, agent, leftPlan, cfg)
+		if opts, ok := data["systemPromptOptions"].(map[string]any); ok {
+			if sections, ok := opts["sections"].(*sdk.SystemPromptSections); ok && sections != nil {
+				sections.Set("opencode", prompt)
+				return nil, nil
+			}
+			if sections, ok := opts["sections"].(map[string]any); ok && sections != nil {
+				sections["opencode"] = prompt
+				return nil, nil
+			}
+			opts["appendSystemPrompt"] = prompt
+			return nil, nil
+		}
 		return map[string]any{
-			"systemPrompt": prompt,
+			"appendSystemPrompt": prompt,
 		}, nil
 	})
 
@@ -600,9 +612,9 @@ func runBangCommand(ctx sdk.Context, cwd, cmdline string, timeout time.Duration,
 
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.Command("cmd", "/C", cmdline)
+		cmd = exec.CommandContext(runCtx, "cmd", "/C", cmdline)
 	} else {
-		cmd = exec.Command("sh", "-c", cmdline)
+		cmd = exec.CommandContext(runCtx, "sh", "-c", cmdline)
 	}
 	cmd.Dir = cwd
 	setProcAttr(cmd)

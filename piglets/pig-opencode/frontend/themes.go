@@ -3,6 +3,7 @@ package frontend
 import (
 	"fmt"
 	"math"
+	"os"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -1220,6 +1221,10 @@ func parseHexRGB(hex string) (r, g, b uint8, ok bool) {
 	return uint8(rv), uint8(gv), uint8(bv), true
 }
 
+func noColorEnabled() bool {
+	return os.Getenv("NO_COLOR") != ""
+}
+
 func fgHex(hex string) string {
 	r, g, b, ok := parseHexRGB(hex)
 	if !ok {
@@ -1281,6 +1286,11 @@ func styleFgBg(fg, bg, s string) string {
 		return ""
 	}
 	return fgHex(fg) + bgHex(bg) + s + ansiReset
+}
+
+// stripColorANSI removes ANSI color/SGR sequences when NO_COLOR is active.
+func stripColorANSI(s string) string {
+	return stripANSI(s)
 }
 
 // visibleWidth returns the terminal cell width of s, ignoring ANSI CSI/OSC sequences.

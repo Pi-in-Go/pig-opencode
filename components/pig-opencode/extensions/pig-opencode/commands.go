@@ -1,6 +1,7 @@
 package pigopencode
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -889,7 +890,7 @@ func (s *runtimeState) cmdExport(ctx sdk.Context, args string) error {
 		ctx.Notify(fmt.Sprintf("Failed to create export directory: %v", err), "warning")
 		return nil
 	}
-	if err := os.WriteFile(outPath, []byte(b.String()), 0o644); err != nil {
+	if err := atomicWriteFile(outPath, []byte(b.String()), 0o644); err != nil {
 		ctx.Notify(fmt.Sprintf("Failed to write export file %s: %v", outPath, err), "warning")
 		return nil
 	}
@@ -900,14 +901,16 @@ func (s *runtimeState) cmdExport(ctx sdk.Context, args string) error {
 
 func (s *runtimeState) cmdDiff(ctx sdk.Context) error {
 	cwd := s.effectiveCwd(ctx)
-	statCmd := exec.Command("git", "diff", "--stat")
+	gitCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	statCmd := exec.CommandContext(gitCtx, "git", "--no-optional-locks", "diff", "--stat")
 	statCmd.Dir = cwd
 	statOut, statErr := statCmd.CombinedOutput()
 	if statErr != nil {
 		ctx.Notify(fmt.Sprintf("git diff failed: %v", statErr), "warning")
 		return nil
 	}
-	diffCmd := exec.Command("git", "diff")
+	diffCmd := exec.CommandContext(gitCtx, "git", "--no-optional-locks", "diff")
 	diffCmd.Dir = cwd
 	diffOut, _ := diffCmd.CombinedOutput()
 

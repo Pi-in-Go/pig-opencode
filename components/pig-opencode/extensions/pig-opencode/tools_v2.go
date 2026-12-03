@@ -164,7 +164,7 @@ func (m *bgShellManager) start(command, workdir string, timeout time.Duration, s
 	}
 	tmpPath := tmpFile.Name()
 
-	cmd := buildShellCmd(command, workdir, sessionID)
+	cmd := buildShellCmd(context.Background(), command, workdir, sessionID)
 	setProcAttr(cmd)
 	cmd.Stdout = tmpFile
 	cmd.Stderr = tmpFile
