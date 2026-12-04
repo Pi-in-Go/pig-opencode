@@ -40,7 +40,7 @@ const (
 	pigEmeraldHex  = "#48A381"
 	pigEmeraldLite = "#64BE9E"
 	pigSnoutHex    = "#32775E"
-	pigBrandTag    = "PiG · pig-opencode (unofficial OpenCode v2.4.3 homage)"
+	pigBrandTag    = "PiG · pig-opencode (unofficial OpenCode v2.4.4 homage)"
 )
 
 // knightRiderWidth is OpenCode v2.4.3's 8-cell sliding-block spinner width
@@ -281,13 +281,18 @@ func (s *session) findEditorLocked() (fe.Editor, bool) {
 	return fe.Editor{}, false
 }
 
-func (s *session) findSelectorLocked() (fe.Selector, bool) {
+func (s *session) findSelectorWithIDLocked() (string, fe.Selector, bool) {
 	for _, n := range s.dockNodes {
 		if sel, ok := n.node.(fe.Selector); ok {
-			return sel, true
+			return n.id, sel, true
 		}
 	}
-	return fe.Selector{}, false
+	return "", fe.Selector{}, false
+}
+
+func (s *session) findSelectorLocked() (fe.Selector, bool) {
+	_, sel, ok := s.findSelectorWithIDLocked()
+	return sel, ok
 }
 
 func (s *session) findSettingsLocked() (fe.Settings, bool) {
@@ -332,6 +337,7 @@ func (s *session) isPiGStartupNoiseToast(toast fe.Toast) bool {
 func (s *session) isPiGStartupBannerLines(lines []string) bool {
 	joined := stripANSI(strings.Join(lines, "\n"))
 	if strings.Contains(joined, "PIG-OPENCODE") ||
+		strings.Contains(joined, "Unofficial OpenCode v2.4.4 homage, forged in Go on PiG") ||
 		strings.Contains(joined, "Unofficial OpenCode v2.4.3 homage, forged in Go on PiG") ||
 		strings.Contains(joined, "escape interrupt · ctrl+c/ctrl+d") {
 		return true
@@ -380,8 +386,8 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 	if s.paletteOpen {
 		modal := s.renderCommandPaletteModalLocked(cols)
 		lines = overlayCentered(lines, modal, cols)
-	} else if sel, ok := s.findSelectorLocked(); ok {
-		modal := s.renderSelectorModalLocked(sel, cols)
+	} else if selID, sel, ok := s.findSelectorWithIDLocked(); ok {
+		modal := s.renderSelectorModalLocked(selID, sel, cols)
 		lines = overlayCentered(lines, modal, cols)
 	} else if set, ok := s.findSettingsLocked(); ok {
 		modal := s.renderSettingsModalLocked(set, cols)
@@ -467,7 +473,7 @@ func (s *session) renderLogoLocked(cols int) []string {
 		}
 		out = append(out, strings.Repeat(" ", pad)+combined)
 	}
-	badge := styleFgBold(pigEmeraldHex, "PiG") + styleFg(s.theme.TextMuted, " · pig-opencode · unofficial OpenCode v2.4.3 homage")
+	badge := styleFgBold(pigEmeraldHex, "PiG") + styleFg(s.theme.TextMuted, " · pig-opencode · unofficial OpenCode v2.4.4 homage")
 	if bw := visibleWidth(badge); bw <= cols {
 		pad := (cols - bw) / 2
 		out = append(out, "", strings.Repeat(" ", pad)+badge)
@@ -2297,10 +2303,27 @@ func modalWindowBounds(total, selIdx, visible int) (start, end int) {
 	return start, start + visible
 }
 
-func (s *session) renderSelectorModalLocked(sel fe.Selector, cols int) []string {
+func (s *session) renderSelectorModalLocked(selID string, sel fe.Selector, cols int) []string {
 	_, inset, innerW := dialogDimensions(cols, 64)
 	bg := s.theme.BackgroundPanel
 	selBg := s.theme.selectionBg()
+
+	themePicker := isThemeSelector(sel)
+	searchable := sel.Searchable || themePicker
+	query := sel.Query
+	items := sel.Items
+	selectedID := sel.Selected
+	if themePicker && !sel.Searchable && s.themeFilterNodeID == selID {
+		query = s.themeFilterQuery
+		items = filterThemeSelectorItems(sel.Items, query)
+		if len(items) > 0 {
+			idx := s.themeFilterIdx
+			if idx < 0 || idx >= len(items) {
+				idx = 0
+			}
+			selectedID = items[idx].ID
+		}
+	}
 
 	title := sel.Title
 	if title == "" {
@@ -2329,8 +2352,8 @@ func (s *session) renderSelectorModalLocked(sel fe.Selector, cols int) []string 
 			out = append(out, s.dialogRow(fgHex(s.theme.Text)+bgHex(bg)+sanitizeTerminalLine(dl)+ansiReset, inset, innerW))
 		}
 	}
-	if sel.Searchable {
-		q := sanitizeSingleRow(sel.Query)
+	if searchable {
+		q := sanitizeSingleRow(query)
 		if q == "" {
 			out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"Type to filter…"+ansiReset, inset, innerW))
 		} else {
@@ -2349,23 +2372,23 @@ func (s *session) renderSelectorModalLocked(sel fe.Selector, cols int) []string 
 
 	if sel.Loading {
 		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"Loading…"+ansiReset, inset, innerW))
-	} else if len(sel.Items) == 0 && strings.TrimSpace(sel.Confirm) == "" {
+	} else if len(items) == 0 && strings.TrimSpace(sel.Confirm) == "" {
 		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"No items"+ansiReset, inset, innerW))
-	} else if len(sel.Items) > 0 {
+	} else if len(items) > 0 {
 		maxItems := 10
 		selIdx := 0
-		for i, item := range sel.Items {
-			if item.ID == sel.Selected {
+		for i, item := range items {
+			if item.ID == selectedID {
 				selIdx = i
 				break
 			}
 		}
-		start, end := modalWindowBounds(len(sel.Items), selIdx, maxItems)
+		start, end := modalWindowBounds(len(items), selIdx, maxItems)
 		if start > 0 {
 			out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("↑ %d more", start)+ansiReset, inset, innerW))
 		}
 		for i := start; i < end; i++ {
-			item := sel.Items[i]
+			item := items[i]
 			indent := ""
 			if item.Depth > 0 {
 				d := item.Depth
@@ -2380,22 +2403,41 @@ func (s *session) renderSelectorModalLocked(sel fe.Selector, cols int) []string 
 			}
 			label := sanitizeSingleRow(item.Label)
 			detail := sanitizeSingleRow(item.Detail)
-			if item.ID == sel.Selected {
-				line := " " + fgHex(s.theme.Text) + bgHex(selBg) + ansiBold + indent + mark + label + ansiReset
+			rowBg := bg
+			isSelected := item.ID == selectedID
+			if isSelected {
+				rowBg = selBg
+			}
+			swatch := ""
+			if themePicker {
+				if pal, ok := LookupTheme(label); ok {
+					swatch = renderThemeSwatch(pal, rowBg, s.noColor)
+				}
+			}
+			if isSelected {
+				line := " "
+				if swatch != "" {
+					line += swatch + bgHex(selBg) + " " + ansiReset
+				}
+				line += fgHex(s.theme.Text) + bgHex(selBg) + ansiBold + indent + mark + label + ansiReset
 				if detail != "" {
 					line += fgHex(s.theme.TextMuted) + bgHex(selBg) + "  " + detail + ansiReset
 				}
 				out = append(out, s.dialogSelectedRow(line, inset, innerW))
 			} else {
-				line := " " + fgHex(s.theme.Text) + bgHex(bg) + indent + mark + label + ansiReset
+				line := " "
+				if swatch != "" {
+					line += swatch + bgHex(bg) + " " + ansiReset
+				}
+				line += fgHex(s.theme.Text) + bgHex(bg) + indent + mark + label + ansiReset
 				if detail != "" {
 					line += fgHex(s.theme.TextMuted) + bgHex(bg) + "  " + detail + ansiReset
 				}
 				out = append(out, s.dialogRow(line, inset, innerW))
 			}
 		}
-		if end < len(sel.Items) {
-			out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("↓ %d more", len(sel.Items)-end)+ansiReset, inset, innerW))
+		if end < len(items) {
+			out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("↓ %d more", len(items)-end)+ansiReset, inset, innerW))
 		}
 	}
 	out = append(out, s.dialogRow("", inset, innerW))
@@ -2500,7 +2542,7 @@ func (s *session) renderCommandPaletteModalLocked(cols int) []string {
 
 	queryLine := s.paletteQuery
 	if queryLine == "" {
-		queryLine = fgHex(s.theme.TextMuted) + bgHex(bg) + "Type to filter commands…" + ansiReset
+		queryLine = fgHex(s.theme.TextMuted) + bgHex(bg) + "Type to filter commands or paste session ID…" + ansiReset
 	} else {
 		queryLine = fgHex(s.theme.Text) + bgHex(bg) + "> " + queryLine + fgHex("#080808") + bgHex(s.theme.Primary) + " " + ansiReset
 	}

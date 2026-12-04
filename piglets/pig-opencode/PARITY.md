@@ -5,9 +5,9 @@
 ## Upstream Pin
 
 - **Name:** `opencode`
-- **Version:** `2.4.3`
+- **Version:** `2.4.4`
 - **Repo:** https://github.com/anomalyco/opencode
-- **Commit:** `4e517ca4987fd57daffef1b47dd16c31c165b114`
+- **Commit:** `2bd7b0a1379794d95e5c95e9cb0780acf7f238ad`
 
 ## Summary
 

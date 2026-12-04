@@ -1207,6 +1207,37 @@ func ResolveTheme(name string) ThemePalette {
 	return builtinThemes["opencode"]
 }
 
+// LookupTheme returns the built-in OpenCode theme palette for name (case-insensitive)
+// without falling back to the default theme.
+func LookupTheme(name string) (ThemePalette, bool) {
+	key := strings.ToLower(strings.TrimSpace(name))
+	t, ok := builtinThemes[key]
+	return t, ok
+}
+
+// renderThemeSwatch returns a compact 5-color ANSI swatch preview (█████) using
+// the theme's background, accent, primary, success, and warning colors.
+// When noColor is true, returns empty string so NO_COLOR output stays plain.
+func renderThemeSwatch(t ThemePalette, rowBg string, noColor bool) string {
+	if noColor {
+		return ""
+	}
+	colors := [5]string{t.Background, t.Accent, t.Primary, t.Success, t.Warning}
+	bgSeq := bgHex(rowBg)
+	var b strings.Builder
+	b.Grow(128)
+	for _, c := range colors {
+		if c == "" {
+			c = t.Primary
+		}
+		b.WriteString(fgHex(c))
+		b.WriteString(bgSeq)
+		b.WriteString("█")
+	}
+	b.WriteString(ansiReset)
+	return b.String()
+}
+
 func parseHexRGB(hex string) (r, g, b uint8, ok bool) {
 	s := strings.TrimPrefix(strings.TrimSpace(hex), "#")
 	if len(s) != 6 {

@@ -1,7 +1,7 @@
 {
   "name": "@pi-in-go/pigpen-pig-opencode",
   "version": "0.2.0",
-  "description": "Go homage to OpenCode v2.4.3 as a fused PiG v0.9.0 extension: OpenCode's 12 default wire tools (+ patch & todowrite), drop-in opencode.json coexistence, Build/Plan/Explore/General agents with real child-session subagents, MCP/provider registration, and OpenCode slash commands",
+  "description": "Go homage to OpenCode v2.4.4 as a fused PiG v0.9.0 extension: OpenCode's 12 default wire tools (+ patch & todowrite), drop-in opencode.json coexistence, Build/Plan/Explore/General agents with real child-session subagents, MCP/provider registration, and OpenCode slash commands",
   "keywords": [
     "pig-package",
     "opencode",

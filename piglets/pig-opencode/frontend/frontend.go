@@ -1,7 +1,7 @@
 // Package frontend is pig-opencode's native OpenCode TUI frontend slot member (D91).
 //
 // It implements PiG's extensions/sdk/frontend.Frontend contract and renders
-// the interactive session in OpenCode v2.4.3's visual language:
+// the interactive session in OpenCode v2.4.4's visual language:
 //   - Splash / Home screen with the 4-row `open code` block logo with shadow-glyph
 //     substitution, centered cleanly above the OpenCode prompt box.
 //   - Left-accented prompt box (`┃` in Secondary/Build, Accent/Plan, Primary/Shell)
@@ -33,7 +33,7 @@ import (
 )
 
 const (
-	appDisplayVersion = "pig-opencode v0.2.0 (v2.4.3)"
+	appDisplayVersion = "pig-opencode v0.2.0 (v2.4.4)"
 	sidebarMinCols    = 120
 	sidebarWidth      = 38
 )
@@ -204,7 +204,10 @@ type session struct {
 	paletteQuery string
 	paletteIdx   int
 
-	form formState
+	themeFilterNodeID string
+	themeFilterQuery  string
+	themeFilterIdx    int
+	form              formState
 }
 
 // Compile-time checks for D91 StructuredTranscriptSession and ScreenSession.
@@ -307,9 +310,21 @@ func (s *session) HandleInput(data string) bool {
 		return false
 	}
 
-	// Never hijack active PiG Selector, Settings, or Overlay modals.
-	if _, ok := s.findSelectorLocked(); ok {
+	// Never hijack active PiG Selector, Settings, or Overlay modals — except
+	// searchable type-to-filter enhancement on the OpenCode theme picker.
+	if selID, sel, ok := s.findSelectorWithIDLocked(); ok {
 		s.leaderPending = false
+		if isThemeSelector(sel) && !sel.Searchable {
+			handled, act := s.handleThemeSelectorInputLocked(selID, sel, data)
+			if handled {
+				_ = s.paintLocked()
+			}
+			s.mu.Unlock()
+			if act != nil && s.env.Act != nil {
+				s.env.Act(*act)
+			}
+			return handled
+		}
 		s.mu.Unlock()
 		return false
 	}
@@ -595,12 +610,185 @@ func (s *session) parseScrollInputLocked(data string) (delta int, jumpBottom boo
 	return 0, false, false
 }
 
+func isThemeSelector(sel fe.Selector) bool {
+	title := strings.ToLower(strings.TrimSpace(sel.Title))
+	if !strings.Contains(title, "theme") {
+		return false
+	}
+	for _, it := range sel.Items {
+		if _, ok := LookupTheme(it.Label); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func filterThemeSelectorItems(items []fe.SelectorItem, query string) []fe.SelectorItem {
+	q := strings.ToLower(strings.TrimSpace(query))
+	if q == "" {
+		return items
+	}
+	out := make([]fe.SelectorItem, 0, len(items))
+	for _, it := range items {
+		if strings.Contains(strings.ToLower(it.Label), q) || strings.Contains(strings.ToLower(it.Detail), q) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+func (s *session) handleThemeSelectorInputLocked(selID string, sel fe.Selector, data string) (handled bool, act *fe.Action) {
+	if s.themeFilterNodeID != selID {
+		s.themeFilterNodeID = selID
+		s.themeFilterQuery = ""
+		s.themeFilterIdx = 0
+		for i, it := range sel.Items {
+			if it.ID == sel.Selected {
+				s.themeFilterIdx = i
+				break
+			}
+		}
+	}
+	items := filterThemeSelectorItems(sel.Items, s.themeFilterQuery)
+	switch {
+	case tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Ctrl("c")):
+		if s.themeFilterQuery != "" {
+			s.themeFilterQuery = ""
+			s.themeFilterIdx = 0
+			return true, nil
+		}
+		s.themeFilterNodeID = ""
+		s.themeFilterQuery = ""
+		s.themeFilterIdx = 0
+		return true, &fe.Action{Node: selID, Kind: fe.Dismiss}
+	case tui.MatchesKey(data, tui.Key.Up):
+		if len(items) > 0 {
+			s.themeFilterIdx--
+			if s.themeFilterIdx < 0 {
+				s.themeFilterIdx = len(items) - 1
+			}
+			return true, &fe.Action{Node: selID, Kind: fe.Highlight, Item: items[s.themeFilterIdx].ID}
+		}
+		return true, nil
+	case tui.MatchesKey(data, tui.Key.Down):
+		if len(items) > 0 {
+			s.themeFilterIdx = (s.themeFilterIdx + 1) % len(items)
+			return true, &fe.Action{Node: selID, Kind: fe.Highlight, Item: items[s.themeFilterIdx].ID}
+		}
+		return true, nil
+	case tui.MatchesKey(data, tui.Key.Enter) || data == "\n":
+		if len(items) == 0 {
+			return true, nil
+		}
+		idx := s.themeFilterIdx
+		if idx < 0 || idx >= len(items) {
+			idx = 0
+		}
+		chosenID := items[idx].ID
+		s.themeFilterNodeID = ""
+		s.themeFilterQuery = ""
+		s.themeFilterIdx = 0
+		return true, &fe.Action{Node: selID, Kind: fe.Choose, Item: chosenID}
+	case tui.MatchesKey(data, tui.Key.Backspace) || data == "\b":
+		if len(s.themeFilterQuery) > 0 {
+			rs := []rune(s.themeFilterQuery)
+			s.themeFilterQuery = string(rs[:len(rs)-1])
+			s.themeFilterIdx = 0
+		}
+		return true, nil
+	default:
+		if decoded, ok := tui.DecodePrintableKey(data); ok && decoded != "" {
+			s.themeFilterQuery += decoded
+			s.themeFilterIdx = 0
+			return true, nil
+		}
+		if len(data) > 0 && data[0] >= 0x20 && data[0] != 0x7f && !strings.HasPrefix(data, "\x1b") {
+			s.themeFilterQuery += data
+			s.themeFilterIdx = 0
+			return true, nil
+		}
+		return false, nil
+	}
+}
+
+// extractSessionJumpID recognizes a session ID or OpenCode session deep link
+// pasted/typed into the Command Palette (v2.4.4):
+//   - `opencode://session/<id>`
+//   - `ses_<alnum/dash/underscore>`
+//   - UUID (`8-4-4-4-12` hex)
+//   - Hex/alphanumeric session prefix (len >= 8, contains at least one hex digit,
+//     no spaces, not starting with `/`)
+func extractSessionJumpID(raw string) (string, bool) {
+	q := strings.TrimSpace(raw)
+	if q == "" || strings.HasPrefix(q, "/") || strings.ContainsAny(q, " \t\r\n") {
+		return "", false
+	}
+	if strings.HasPrefix(strings.ToLower(q), "opencode://session/") {
+		id := strings.Trim(strings.TrimSpace(q[len("opencode://session/"):]), "/")
+		if id != "" && !strings.ContainsAny(id, " \t\r\n") {
+			return id, true
+		}
+		return "", false
+	}
+	if strings.HasPrefix(q, "ses_") && len(q) >= 8 {
+		for _, r := range q[4:] {
+			if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '-' || r == '_') {
+				return "", false
+			}
+		}
+		return q, true
+	}
+	// Standard 36-char UUID: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+	if len(q) == 36 && q[8] == '-' && q[13] == '-' && q[18] == '-' && q[23] == '-' {
+		for i, r := range q {
+			if i == 8 || i == 13 || i == 18 || i == 23 {
+				continue
+			}
+			if !isHexDigit(r) {
+				return "", false
+			}
+		}
+		return q, true
+	}
+	// Session ID hex/timestamp prefix (e.g. 8+ hex/digit chars like "20261203" or "a1b2c3d4").
+	if len(q) >= 8 {
+		hasDigit := false
+		allValid := true
+		for _, r := range q {
+			if r >= '0' && r <= '9' {
+				hasDigit = true
+				continue
+			}
+			if (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F') || r == '-' || r == '_' {
+				continue
+			}
+			allValid = false
+			break
+		}
+		if allValid && hasDigit {
+			return q, true
+		}
+	}
+	return "", false
+}
+
+func isHexDigit(r rune) bool {
+	return (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')
+}
+
 func (s *session) filteredPaletteItemsLocked() []paletteItem {
-	q := strings.ToLower(strings.TrimSpace(s.paletteQuery))
+	raw := strings.TrimSpace(s.paletteQuery)
+	q := strings.ToLower(raw)
 	if q == "" {
 		return defaultPaletteItems
 	}
-	out := make([]paletteItem, 0, len(defaultPaletteItems))
+	out := make([]paletteItem, 0, len(defaultPaletteItems)+1)
+	if sessID, ok := extractSessionJumpID(raw); ok {
+		out = append(out, paletteItem{
+			Command:     "/resume " + sessID,
+			Description: "Jump to session " + sessID,
+		})
+	}
 	for _, it := range defaultPaletteItems {
 		if strings.Contains(strings.ToLower(it.Command), q) || strings.Contains(strings.ToLower(it.Description), q) {
 			out = append(out, it)
@@ -1061,7 +1249,7 @@ func (s *session) Apply(frame fe.Frame) error {
 		s.theme = frameThemePalette
 	}
 	// Sync Knight Rider sliding-bar spinner ticker with Working node presence
-	// (matching OpenCode v2.4.3 prompt/index.tsx interval={40}ms).
+	// (matching OpenCode v2.4.4 prompt/index.tsx interval={40}ms).
 	if _, ok := s.findWorkingLocked(); ok {
 		s.startSpinnerLocked(40 * time.Millisecond)
 	} else {

@@ -1,13 +1,13 @@
 # pig-opencode
 
-Unofficial Go homage to [OpenCode](https://github.com/anomalyco/opencode) (`v2.4.3`, MIT License, by Anomaly / OpenCode contributors) built as a single fused [PiG](https://github.com/MichaelKinsy/PiG) (`v0.9.0`) Piglet with a native D91 TUI frontend.
+Unofficial Go homage to [OpenCode](https://github.com/anomalyco/opencode) (`v2.4.4`, MIT License, by Anomaly / OpenCode contributors) built as a single fused [PiG](https://github.com/MichaelKinsy/PiG) (`v0.9.0`) Piglet with a native D91 TUI frontend.
 
 > Unofficial homage; not affiliated with or endorsed by Anomaly.
 
 ## What It Ships
 
-- **`components/pig-opencode`** — Go extension implementing OpenCode v2.4.3's 12 default wire tools (`read`, `write`, `edit`, `shell`, `execute`, `glob`, `grep`, `question`, `skill`, `subagent`, `webfetch`, `websearch`), drop-in `opencode.json` coexistence, Build/Plan/Explore/General agents with child-session subagents, permissions, and slash commands.
-- **`piglets/pig-opencode`** — Fused PiG Piglet manifest (`piglet.yaml`), system prompt, and native D91 terminal frontend (`frontend/`, 47 themes, `?1049h` alt-screen, scrolling, Markdown/code-block styling, collapsible tool/thought groups, and borderless modals).
+- **`components/pig-opencode`** — Go extension implementing OpenCode v2.4.4's 12 default wire tools (`read`, `write`, `edit`, `shell`, `execute`, `glob`, `grep`, `question`, `skill`, `subagent`, `webfetch`, `websearch`), drop-in `opencode.json` coexistence, Build/Plan/Explore/General agents with child-session subagents, permissions, and slash commands.
+- **`piglets/pig-opencode`** — Fused PiG Piglet manifest (`piglet.yaml`), system prompt, and native D91 terminal frontend (`frontend/`, 47 themes with searchable 5-color swatch picker, `?1049h` alt-screen, scrolling, Markdown/code-block styling, collapsible tool/thought groups, Ctrl+P session-ID jump, and borderless modals).
 
 ## Build and Run
 

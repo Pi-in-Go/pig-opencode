@@ -8,7 +8,7 @@
       "name": "opencode",
       "authors": ["Anomaly"],
       "url": "https://github.com/anomalyco/opencode",
-      "revision": "4e517ca4987fd57daffef1b47dd16c31c165b114",
+      "revision": "2bd7b0a1379794d95e5c95e9cb0780acf7f238ad",
       "path": "extensions/pig-opencode",
       "license": "MIT",
       "licenseFile": "licenses/opencode-LICENSE",

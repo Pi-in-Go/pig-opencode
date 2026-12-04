@@ -1621,3 +1621,169 @@ func TestLeaderChordHelpAndFooterIndicatorAndHostThemeSync(t *testing.T) {
 		t.Fatalf("expected opencode-light palette after host light theme change, got bg=%s", lightBg)
 	}
 }
+
+func TestSearchableThemesPickerSwatchesAndNoColor(t *testing.T) {
+	var actions []fe.Action
+	out := &syncBuffer{}
+	s, err := Frontend().Open(fe.Env{
+		Out:     out,
+		Columns: 100,
+		Getenv:  func(string) string { return "" },
+		Act:     func(a fe.Action) { actions = append(actions, a) },
+	})
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer func() { _ = s.Close() }()
+	sess := s.(*session)
+	sess.mu.Lock()
+	sess.cols = 100
+	sess.rows = 30
+	sess.mu.Unlock()
+
+	themeItems := []fe.SelectorItem{
+		{ID: "0", Label: "opencode"},
+		{ID: "1", Label: "dracula"},
+		{ID: "2", Label: "cyberdream"},
+		{ID: "3", Label: "tokyonight"},
+	}
+	if err := s.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "selector.themes", Index: 0, Node: fe.Selector{
+				Title:    "Select OpenCode theme",
+				Items:    themeItems,
+				Selected: "0",
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+
+	raw := out.String()
+	plain := stripANSI(raw)
+	if !strings.Contains(plain, "Type to filter…") {
+		t.Fatalf("expected searchable filter prompt in theme selector, got:\n%s", plain)
+	}
+	if !strings.Contains(plain, "█████") {
+		t.Fatalf("expected 5-color swatch blocks in theme selector, got:\n%s", plain)
+	}
+	dracula := ResolveTheme("dracula")
+	if !strings.Contains(raw, fgHex(dracula.Accent)) || !strings.Contains(raw, fgHex(dracula.Primary)) {
+		t.Fatalf("expected ANSI truecolor swatch sequences for dracula theme")
+	}
+
+	// Type "cyber" to filter down to cyberdream and press Enter -> fe.Choose item "2".
+	out.Reset()
+	for _, ch := range "cyber" {
+		if !s.HandleInput(string(ch)) {
+			t.Fatalf("expected theme selector to consume %q", string(ch))
+		}
+	}
+	filteredPlain := stripANSI(out.String())
+	if !strings.Contains(filteredPlain, "> cyber") || !strings.Contains(filteredPlain, "cyberdream") {
+		t.Fatalf("expected filtered theme picker showing cyberdream, got:\n%s", filteredPlain)
+	}
+	if strings.Contains(filteredPlain, "dracula") {
+		t.Fatalf("expected dracula to be filtered out when query is 'cyber', got:\n%s", filteredPlain)
+	}
+	if !s.HandleInput("\r") {
+		t.Fatalf("expected Enter in theme selector to be handled")
+	}
+	if len(actions) != 1 || actions[0].Kind != fe.Choose || actions[0].Node != "selector.themes" || actions[0].Item != "2" {
+		t.Fatalf("expected Choose action for cyberdream (id=2), got %+v", actions)
+	}
+
+	// Verify NO_COLOR suppresses swatches and ANSI color sequences.
+	noColorOut := &syncBuffer{}
+	ncSess, err := Frontend().Open(fe.Env{
+		Out:     noColorOut,
+		Columns: 100,
+		Getenv: func(k string) string {
+			if k == "NO_COLOR" {
+				return "1"
+			}
+			return ""
+		},
+	})
+	if err != nil {
+		t.Fatalf("Open NO_COLOR failed: %v", err)
+	}
+	defer func() { _ = ncSess.Close() }()
+	if err := ncSess.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "selector.themes", Index: 0, Node: fe.Selector{
+				Title:    "Select OpenCode theme",
+				Items:    themeItems,
+				Selected: "0",
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply NO_COLOR failed: %v", err)
+	}
+	ncPlain := stripANSI(noColorOut.String())
+	if strings.Contains(ncPlain, "█████") {
+		t.Fatalf("expected NO_COLOR to omit color swatch blocks, got:\n%s", ncPlain)
+	}
+	if !strings.Contains(ncPlain, "cyberdream") {
+		t.Fatalf("expected theme names still rendered under NO_COLOR, got:\n%s", ncPlain)
+	}
+}
+
+func TestCommandPaletteSessionIDJump(t *testing.T) {
+	cases := []struct {
+		name  string
+		input string
+		want  string
+	}{
+		{name: "ses_id", input: "ses_01J9XYZABC1234", want: "/resume ses_01J9XYZABC1234"},
+		{name: "uuid", input: "550e8400-e29b-41d4-a716-446655440000", want: "/resume 550e8400-e29b-41d4-a716-446655440000"},
+		{name: "deep_link", input: "opencode://session/ses_deep999", want: "/resume ses_deep999"},
+		{name: "hex_prefix", input: "a1b2c3d4", want: "/resume a1b2c3d4"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			var sent []string
+			out := &syncBuffer{}
+			s, err := Frontend().Open(fe.Env{
+				Out:     out,
+				Columns: 110,
+				Getenv:  func(string) string { return "" },
+				Send:    func(text string) { sent = append(sent, text) },
+			})
+			if err != nil {
+				t.Fatalf("Open failed: %v", err)
+			}
+			defer func() { _ = s.Close() }()
+			_ = s.Apply(fe.Frame{
+				Ops: []fe.Op{
+					{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Sendable: true}},
+				},
+			})
+			if !s.HandleInput("\x10") {
+				t.Fatalf("expected Ctrl+P to open palette")
+			}
+			out.Reset()
+			if !s.HandleInput(tc.input) {
+				t.Fatalf("expected palette to consume pasted session id %q", tc.input)
+			}
+			plain := stripANSI(out.String())
+			if !strings.Contains(plain, tc.want) {
+				t.Fatalf("expected palette to offer %q, got:\n%s", tc.want, plain)
+			}
+			if !s.HandleInput("\r") {
+				t.Fatalf("expected Enter to execute session jump")
+			}
+			if len(sent) != 1 || sent[0] != tc.want {
+				t.Fatalf("expected sent [%q], got %v", tc.want, sent)
+			}
+		})
+	}
+
+	// Non-session-ID plain command words should not trigger /resume jump.
+	if id, ok := extractSessionJumpID("themes"); ok {
+		t.Fatalf("expected 'themes' not to match session ID, got %q", id)
+	}
+	if id, ok := extractSessionJumpID("/status"); ok {
+		t.Fatalf("expected '/status' not to match session ID, got %q", id)
+	}
+}

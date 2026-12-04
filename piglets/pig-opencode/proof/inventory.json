@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "upstream": {
     "name": "opencode",
-    "version": "2.4.3",
+    "version": "2.4.4",
     "repoUrl": "https://github.com/anomalyco/opencode",
-    "commit": "4e517ca4987fd57daffef1b47dd16c31c165b114",
-    "extractedAt": "2026-11-30",
-    "extractor": "opencode-v2.4.3-source+live-wire"
+    "commit": "2bd7b0a1379794d95e5c95e9cb0780acf7f238ad",
+    "extractedAt": "2026-12-03",
+    "extractor": "opencode-v2.4.4-source+live-wire"
   },
   "items": [
     {

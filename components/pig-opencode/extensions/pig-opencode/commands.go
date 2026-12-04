@@ -13,7 +13,7 @@ import (
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
-// OpenCodeThemes lists all 47 upstream OpenCode v2.4.3 themes (plus "opencode" alias for oc-2).
+// OpenCodeThemes lists all 47 upstream OpenCode v2.4.4 themes (plus "opencode" alias for oc-2).
 var OpenCodeThemes = []string{
 	"opencode",
 	"oc-2",
@@ -132,7 +132,7 @@ func (s *runtimeState) openCommandPalette(ctx sdk.Context) error {
 	case "Compact session (/compact)":
 		return s.cmdCompact(ctx)
 	case "Switch session (/sessions)":
-		return s.cmdSessions(ctx)
+		return s.cmdSessions(ctx, "")
 	case "Cycle thinking (/thinking)":
 		return s.cmdThinking(ctx, "")
 	case "List MCPs (/mcps)":
@@ -167,9 +167,8 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 	ext.Command("status", "Show OpenCode status (agent, model, config, skills, MCP, modified files)", func(ctx sdk.Context, _ string) error {
 		return s.cmdStatus(ctx)
 	})
-	ext.Command("sessions", "List or switch OpenCode sessions", func(ctx sdk.Context, _ string) error {
-		return s.cmdSessions(ctx)
-	})
+	ext.Command("sessions", "List or switch OpenCode sessions (optionally jump by session ID)", s.cmdSessions)
+	ext.Command("resume", "Jump to an OpenCode session by ID or pick from saved sessions", s.cmdSessions)
 	ext.Command("new", "Start a new OpenCode session", func(ctx sdk.Context, _ string) error {
 		return s.cmdNew(ctx)
 	})
@@ -511,7 +510,11 @@ func (s *runtimeState) cmdStatus(ctx sdk.Context) error {
 	return nil
 }
 
-func (s *runtimeState) cmdSessions(ctx sdk.Context) error {
+func (s *runtimeState) cmdSessions(ctx sdk.Context, args string) error {
+	target := strings.TrimSpace(args)
+	if strings.HasPrefix(strings.ToLower(target), "opencode://session/") {
+		target = strings.Trim(strings.TrimSpace(target[len("opencode://session/"):]), "/")
+	}
 	sessFilePtr, err := ctx.GetSessionFile()
 	if err != nil || sessFilePtr == nil || *sessFilePtr == "" {
 		ctx.Notify(fmt.Sprintf("Current session: %s (ephemeral / in-memory)", ctx.SessionName()), "info")
@@ -555,6 +558,45 @@ func (s *runtimeState) cmdSessions(ctx sdk.Context) error {
 	sort.Slice(list, func(i, j int) bool {
 		return list[i].modTime.After(list[j].modTime)
 	})
+	if target != "" {
+		needle := strings.ToLower(target)
+		var matchedPath string
+		var prefixMatches []string
+		for _, item := range list {
+			base := strings.TrimSuffix(filepath.Base(item.path), ".jsonl")
+			low := strings.ToLower(base)
+			if low == needle {
+				matchedPath = item.path
+				break
+			}
+			if strings.HasPrefix(low, needle) || strings.Contains(low, needle) {
+				prefixMatches = append(prefixMatches, item.path)
+			}
+		}
+		if matchedPath == "" && len(prefixMatches) > 0 {
+			matchedPath = prefixMatches[0]
+		}
+		if matchedPath == "" {
+			ctx.Notify(fmt.Sprintf("No saved session matching %q found.", target), "warning")
+			return nil
+		}
+		if filepath.Clean(matchedPath) == filepath.Clean(currentPath) {
+			ctx.Notify(fmt.Sprintf("Already on session %s.", filepath.Base(matchedPath)), "info")
+			return nil
+		}
+		res, swErr := ctx.SwitchSession(matchedPath, nil)
+		if swErr != nil {
+			ctx.Notify(fmt.Sprintf("Failed to switch session: %v", swErr), "warning")
+			return nil
+		}
+		if res.Cancelled {
+			ctx.Notify("Session switch cancelled.", "info")
+			return nil
+		}
+		s.resetSessionState(ctx)
+		ctx.Notify(fmt.Sprintf("Switched session to %s", filepath.Base(matchedPath)), "info")
+		return nil
+	}
 
 	labels := make([]string, len(list))
 	pathByLabel := make(map[string]string, len(list))
@@ -991,7 +1033,7 @@ func (s *runtimeState) cmdSkills(ctx sdk.Context) error {
 
 func (s *runtimeState) cmdHelp(ctx sdk.Context) error {
 	help := strings.Join([]string{
-		"OpenCode v2.4.3 commands:",
+		"OpenCode v2.4.4 commands:",
 		"  /agents [name]     Switch agent (build, plan, custom) [alias: /agent]",
 		"  /btw <question>    Ask an ephemeral side question from current context",
 		"  /build             Switch to build mode",
@@ -1007,7 +1049,7 @@ func (s *runtimeState) cmdHelp(ctx sdk.Context) error {
 		"  /exit /quit /q     Exit OpenCode",
 		"  /export [path]     Export session transcript to Markdown",
 		"  /find <query>      Search messages in current session",
-		"  /highlights        Show OpenCode v2.4.3 release highlights",
+		"  /highlights        Show OpenCode v2.4.4 release highlights",
 		"  /init              Generate AGENTS.md for this repository",
 		"  /mcps              List registered & configured MCP servers",
 		"  /models [spec]     List or switch models (--recent cycles previous)",
@@ -1017,8 +1059,9 @@ func (s *runtimeState) cmdHelp(ctx sdk.Context) error {
 		"  /plugins           List configured plugins and fused components",
 		"  /redo              Restore last undone turn's file edits & branch",
 		"  /rename <title>    Rename the current session",
+		"  /resume <id>       Jump to a saved session by ID or prefix",
 		"  /review [ref]      Review recent changes",
-		"  /sessions          List or switch saved sessions",
+		"  /sessions [id]     List or switch saved sessions",
 		"  /skills            List discovered skills",
 		"  /speed [tier]      Toggle or set model speed tier (standard|fast)",
 		"  /stats             Show session statistics (turns, tools, tokens, cost)",
