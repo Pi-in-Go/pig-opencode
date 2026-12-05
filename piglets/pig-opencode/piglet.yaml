@@ -20,6 +20,8 @@ skills: []
 # None of PiG's built-in tools: the model sees OpenCode v2.4.4's exact 12 default wire tools
 # (edit, execute, glob, grep, question, read, shell, skill, subagent, webfetch, websearch, write).
 tools: []
+settings:
+  quietStartup: true
 strip:
   extensions: [tool-search, codemode]
   commands: [/bug, /changelog, /clone, /compact, /copy, /debug, /export, /hotkeys, /import, /logout, /model, /name, /new, /piglet, /scoped-models, /session, /share, /thinking, /tree, /trust]

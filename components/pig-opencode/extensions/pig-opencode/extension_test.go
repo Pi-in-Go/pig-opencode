@@ -1011,3 +1011,166 @@ func TestThemesValidationAndHelpCountAndNonGitDiff(t *testing.T) {
 	}
 	_ = st
 }
+
+func TestUpstreamOpenCodeSessionDiscoveryAndTranslation(t *testing.T) {
+	tmp := t.TempDir()
+	xdgData := filepath.Join(tmp, "xdg-data")
+	storageRoot := filepath.Join(xdgData, "opencode", "storage")
+	sessDir := filepath.Join(storageRoot, "session", "proj-1")
+	msgDir := filepath.Join(storageRoot, "message", "ses_alpha")
+	partDir1 := filepath.Join(storageRoot, "part", "msg_1")
+	partDir2 := filepath.Join(storageRoot, "part", "msg_2")
+	for _, d := range []string{sessDir, msgDir, partDir1, partDir2} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	sessFile := filepath.Join(sessDir, "ses_alpha.json")
+	sessPayload := `{"id":"ses_alpha","title":"Refactor router","directory":"/work/repo","time":{"created":1730000000000,"updated":1730000010000}}`
+	if err := os.WriteFile(sessFile, []byte(sessPayload), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(msgDir, "msg_1.json"), []byte(`{"id":"msg_1","role":"user","time":{"created":1730000001000}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(partDir1, "p1.json"), []byte(`{"type":"text","text":"Please inspect main.go"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(msgDir, "msg_2.json"), []byte(`{"id":"msg_2","role":"assistant","time":{"created":1730000002000}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(partDir2, "p1.json"), []byte(`{"type":"text","text":"Checked main.go and found no errors."}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Also seed a JSONL session in ~/.opencode/sessions style directory.
+	jsonlDir := filepath.Join(tmp, "dot-opencode", "sessions")
+	if err := os.MkdirAll(jsonlDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	jsonlFile := filepath.Join(jsonlDir, "ses_beta.jsonl")
+	jsonlPayload := strings.Join([]string{
+		`{"sessionID":"ses_beta","title":"JSONL session","cwd":"/work/repo","role":"user","content":"Hello beta","timestamp":"2026-06-01T10:00:00Z"}`,
+		`{"sessionID":"ses_beta","role":"assistant","content":"Hi from beta","timestamp":"2026-06-01T10:00:05Z"}`,
+	}, "\n") + "\n"
+	if err := os.WriteFile(jsonlFile, []byte(jsonlPayload), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	beforeBytes, err := os.ReadFile(sessFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	found := discoverUpstreamOpenCodeSessionsInDirs([]string{filepath.Join(storageRoot, "session"), jsonlDir})
+	if len(found) != 2 {
+		t.Fatalf("expected 2 upstream sessions, got %d: %+v", len(found), found)
+	}
+
+	var alpha, beta *upstreamSessionInfo
+	for i := range found {
+		switch found[i].ID {
+		case "ses_alpha":
+			alpha = &found[i]
+		case "ses_beta":
+			beta = &found[i]
+		}
+	}
+	if alpha == nil || beta == nil {
+		t.Fatalf("missing expected sessions alpha/beta in %+v", found)
+	}
+	if alpha.Title != "Refactor router" || alpha.CWD != "/work/repo" {
+		t.Fatalf("unexpected alpha metadata: %+v", alpha)
+	}
+
+	outDir := filepath.Join(tmp, "pig-sessions")
+	outPath, msgCount, err := translateUpstreamOpenCodeSession(*alpha, outDir, tmp)
+	if err != nil {
+		t.Fatalf("translate alpha failed: %v", err)
+	}
+	if msgCount != 2 {
+		t.Fatalf("expected 2 translated messages for alpha, got %d", msgCount)
+	}
+	rawOut, err := os.ReadFile(outPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	outStr := string(rawOut)
+	for _, want := range []string{`"type":"session"`, `"version":3`, `"Refactor router"`, `Please inspect main.go`, `Checked main.go and found no errors.`, `"customType":"opencode-takeover"`} {
+		if !strings.Contains(outStr, want) {
+			t.Fatalf("translated alpha JSONL missing %q:\n%s", want, outStr)
+		}
+	}
+
+	// Verify original upstream session file was not modified.
+	afterBytes, err := os.ReadFile(sessFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(beforeBytes, afterBytes) {
+		t.Fatalf("upstream session file was mutated during translation")
+	}
+
+	// Verify JSONL upstream session translation as well.
+	betaOut, betaCount, err := translateUpstreamOpenCodeSession(*beta, outDir, tmp)
+	if err != nil {
+		t.Fatalf("translate beta failed: %v", err)
+	}
+	if betaCount != 2 {
+		t.Fatalf("expected 2 translated messages for beta, got %d", betaCount)
+	}
+	betaRaw, err := os.ReadFile(betaOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(betaRaw), "Hello beta") || !strings.Contains(string(betaRaw), "Hi from beta") {
+		t.Fatalf("translated beta JSONL missing messages:\n%s", string(betaRaw))
+	}
+}
+
+func TestExecuteJSRuntimeSkipsBrokenBunShim(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("POSIX shell shim test")
+	}
+	tmp := t.TempDir()
+	brokenBun := filepath.Join(tmp, "bun")
+	if err := os.WriteFile(brokenBun, []byte("#!/bin/sh\necho 'mise ERROR bun is not a valid shim' >&2\nexit 1\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	fakeNode := filepath.Join(tmp, "node")
+	// Minimal fake node supporting --version and -e for deterministic fallback verification.
+	nodeScript := "#!/bin/sh\nif [ \"$1\" = \"--version\" ]; then echo 'v22.0.0'; exit 0; fi\necho 'EXECUTE_FALLBACK_NODE_OK'\n"
+	if err := os.WriteFile(fakeNode, []byte(nodeScript), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PATH", tmp)
+	t.Setenv("HOME", tmp)
+
+	if probeJSRuntime(brokenBun) {
+		t.Fatalf("expected broken bun shim to fail probeJSRuntime")
+	}
+	got := resolveJSRuntime()
+	if got == brokenBun {
+		t.Fatalf("resolveJSRuntime returned broken bun shim %q", got)
+	}
+	if got == "" {
+		t.Fatalf("expected resolveJSRuntime to fall back to a working runtime, got empty")
+	}
+
+	st := newRuntimeState(tmp)
+	res, err := st.handleExecute(sdk.Context{}, map[string]any{
+		"code": "console.log('EXECUTE_V2_OK')",
+	})
+	if err != nil {
+		t.Fatalf("handleExecute failed with broken bun shim on PATH: %v", err)
+	}
+	tr, ok := res.(sdk.ToolResult)
+	if !ok {
+		t.Fatalf("expected sdk.ToolResult, got %T", res)
+	}
+	if !strings.Contains(tr.Content, "EXECUTE_FALLBACK_NODE_OK") && !strings.Contains(tr.Content, "EXECUTE_V2_OK") {
+		t.Fatalf("unexpected execute output: %q", tr.Content)
+	}
+}

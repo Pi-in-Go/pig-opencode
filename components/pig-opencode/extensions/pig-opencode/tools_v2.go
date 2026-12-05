@@ -745,20 +745,70 @@ func (s *runtimeState) handleExecute(ctx sdk.Context, params map[string]any) (an
 	catalog := codeModeCatalog()
 	catalogJSON, _ := json.Marshal(catalog)
 
-	// Prefer node or bun if installed on PATH for full JS execution.
-	runtimeBin := ""
-	if p, err := exec.LookPath("bun"); err == nil {
-		runtimeBin = p
-	} else if p, err := exec.LookPath("node"); err == nil {
-		runtimeBin = p
-	}
-
-	if runtimeBin != "" {
+	// Prefer a working bun or node runtime for full JS execution, skipping broken shims.
+	if runtimeBin := resolveJSRuntime(); runtimeBin != "" {
 		return s.runJSCodeMode(ctx, runtimeBin, code, string(catalogJSON))
 	}
 
 	// Pure-Go fallback interpreter for common Code Mode expressions when neither bun nor node is installed.
 	return s.runGoCodeModeFallback(ctx, code, catalog)
+}
+
+// resolveJSRuntime probes candidate JS runtimes (bun, node) and returns the first
+// executable whose `--version` probe succeeds, so a broken shim (e.g. mise) on PATH
+// cleanly falls back to a working binary instead of crashing `execute`.
+func resolveJSRuntime() string {
+	var candidates []string
+	seen := make(map[string]struct{})
+	addCandidate := func(p string) {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			return
+		}
+		if _, ok := seen[p]; ok {
+			return
+		}
+		seen[p] = struct{}{}
+		candidates = append(candidates, p)
+	}
+
+	if p, err := exec.LookPath("bun"); err == nil {
+		addCandidate(p)
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		addCandidate(filepath.Join(home, ".bun", "bin", "bun"))
+	}
+	addCandidate("/opt/homebrew/bin/bun")
+	addCandidate("/usr/local/bin/bun")
+
+	if p, err := exec.LookPath("node"); err == nil {
+		addCandidate(p)
+	}
+	addCandidate("/opt/homebrew/bin/node")
+	addCandidate("/usr/local/bin/node")
+	addCandidate("/usr/bin/node")
+
+	for _, bin := range candidates {
+		if probeJSRuntime(bin) {
+			return bin
+		}
+	}
+	return ""
+}
+
+func probeJSRuntime(bin string) bool {
+	info, err := os.Stat(bin)
+	if err != nil || info.IsDir() {
+		return false
+	}
+	probeCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(probeCtx, bin, "--version")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return false
+	}
+	return strings.TrimSpace(string(out)) != ""
 }
 
 // dispatchCodeModeCall executes a real Go-backed Code Mode tool against live runtimeState and sdk.Context.

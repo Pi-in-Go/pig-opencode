@@ -169,6 +169,7 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 	})
 	ext.Command("sessions", "List or switch OpenCode sessions (optionally jump by session ID)", s.cmdSessions)
 	ext.Command("resume", "Jump to an OpenCode session by ID or pick from saved sessions", s.cmdSessions)
+	ext.Command("takeover", "Discover and take over an upstream OpenCode session without modifying the original", s.cmdTakeover)
 	ext.Command("new", "Start a new OpenCode session", func(ctx sdk.Context, _ string) error {
 		return s.cmdNew(ctx)
 	})
@@ -389,7 +390,10 @@ func (s *runtimeState) cmdModels(ctx sdk.Context, args string) error {
 			}
 			target, _ = choice.(string)
 		} else {
-			ctx.Notify(fmt.Sprintf("Current model: %s\nAvailable (%d):\n  %s", safeModelQualified(ctx), len(labels), strings.Join(labels, "\n  ")), "info")
+			msg := fmt.Sprintf("Current model: %s\nAvailable (%d):\n  %s", safeModelQualified(ctx), len(labels), strings.Join(labels, "\n  "))
+			if sendErr := ctx.SendMessage("opencode-models", msg, true, sdk.SendMessageOptions{}); sendErr != nil {
+				ctx.Notify(fmt.Sprintf("Current model: %s (%d available)", safeModelQualified(ctx), len(labels)), "info")
+			}
 			return nil
 		}
 	}
@@ -511,80 +515,123 @@ func (s *runtimeState) cmdStatus(ctx sdk.Context) error {
 }
 
 func (s *runtimeState) cmdSessions(ctx sdk.Context, args string) error {
+	return s.handleSessionCommand(ctx, args, false)
+}
+
+func (s *runtimeState) cmdTakeover(ctx sdk.Context, args string) error {
+	return s.handleSessionCommand(ctx, args, true)
+}
+
+func (s *runtimeState) handleSessionCommand(ctx sdk.Context, args string, upstreamOnly bool) error {
 	target := strings.TrimSpace(args)
 	if strings.HasPrefix(strings.ToLower(target), "opencode://session/") {
 		target = strings.Trim(strings.TrimSpace(target[len("opencode://session/"):]), "/")
 	}
+
 	sessFilePtr, err := ctx.GetSessionFile()
-	if err != nil || sessFilePtr == nil || *sessFilePtr == "" {
-		ctx.Notify(fmt.Sprintf("Current session: %s (ephemeral / in-memory)", ctx.SessionName()), "info")
-		return nil
-	}
-	currentPath := *sessFilePtr
-	sessDir := filepath.Dir(currentPath)
-	entries, err := os.ReadDir(sessDir)
-	if err != nil {
-		ctx.Notify(fmt.Sprintf("Failed to list session directory %s: %v", sessDir, err), "warning")
-		return nil
+	currentPath := ""
+	sessDir := ""
+	if err == nil && sessFilePtr != nil && *sessFilePtr != "" {
+		currentPath = *sessFilePtr
+		sessDir = filepath.Dir(currentPath)
 	}
 
-	type sessionInfo struct {
-		path    string
-		label   string
-		modTime time.Time
+	type sessionItem struct {
+		id       string
+		path     string
+		label    string
+		modTime  time.Time
+		upstream *upstreamSessionInfo
 	}
-	var list []sessionInfo
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".jsonl") {
-			continue
+	var list []sessionItem
+
+	if !upstreamOnly && sessDir != "" {
+		entries, readErr := os.ReadDir(sessDir)
+		if readErr != nil {
+			ctx.Notify(fmt.Sprintf("Failed to list session directory %s: %v", sessDir, readErr), "warning")
+			return nil
 		}
-		full := filepath.Join(sessDir, e.Name())
-		info, statErr := e.Info()
-		var mt time.Time
-		if statErr == nil {
-			mt = info.ModTime()
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".jsonl") {
+				continue
+			}
+			full := filepath.Join(sessDir, e.Name())
+			info, statErr := e.Info()
+			var mt time.Time
+			if statErr == nil {
+				mt = info.ModTime()
+			}
+			marker := ""
+			if filepath.Clean(full) == filepath.Clean(currentPath) {
+				marker = " (current)"
+			}
+			base := strings.TrimSuffix(e.Name(), ".jsonl")
+			label := fmt.Sprintf("%s  [%s]%s", base, mt.Format("2006-01-02 15:04"), marker)
+			list = append(list, sessionItem{id: base, path: full, label: label, modTime: mt})
 		}
-		marker := ""
-		if filepath.Clean(full) == filepath.Clean(currentPath) {
-			marker = " (current)"
-		}
-		label := fmt.Sprintf("%s  [%s]%s", strings.TrimSuffix(e.Name(), ".jsonl"), mt.Format("2006-01-02 15:04"), marker)
-		list = append(list, sessionInfo{path: full, label: label, modTime: mt})
 	}
+
+	for _, up := range discoverUpstreamOpenCodeSessions() {
+		upCopy := up
+		titlePart := ""
+		if upCopy.Title != "" {
+			titlePart = " — " + truncateSingleLine(upCopy.Title, 40)
+		}
+		label := fmt.Sprintf("[upstream] %s%s  [%s]", upCopy.ID, titlePart, upCopy.ModTime.Format("2006-01-02 15:04"))
+		list = append(list, sessionItem{
+			id:       upCopy.ID,
+			path:     upCopy.Path,
+			label:    label,
+			modTime:  upCopy.ModTime,
+			upstream: &upCopy,
+		})
+	}
+
 	if len(list) == 0 {
-		ctx.Notify("No saved sessions found.", "info")
+		if !upstreamOnly && currentPath == "" {
+			ctx.Notify(fmt.Sprintf("Current session: %s (ephemeral / in-memory)", ctx.SessionName()), "info")
+			return nil
+		}
+		if upstreamOnly {
+			ctx.Notify("No upstream OpenCode sessions found.", "info")
+		} else {
+			ctx.Notify("No saved sessions found.", "info")
+		}
 		return nil
 	}
 	sort.Slice(list, func(i, j int) bool {
 		return list[i].modTime.After(list[j].modTime)
 	})
-	if target != "" {
-		needle := strings.ToLower(target)
-		var matchedPath string
-		var prefixMatches []string
-		for _, item := range list {
-			base := strings.TrimSuffix(filepath.Base(item.path), ".jsonl")
-			low := strings.ToLower(base)
-			if low == needle {
-				matchedPath = item.path
-				break
+
+	activateItem := func(item sessionItem) error {
+		if item.upstream != nil {
+			targetDir := sessDir
+			if targetDir == "" {
+				targetDir = filepath.Join(os.TempDir(), "pig-opencode-sessions")
 			}
-			if strings.HasPrefix(low, needle) || strings.Contains(low, needle) {
-				prefixMatches = append(prefixMatches, item.path)
+			translatedPath, msgCount, tErr := translateUpstreamOpenCodeSession(*item.upstream, targetDir, s.effectiveCwd(ctx))
+			if tErr != nil {
+				ctx.Notify(fmt.Sprintf("Failed to translate upstream OpenCode session %s: %v", item.upstream.ID, tErr), "warning")
+				return nil
 			}
-		}
-		if matchedPath == "" && len(prefixMatches) > 0 {
-			matchedPath = prefixMatches[0]
-		}
-		if matchedPath == "" {
-			ctx.Notify(fmt.Sprintf("No saved session matching %q found.", target), "warning")
+			res, swErr := ctx.SwitchSession(translatedPath, nil)
+			if swErr != nil {
+				ctx.Notify(fmt.Sprintf("Failed to switch to translated session: %v", swErr), "warning")
+				return nil
+			}
+			if res.Cancelled {
+				ctx.Notify("Session takeover cancelled.", "info")
+				return nil
+			}
+			s.resetSessionState(ctx)
+			ctx.Notify(fmt.Sprintf("Took over upstream OpenCode session %s (%d messages; original preserved)", item.upstream.ID, msgCount), "info")
 			return nil
 		}
-		if filepath.Clean(matchedPath) == filepath.Clean(currentPath) {
-			ctx.Notify(fmt.Sprintf("Already on session %s.", filepath.Base(matchedPath)), "info")
+		if currentPath != "" && filepath.Clean(item.path) == filepath.Clean(currentPath) {
+			ctx.Notify(fmt.Sprintf("Already on session %s.", filepath.Base(item.path)), "info")
 			return nil
 		}
-		res, swErr := ctx.SwitchSession(matchedPath, nil)
+		res, swErr := ctx.SwitchSession(item.path, nil)
 		if swErr != nil {
 			ctx.Notify(fmt.Sprintf("Failed to switch session: %v", swErr), "warning")
 			return nil
@@ -594,42 +641,64 @@ func (s *runtimeState) cmdSessions(ctx sdk.Context, args string) error {
 			return nil
 		}
 		s.resetSessionState(ctx)
-		ctx.Notify(fmt.Sprintf("Switched session to %s", filepath.Base(matchedPath)), "info")
+		ctx.Notify(fmt.Sprintf("Switched session to %s", filepath.Base(item.path)), "info")
 		return nil
+	}
+
+	if target != "" {
+		needle := strings.ToLower(target)
+		var matched *sessionItem
+		var prefixMatches []*sessionItem
+		for i := range list {
+			item := &list[i]
+			lowID := strings.ToLower(item.id)
+			lowBase := strings.ToLower(strings.TrimSuffix(filepath.Base(item.path), filepath.Ext(item.path)))
+			if lowID == needle || lowBase == needle {
+				matched = item
+				break
+			}
+			if strings.HasPrefix(lowID, needle) || strings.Contains(lowID, needle) || strings.Contains(lowBase, needle) {
+				prefixMatches = append(prefixMatches, item)
+			}
+		}
+		if matched == nil && len(prefixMatches) > 0 {
+			matched = prefixMatches[0]
+		}
+		if matched == nil {
+			ctx.Notify(fmt.Sprintf("No saved session matching %q found.", target), "warning")
+			return nil
+		}
+		return activateItem(*matched)
 	}
 
 	labels := make([]string, len(list))
-	pathByLabel := make(map[string]string, len(list))
+	itemByLabel := make(map[string]sessionItem, len(list))
 	for i, item := range list {
 		labels[i] = item.label
-		pathByLabel[item.label] = item.path
+		itemByLabel[item.label] = item
 	}
 
 	if !ctx.HasUI() {
-		ctx.Notify("Sessions:\n  "+strings.Join(labels, "\n  "), "info")
+		msg := "Sessions:\n  " + strings.Join(labels, "\n  ")
+		if sendErr := ctx.SendMessage("opencode-sessions", msg, true, sdk.SendMessageOptions{}); sendErr != nil {
+			ctx.Notify(fmt.Sprintf("Found %d session(s); latest: %s", len(labels), labels[0]), "info")
+		}
 		return nil
 	}
-	choice, ok, selErr := ctx.Select("Switch OpenCode session", labels)
+	title := "Switch OpenCode session"
+	if upstreamOnly {
+		title = "Take over upstream OpenCode session"
+	}
+	choice, ok, selErr := ctx.Select(title, labels)
 	if selErr != nil || !ok {
 		return selErr
 	}
 	chosenLabel, _ := choice.(string)
-	chosenPath := pathByLabel[chosenLabel]
-	if chosenPath == "" || filepath.Clean(chosenPath) == filepath.Clean(currentPath) {
+	chosen, ok := itemByLabel[chosenLabel]
+	if !ok {
 		return nil
 	}
-	res, swErr := ctx.SwitchSession(chosenPath, nil)
-	if swErr != nil {
-		ctx.Notify(fmt.Sprintf("Failed to switch session: %v", swErr), "warning")
-		return nil
-	}
-	if res.Cancelled {
-		ctx.Notify("Session switch cancelled.", "info")
-		return nil
-	}
-	s.resetSessionState(ctx)
-	ctx.Notify(fmt.Sprintf("Switched session to %s", filepath.Base(chosenPath)), "info")
-	return nil
+	return activateItem(chosen)
 }
 
 func (s *runtimeState) cmdNew(ctx sdk.Context) error {
@@ -682,7 +751,10 @@ func (s *runtimeState) cmdFind(ctx sdk.Context, args string) error {
 		ctx.Notify(fmt.Sprintf("No messages matching %q.", query), "info")
 		return nil
 	}
-	ctx.Notify(fmt.Sprintf("Found %d match(es) for %q:\n%s", len(matches), query, strings.Join(matches, "\n")), "info")
+	msg := fmt.Sprintf("Found %d match(es) for %q:\n%s", len(matches), query, strings.Join(matches, "\n"))
+	if sendErr := ctx.SendMessage("opencode-find", msg, true, sdk.SendMessageOptions{}); sendErr != nil {
+		ctx.Notify(fmt.Sprintf("Found %d match(es) for %q", len(matches), query), "info")
+	}
 	return nil
 }
 
