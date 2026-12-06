@@ -34,6 +34,9 @@ type upstreamMessage struct {
 
 // upstreamOpenCodeSessionDirs returns candidate directories where upstream OpenCode stores sessions.
 func upstreamOpenCodeSessionDirs() []string {
+	if isHarnessDropInDisabled() {
+		return nil
+	}
 	var dirs []string
 	seen := make(map[string]struct{})
 	add := func(p string) {
@@ -65,6 +68,9 @@ func upstreamOpenCodeSessionDirs() []string {
 // discoverUpstreamOpenCodeSessions scans upstream OpenCode session directories read-only
 // and returns discovered sessions ordered newest-first.
 func discoverUpstreamOpenCodeSessions() []upstreamSessionInfo {
+	if isHarnessDropInDisabled() {
+		return nil
+	}
 	return discoverUpstreamOpenCodeSessionsInDirs(upstreamOpenCodeSessionDirs())
 }
 

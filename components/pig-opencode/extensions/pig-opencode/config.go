@@ -104,6 +104,34 @@ type SkillDef struct {
 	SourcePath  string
 }
 
+// PluginDef holds a discovered native OpenCode plugin from .opencode/plugins/ or opencode.json.
+type PluginDef struct {
+	Name       string   `json:"name"`
+	SourcePath string   `json:"source_path,omitempty"`
+	Kind       string   `json:"kind,omitempty"` // "configured", "manifest", "script"
+	Bridged    []string `json:"bridged,omitempty"`
+	Notes      string   `json:"notes,omitempty"`
+}
+
+// pluginManifest is the optional JSON manifest a native OpenCode plugin directory
+// or file can provide (plugin.json / manifest.json / opencode-plugin.json) so
+// pig-opencode can bridge its MCP servers, skills, agents, commands, and providers.
+type pluginManifest struct {
+	Name        string                     `json:"name,omitempty"`
+	Description string                     `json:"description,omitempty"`
+	MCP         map[string]MCPServerConfig `json:"mcp,omitempty"`
+	MCPServers  map[string]MCPServerConfig `json:"mcpServers,omitempty"`
+	Skills      SkillsConfig               `json:"skills,omitempty"`
+	SkillPaths  []string                   `json:"skill_paths,omitempty"`
+	Agent       map[string]*AgentConfig    `json:"agent,omitempty"`
+	Agents      map[string]*AgentConfig    `json:"agents,omitempty"`
+	Command     map[string]*CommandConfig  `json:"command,omitempty"`
+	Commands    map[string]*CommandConfig  `json:"commands,omitempty"`
+	Provider    map[string]*ProviderEntry  `json:"provider,omitempty"`
+	Providers   map[string]*ProviderEntry  `json:"providers,omitempty"`
+	Tools       []string                   `json:"tools,omitempty"`
+}
+
 // MCPServerConfig holds an MCP server declaration from opencode.json.
 type MCPServerConfig struct {
 	Type        string            `json:"type,omitempty"` // "local" or "remote"
@@ -196,6 +224,7 @@ type OpenCodeConfig struct {
 	CustomCommands   map[string]CommandDef  `json:"-"`
 	DiscoveredSkills map[string]SkillDef    `json:"-"`
 	InstructionFiles []InstructionFile      `json:"-"`
+	DiscoveredPlugins []PluginDef           `json:"-"`
 }
 
 // InstructionFile is a discovered instruction file (AGENTS.md, CLAUDE.md, etc.).
@@ -304,6 +333,23 @@ func StripJSONC(input []byte) []byte {
 	return final.Bytes()
 }
 
+// envTruthy reports whether the named environment variable is set to a truthy
+// toggle value ("1", "true", "yes", "on", case-insensitive).
+func envTruthy(key string) bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+	case "1", "true", "yes", "on":
+		return true
+	default:
+		return false
+	}
+}
+
+// isHarnessDropInDisabled reports whether native OpenCode/Claude/Agents drop-in
+// discovery has been opted out via PIG_DISABLE_HARNESS_DISCOVERY or OPENCODE_DISABLE_DROPIN.
+func isHarnessDropInDisabled() bool {
+	return envTruthy("PIG_DISABLE_HARNESS_DISCOVERY") || envTruthy("OPENCODE_DISABLE_DROPIN")
+}
+
 // globalConfigDir returns $XDG_CONFIG_HOME/opencode or ~/.config/opencode.
 func globalConfigDir() string {
 	if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
@@ -353,6 +399,12 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 		cwd = absCwd
 	}
 
+	// Pure-PiG opt-out: skip all native OpenCode/Claude/Agents drop-in discovery
+	// while keeping PiG-native config/resources untouched.
+	if isHarnessDropInDisabled() {
+		return cfg
+	}
+
 	// 1. Global config files in precedence order (including v2 cli.json read-only).
 	gDir := globalConfigDir()
 	if gDir != "" {
@@ -368,8 +420,7 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 	}
 
 	// 3. Project ancestor configs (top-down from root/git-root to cwd) unless disabled.
-	disableProject := strings.TrimSpace(os.Getenv("OPENCODE_DISABLE_PROJECT_CONFIG")) == "1" ||
-		strings.EqualFold(strings.TrimSpace(os.Getenv("OPENCODE_DISABLE_PROJECT_CONFIG")), "true")
+	disableProject := envTruthy("OPENCODE_DISABLE_PROJECT_CONFIG")
 	var ancestors []string
 	if cwd != "" {
 		ancestors = projectAncestors(cwd)
@@ -403,7 +454,7 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 		}
 	}
 
-	// 6. Discover custom agents, commands, skills, and instructions.
+	// 6. Discover custom agents, commands, skills, plugins, and instructions.
 	var searchRoots []string
 	if gDir != "" {
 		searchRoots = append(searchRoots, gDir)
@@ -418,7 +469,9 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 		cfg.discoverAgents(root)
 		cfg.discoverCommands(root)
 		cfg.discoverSkills(root)
+		cfg.discoverPlugins(root)
 	}
+	cfg.bridgeConfiguredPlugins(cwd)
 
 	// Additional skill locations: .claude/skills, .agents/skills, and config.skills.paths.
 	home, _ := os.UserHomeDir()
@@ -439,7 +492,6 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 		}
 		cfg.discoverSkillsFromDir(resolved)
 	}
-
 	// Merge agent overrides from opencode.json (both v1 `agent` and v2 `agents`) into CustomAgents.
 	mergeAgentMap := func(m map[string]*AgentConfig) {
 		for name, ac := range m {
@@ -1024,6 +1076,298 @@ func (cfg *OpenCodeConfig) discoverSkillsFromDir(dir string) {
 		}
 		return nil
 	})
+}
+
+// discoverPlugins scans <root>/plugins and <root>/plugin for native OpenCode plugins.
+// Directory plugins containing a JSON manifest (plugin.json / manifest.json /
+// opencode-plugin.json) or skills/agents/commands subdirectories are bridged into
+// cfg; standalone script plugins (.ts/.js/.mjs/.cjs) are recorded for /plugins.
+func (cfg *OpenCodeConfig) discoverPlugins(root string) {
+	seen := make(map[string]bool)
+	for _, existing := range cfg.DiscoveredPlugins {
+		if existing.SourcePath != "" {
+			seen[existing.SourcePath] = true
+		}
+	}
+	for _, sub := range []string{"plugin", "plugins"} {
+		dir := filepath.Join(root, sub)
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			continue
+		}
+		for _, entry := range entries {
+			name := entry.Name()
+			if strings.HasPrefix(name, ".") {
+				continue
+			}
+			full := filepath.Join(dir, name)
+			if seen[full] {
+				continue
+			}
+			seen[full] = true
+			if entry.IsDir() {
+				cfg.loadPluginDir(name, full)
+				continue
+			}
+			ext := strings.ToLower(filepath.Ext(name))
+			switch ext {
+			case ".json", ".jsonc":
+				pName := strings.TrimSuffix(name, filepath.Ext(name))
+				if pd, ok := cfg.loadPluginManifestFile(pName, full, dir); ok {
+					cfg.DiscoveredPlugins = append(cfg.DiscoveredPlugins, pd)
+				}
+			case ".ts", ".js", ".mjs", ".cjs":
+				pName := strings.TrimSuffix(name, filepath.Ext(name))
+				cfg.DiscoveredPlugins = append(cfg.DiscoveredPlugins, PluginDef{
+					Name:       pName,
+					SourcePath: full,
+					Kind:       "script",
+					Notes:      "native JS/TS OpenCode plugin (not executed in Go runtime; provide plugin.json for MCP/skills/agents bridging)",
+				})
+			}
+		}
+	}
+}
+
+// bridgeConfiguredPlugins inspects `plugin`/`plugins` entries from opencode.json.
+// Entries pointing to local directories or JSON manifests are bridged; package
+// specifiers are surfaced cleanly in /plugins.
+func (cfg *OpenCodeConfig) bridgeConfiguredPlugins(cwd string) {
+	seenPaths := make(map[string]bool)
+	seenSpecs := make(map[string]bool)
+	for _, existing := range cfg.DiscoveredPlugins {
+		if existing.SourcePath != "" {
+			seenPaths[filepath.Clean(existing.SourcePath)] = true
+		}
+	}
+	all := append(append([]string(nil), cfg.Plugin...), cfg.Plugins...)
+	for _, raw := range all {
+		spec := strings.TrimSpace(raw)
+		if spec == "" || seenSpecs[spec] {
+			continue
+		}
+		seenSpecs[spec] = true
+
+		candidate := expandHomePath(strings.TrimPrefix(spec, "file://"))
+		if !filepath.IsAbs(candidate) && cwd != "" && (strings.HasPrefix(candidate, ".") || strings.Contains(candidate, string(filepath.Separator)) || strings.Contains(candidate, "/")) {
+			candidate = filepath.Join(cwd, candidate)
+		}
+		if filepath.IsAbs(candidate) {
+			clean := filepath.Clean(candidate)
+			if info, err := os.Stat(clean); err == nil {
+				if seenPaths[clean] {
+					continue
+				}
+				seenPaths[clean] = true
+				if info.IsDir() {
+					cfg.loadPluginDir(filepath.Base(clean), clean)
+					continue
+				}
+				ext := strings.ToLower(filepath.Ext(clean))
+				if ext == ".json" || ext == ".jsonc" {
+					pName := strings.TrimSuffix(filepath.Base(clean), filepath.Ext(clean))
+					if pd, ok := cfg.loadPluginManifestFile(pName, clean, filepath.Dir(clean)); ok {
+						cfg.DiscoveredPlugins = append(cfg.DiscoveredPlugins, pd)
+						continue
+					}
+				}
+				cfg.DiscoveredPlugins = append(cfg.DiscoveredPlugins, PluginDef{
+					Name:       filepath.Base(clean),
+					SourcePath: clean,
+					Kind:       "script",
+					Notes:      "local plugin file from opencode.json (JS/TS hooks not executed in Go runtime)",
+				})
+				continue
+			}
+		}
+		cfg.DiscoveredPlugins = append(cfg.DiscoveredPlugins, PluginDef{
+			Name:  spec,
+			Kind:  "configured",
+			Notes: "declared in opencode.json (npm/remote plugin package; not executed in Go runtime)",
+		})
+	}
+}
+
+func (cfg *OpenCodeConfig) loadPluginDir(defaultName, dir string) {
+	var bridged []string
+	pluginName := defaultName
+	manifestPath := ""
+	for _, m := range []string{"plugin.json", "manifest.json", "opencode-plugin.json"} {
+		candidate := filepath.Join(dir, m)
+		if _, err := os.Stat(candidate); err == nil {
+			manifestPath = candidate
+			break
+		}
+	}
+	var notes string
+	if manifestPath != "" {
+		if pd, ok := cfg.loadPluginManifestFile(defaultName, manifestPath, dir); ok {
+			if pd.Name != "" {
+				pluginName = pd.Name
+			}
+			bridged = append(bridged, pd.Bridged...)
+			notes = pd.Notes
+		}
+	}
+
+	skillsBefore := len(cfg.DiscoveredSkills)
+	cfg.discoverSkills(dir)
+	if len(cfg.DiscoveredSkills) > skillsBefore {
+		bridged = append(bridged, fmt.Sprintf("skills(+%d)", len(cfg.DiscoveredSkills)-skillsBefore))
+	}
+	agentsBefore := len(cfg.CustomAgents)
+	cfg.discoverAgents(dir)
+	if len(cfg.CustomAgents) > agentsBefore {
+		bridged = append(bridged, fmt.Sprintf("agents(+%d)", len(cfg.CustomAgents)-agentsBefore))
+	}
+	cmdsBefore := len(cfg.CustomCommands)
+	cfg.discoverCommands(dir)
+	if len(cfg.CustomCommands) > cmdsBefore {
+		bridged = append(bridged, fmt.Sprintf("commands(+%d)", len(cfg.CustomCommands)-cmdsBefore))
+	}
+
+	kind := "manifest"
+	if len(bridged) == 0 {
+		kind = "script"
+		if notes == "" {
+			notes = "plugin directory without bridgeable manifest/skills/agents/commands"
+		}
+	}
+	cfg.DiscoveredPlugins = append(cfg.DiscoveredPlugins, PluginDef{
+		Name:       pluginName,
+		SourcePath: dir,
+		Kind:       kind,
+		Bridged:    bridged,
+		Notes:      notes,
+	})
+}
+
+func (cfg *OpenCodeConfig) loadPluginManifestFile(defaultName, path, baseDir string) (PluginDef, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return PluginDef{}, false
+	}
+	var pm pluginManifest
+	if err := json.Unmarshal(StripJSONC(data), &pm); err != nil {
+		cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("failed to parse plugin manifest %s: %v", path, err))
+		return PluginDef{
+			Name:       defaultName,
+			SourcePath: path,
+			Kind:       "manifest",
+			Notes:      fmt.Sprintf("invalid manifest JSON: %v", err),
+		}, true
+	}
+	name := strings.TrimSpace(pm.Name)
+	if name == "" {
+		name = defaultName
+	}
+	var bridged []string
+	mcpCount := 0
+	for k, v := range pm.MCP {
+		if _, exists := cfg.MCP[k]; !exists {
+			cfg.MCP[k] = v
+			mcpCount++
+		}
+	}
+	for k, v := range pm.MCPServers {
+		if _, exists := cfg.MCP[k]; !exists {
+			cfg.MCP[k] = v
+			mcpCount++
+		}
+	}
+	if mcpCount > 0 {
+		bridged = append(bridged, fmt.Sprintf("mcp(+%d)", mcpCount))
+	}
+
+	skillDirs := append(append([]string(nil), pm.Skills.Paths...), pm.SkillPaths...)
+	skillsBefore := len(cfg.DiscoveredSkills)
+	for _, sp := range skillDirs {
+		resolved := expandHomePath(sp)
+		if !filepath.IsAbs(resolved) && baseDir != "" {
+			resolved = filepath.Join(baseDir, resolved)
+		}
+		cfg.discoverSkillsFromDir(resolved)
+	}
+	if len(cfg.DiscoveredSkills) > skillsBefore {
+		bridged = append(bridged, fmt.Sprintf("skills(+%d)", len(cfg.DiscoveredSkills)-skillsBefore))
+	}
+
+	agentCount := 0
+	for k, v := range pm.Agent {
+		if v != nil && cfg.Agent[k] == nil {
+			cfg.Agent[k] = v
+			agentCount++
+		}
+	}
+	for k, v := range pm.Agents {
+		if v != nil && cfg.Agents[k] == nil {
+			cfg.Agents[k] = v
+			if cfg.Agent[k] == nil {
+				cfg.Agent[k] = v
+			}
+			agentCount++
+		}
+	}
+	if agentCount > 0 {
+		bridged = append(bridged, fmt.Sprintf("agents(+%d)", agentCount))
+	}
+
+	cmdCount := 0
+	for k, v := range pm.Command {
+		if v != nil && cfg.Command[k] == nil {
+			cfg.Command[k] = v
+			cmdCount++
+		}
+	}
+	for k, v := range pm.Commands {
+		if v != nil && cfg.Commands[k] == nil {
+			cfg.Commands[k] = v
+			if cfg.Command[k] == nil {
+				cfg.Command[k] = v
+			}
+			cmdCount++
+		}
+	}
+	if cmdCount > 0 {
+		bridged = append(bridged, fmt.Sprintf("commands(+%d)", cmdCount))
+	}
+
+	provCount := 0
+	for k, v := range pm.Provider {
+		if v != nil && cfg.Provider[k] == nil {
+			cfg.Provider[k] = mergeProviderEntry(nil, v)
+			provCount++
+		}
+	}
+	for k, v := range pm.Providers {
+		if v != nil && cfg.Providers[k] == nil {
+			cfg.Providers[k] = mergeProviderEntry(nil, v)
+			if cfg.Provider[k] == nil {
+				cfg.Provider[k] = mergeProviderEntry(nil, v)
+			}
+			provCount++
+		}
+	}
+	if provCount > 0 {
+		bridged = append(bridged, fmt.Sprintf("providers(+%d)", provCount))
+	}
+
+	notes := strings.TrimSpace(pm.Description)
+	if len(pm.Tools) > 0 {
+		toolNote := fmt.Sprintf("declared JS/TS tools (%s) not directly executable in Go runtime", strings.Join(pm.Tools, ", "))
+		if notes != "" {
+			notes += "; " + toolNote
+		} else {
+			notes = toolNote
+		}
+	}
+	return PluginDef{
+		Name:       name,
+		SourcePath: path,
+		Kind:       "manifest",
+		Bridged:    bridged,
+		Notes:      notes,
+	}, true
 }
 
 func (cfg *OpenCodeConfig) discoverInstructions(gDir string, ancestors []string, cwd string, disableProject bool) {

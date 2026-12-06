@@ -741,8 +741,25 @@ func (s *runtimeState) cmdPlugins(ctx sdk.Context) error {
 	b.WriteString("  Fused PiG extensions:\n")
 	b.WriteString("    - pig-opencode (OpenCode v2.4.4 tools, agents, commands, Code Mode, permissions)\n")
 	b.WriteString("    - pig-mcp-adapter (opencode.json MCP bridge)\n")
-	if len(configured) == 0 {
-		b.WriteString("  Configured in opencode.json: none")
+	if isHarnessDropInDisabled() {
+		b.WriteString("  Native OpenCode drop-in discovery: disabled (PIG_DISABLE_HARNESS_DISCOVERY / OPENCODE_DISABLE_DROPIN)\n")
+	} else if len(cfg.DiscoveredPlugins) > 0 {
+		fmt.Fprintf(&b, "  Discovered OpenCode plugins (%d):\n", len(cfg.DiscoveredPlugins))
+		for _, p := range cfg.DiscoveredPlugins {
+			line := fmt.Sprintf("    - %s [%s]", p.Name, p.Kind)
+			if len(p.Bridged) > 0 {
+				line += " bridged: " + strings.Join(p.Bridged, ", ")
+			}
+			if p.Notes != "" {
+				line += " — " + p.Notes
+			}
+			if p.SourcePath != "" {
+				line += fmt.Sprintf(" (%s)", p.SourcePath)
+			}
+			b.WriteString(line + "\n")
+		}
+	} else if len(configured) == 0 {
+		b.WriteString("  Configured in opencode.json: none\n")
 	} else {
 		fmt.Fprintf(&b, "  Configured in opencode.json (%d):\n", len(configured))
 		for _, p := range configured {
