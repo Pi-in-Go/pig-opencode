@@ -390,6 +390,7 @@ func setDropInTestEnv(t *testing.T, home, xdgConfig, xdgData string) {
 	t.Setenv("OPENCODE_DISABLE_PROJECT_CONFIG", "")
 	t.Setenv("PIG_DISABLE_HARNESS_DISCOVERY", "")
 	t.Setenv("OPENCODE_DISABLE_DROPIN", "")
+	t.Setenv("PIG_CODING_AGENT_DIR", "")
 }
 
 func TestDropInDefaultOnBridgesToPiG(t *testing.T) {
@@ -599,5 +600,190 @@ func TestPurePiGOptOutSuppressesAllNativeDropInDiscovery(t *testing.T) {
 				t.Fatalf("expected PiG-native .pig/settings.json to remain intact: %v", err)
 			}
 		})
+	}
+}
+
+func TestHarnessDiscoverySettingsPrecedenceAndKeyPreservation(t *testing.T) {
+	home, xdgConfig, xdgData, project := setupOpenCodeDropInFixture(t)
+	setDropInTestEnv(t, home, xdgConfig, xdgData)
+
+	agentDir := filepath.Join(home, ".pig", "agent")
+	globalSettings := filepath.Join(agentDir, "settings.json")
+	projectSettings := filepath.Join(project, ".pig", "settings.json")
+
+	// 1. Default -> enabled.
+	if disabled, src := isHarnessDropInDisabledFor(project, agentDir); disabled || src != "default" {
+		t.Fatalf("expected default enabled, got disabled=%v src=%q", disabled, src)
+	}
+
+	// 2. Global settings.json disables discovery; preserves existing keys.
+	if err := os.MkdirAll(agentDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(globalSettings, []byte(`{"theme":"dark","nested":{"keep":42}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := setHarnessDiscoverySetting(globalSettings, false); err != nil {
+		t.Fatalf("setHarnessDiscoverySetting global false: %v", err)
+	}
+	info, err := os.Stat(globalSettings)
+	if err != nil {
+		t.Fatalf("stat global settings: %v", err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Fatalf("expected 0600 permissions on settings.json, got %04o", perm)
+	}
+	rawBytes, err := os.ReadFile(globalSettings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parsed map[string]any
+	if err := json.Unmarshal(rawBytes, &parsed); err != nil {
+		t.Fatalf("unmarshal updated global settings: %v", err)
+	}
+	if parsed["theme"] != "dark" {
+		t.Fatalf("expected existing key 'theme' preserved, got %v", parsed)
+	}
+	if nested, ok := parsed["nested"].(map[string]any); !ok || nested["keep"] != float64(42) {
+		t.Fatalf("expected nested key preserved, got %v", parsed["nested"])
+	}
+	if parsed["harnessDiscovery"] != false {
+		t.Fatalf("expected harnessDiscovery=false, got %v", parsed["harnessDiscovery"])
+	}
+
+	if disabled, src := isHarnessDropInDisabledFor(project, agentDir); !disabled || src != globalSettings {
+		t.Fatalf("expected global disabled from %s, got disabled=%v src=%q", globalSettings, disabled, src)
+	}
+	if cfg := LoadOpenCodeConfig(project); len(cfg.LoadedFiles) != 0 {
+		t.Fatalf("expected LoadOpenCodeConfig to skip discovery when global harnessDiscovery=false, got %v", cfg.LoadedFiles)
+	}
+
+	// 3. Project settings.json overrides global (re-enables discovery) while preserving existing keys.
+	if err := setHarnessDiscoverySetting(projectSettings, true); err != nil {
+		t.Fatalf("setHarnessDiscoverySetting project true: %v", err)
+	}
+	projBytes, err := os.ReadFile(projectSettings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var projParsed map[string]any
+	if err := json.Unmarshal(projBytes, &projParsed); err != nil {
+		t.Fatalf("unmarshal project settings: %v", err)
+	}
+	if projParsed["purePig"] != true || projParsed["harnessDiscovery"] != true {
+		t.Fatalf("expected purePig preserved and harnessDiscovery=true, got %v", projParsed)
+	}
+	if disabled, src := isHarnessDropInDisabledFor(project, agentDir); disabled || src != projectSettings {
+		t.Fatalf("expected project enabled from %s, got disabled=%v src=%q", projectSettings, disabled, src)
+	}
+	if cfg := LoadOpenCodeConfig(project); len(cfg.LoadedFiles) == 0 {
+		t.Fatalf("expected LoadOpenCodeConfig to discover files when project overrides global to true")
+	}
+
+	// 4. Env var overrides project & global settings in both directions.
+	t.Setenv("PIG_DISABLE_HARNESS_DISCOVERY", "1")
+	if disabled, src := isHarnessDropInDisabledFor(project, agentDir); !disabled || !strings.Contains(src, "PIG_DISABLE_HARNESS_DISCOVERY") {
+		t.Fatalf("expected env PIG_DISABLE_HARNESS_DISCOVERY=1 to disable, got disabled=%v src=%q", disabled, src)
+	}
+
+	// Falsy env var explicitly re-enables even when project settings.json sets harnessDiscovery=false.
+	if err := setHarnessDiscoverySetting(projectSettings, false); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PIG_DISABLE_HARNESS_DISCOVERY", "0")
+	if disabled, src := isHarnessDropInDisabledFor(project, agentDir); disabled || !strings.Contains(src, "PIG_DISABLE_HARNESS_DISCOVERY=0") {
+		t.Fatalf("expected falsy PIG_DISABLE_HARNESS_DISCOVERY=0 to override settings to enabled, got disabled=%v src=%q", disabled, src)
+	}
+
+	t.Setenv("PIG_DISABLE_HARNESS_DISCOVERY", "")
+	t.Setenv("OPENCODE_DISABLE_DROPIN", "false")
+	if disabled, src := isHarnessDropInDisabledFor(project, agentDir); disabled || !strings.Contains(src, "OPENCODE_DISABLE_DROPIN=false") {
+		t.Fatalf("expected falsy OPENCODE_DISABLE_DROPIN=false to override settings to enabled, got disabled=%v src=%q", disabled, src)
+	}
+
+	t.Setenv("OPENCODE_DISABLE_DROPIN", "on")
+	if disabled, src := isHarnessDropInDisabledFor(project, agentDir); !disabled || !strings.Contains(src, "OPENCODE_DISABLE_DROPIN=on") {
+		t.Fatalf("expected OPENCODE_DISABLE_DROPIN=on to disable, got disabled=%v src=%q", disabled, src)
+	}
+
+	// 5. PIG_CODING_AGENT_DIR respected when agentDir arg is empty.
+	t.Setenv("OPENCODE_DISABLE_DROPIN", "")
+	if err := os.Remove(projectSettings); err != nil {
+		t.Fatal(err)
+	}
+	customAgentDir := filepath.Join(home, "custom-agent")
+	t.Setenv("PIG_CODING_AGENT_DIR", customAgentDir)
+	customGlobalSettings := filepath.Join(customAgentDir, "settings.json")
+	if err := setHarnessDiscoverySetting(customGlobalSettings, false); err != nil {
+		t.Fatal(err)
+	}
+	if disabled, src := isHarnessDropInDisabledFor(project, ""); !disabled || src != customGlobalSettings {
+		t.Fatalf("expected PIG_CODING_AGENT_DIR settings %s to disable, got disabled=%v src=%q", customGlobalSettings, disabled, src)
+	}
+}
+
+func TestDropInSlashCommand(t *testing.T) {
+	home, xdgConfig, xdgData, project := setupOpenCodeDropInFixture(t)
+	setDropInTestEnv(t, home, xdgConfig, xdgData)
+
+	agentDir := filepath.Join(home, ".pig", "agent")
+	globalSettings := filepath.Join(agentDir, "settings.json")
+	projectSettings := filepath.Join(project, ".pig", "settings.json")
+
+	ext := Extension()
+	host := startFakePiGHost(t, ext, project)
+	defer host.close()
+
+	host.dispatchEvent(sdk.EventSessionStart, map[string]any{})
+
+	lastNote := func() string {
+		host.mu.Lock()
+		defer host.mu.Unlock()
+		if len(host.notes) == 0 {
+			return ""
+		}
+		return host.notes[len(host.notes)-1]
+	}
+
+	// /dropin status
+	host.dispatchCommand("dropin", "")
+	statusMsg := lastNote()
+	if !strings.Contains(statusMsg, "enabled") || !strings.Contains(statusMsg, "default") || !strings.Contains(statusMsg, ".opencode") {
+		t.Fatalf("unexpected /dropin status output: %q", statusMsg)
+	}
+
+	// /dropin off (writes global ~/.pig/agent/settings.json)
+	host.dispatchCommand("dropin", "off")
+	offMsg := lastNote()
+	if !strings.Contains(offMsg, "disabled") || !strings.Contains(offMsg, "/reload") {
+		t.Fatalf("unexpected /dropin off output: %q", offMsg)
+	}
+	if enabled, found := readHarnessDiscoverySetting(globalSettings); !found || enabled {
+		t.Fatalf("expected global settings.json harnessDiscovery=false, got found=%v enabled=%v", found, enabled)
+	}
+
+	// /dropin on --project (writes <cwd>/.pig/settings.json and preserves existing keys)
+	host.dispatchCommand("dropin", "on --project")
+	projOnMsg := lastNote()
+	if !strings.Contains(projOnMsg, "enabled") || !strings.Contains(projOnMsg, "project") || !strings.Contains(projOnMsg, "/reload") {
+		t.Fatalf("unexpected /dropin on --project output: %q", projOnMsg)
+	}
+	projBytes, err := os.ReadFile(projectSettings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var projData map[string]any
+	if err := json.Unmarshal(projBytes, &projData); err != nil {
+		t.Fatal(err)
+	}
+	if projData["purePig"] != true || projData["harnessDiscovery"] != true {
+		t.Fatalf("expected project settings to preserve purePig and set harnessDiscovery=true, got %v", projData)
+	}
+
+	// /dropin status now reflects project override
+	host.dispatchCommand("dropin", "status")
+	statusAfter := lastNote()
+	if !strings.Contains(statusAfter, "enabled") || !strings.Contains(statusAfter, projectSettings) {
+		t.Fatalf("expected /dropin status to show project settings source %s, got %q", projectSettings, statusAfter)
 	}
 }

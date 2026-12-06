@@ -44,6 +44,7 @@ func (s *runtimeState) registerV2Commands(ext *sdk.Extension) {
 	ext.Command("debug", "Show OpenCode diagnostic info (cwd, configs, agent, tools, model, theme, MCP, LSP)", func(ctx sdk.Context, _ string) error {
 		return s.cmdDebug(ctx)
 	})
+	ext.Command("dropin", "Show or toggle native OpenCode drop-in discovery (status | on | off [--project])", s.cmdDropIn)
 	ext.Command("background", "Background active blocking shell or subagent tasks (Ctrl+B)", func(ctx sdk.Context, _ string) error {
 		bgShells.mu.Lock()
 		running := 0
@@ -741,8 +742,8 @@ func (s *runtimeState) cmdPlugins(ctx sdk.Context) error {
 	b.WriteString("  Fused PiG extensions:\n")
 	b.WriteString("    - pig-opencode (OpenCode v2.4.4 tools, agents, commands, Code Mode, permissions)\n")
 	b.WriteString("    - pig-mcp-adapter (opencode.json MCP bridge)\n")
-	if isHarnessDropInDisabled() {
-		b.WriteString("  Native OpenCode drop-in discovery: disabled (PIG_DISABLE_HARNESS_DISCOVERY / OPENCODE_DISABLE_DROPIN)\n")
+	if disabled, src := isHarnessDropInDisabledFor(s.effectiveCwd(ctx), pigAgentDir()); disabled {
+		fmt.Fprintf(&b, "  Native OpenCode drop-in discovery: disabled (%s)\n", src)
 	} else if len(cfg.DiscoveredPlugins) > 0 {
 		fmt.Fprintf(&b, "  Discovered OpenCode plugins (%d):\n", len(cfg.DiscoveredPlugins))
 		for _, p := range cfg.DiscoveredPlugins {
@@ -766,6 +767,98 @@ func (s *runtimeState) cmdPlugins(ctx sdk.Context) error {
 			fmt.Fprintf(&b, "    - %s\n", p)
 		}
 	}
+	safeNotify(ctx, strings.TrimRight(b.String(), "\n"), "info")
+	return nil
+}
+
+func (s *runtimeState) cmdDropIn(ctx sdk.Context, args string) error {
+	cwd := s.effectiveCwd(ctx)
+	agentDir := pigAgentDir()
+	fields := strings.Fields(strings.TrimSpace(args))
+
+	action := "status"
+	projectScope := false
+	for _, f := range fields {
+		switch strings.ToLower(f) {
+		case "--project", "-p":
+			projectScope = true
+		case "status", "on", "off":
+			action = strings.ToLower(f)
+		default:
+			safeNotify(ctx, "Usage: /dropin [status|on|off] [--project]", "warning")
+			return nil
+		}
+	}
+
+	if action == "on" || action == "off" {
+		enabled := action == "on"
+		var targetPath string
+		var scopeLabel string
+		if projectScope {
+			if cwd == "" {
+				safeNotify(ctx, "Cannot determine project directory for --project settings.", "error")
+				return nil
+			}
+			targetPath = filepath.Join(cwd, ".pig", "settings.json")
+			scopeLabel = "project"
+		} else {
+			if agentDir == "" {
+				safeNotify(ctx, "Cannot determine global PiG agent directory.", "error")
+				return nil
+			}
+			targetPath = filepath.Join(agentDir, "settings.json")
+			scopeLabel = "global"
+		}
+		if err := setHarnessDiscoverySetting(targetPath, enabled); err != nil {
+			safeNotify(ctx, fmt.Sprintf("Failed to update %s: %v", targetPath, err), "error")
+			return nil
+		}
+		stateWord := "enabled"
+		if !enabled {
+			stateWord = "disabled"
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "Native OpenCode drop-in discovery %s in %s settings (%s).\n", stateWord, scopeLabel, targetPath)
+		if effDisabled, effSrc := isHarnessDropInDisabledFor(cwd, agentDir); effDisabled != !enabled {
+			effWord := "enabled"
+			if effDisabled {
+				effWord = "disabled"
+			}
+			fmt.Fprintf(&b, "Note: currently overridden to %s by %s.\n", effWord, effSrc)
+		}
+		b.WriteString("Run /reload or restart PiG for changes to take effect.")
+		safeNotify(ctx, b.String(), "info")
+		return nil
+	}
+
+	disabled, src := isHarnessDropInDisabledFor(cwd, agentDir)
+	stateWord := "enabled"
+	if disabled {
+		stateWord = "disabled"
+	}
+	cfg := s.getConfig()
+	var b strings.Builder
+	b.WriteString("Native OpenCode Drop-In Discovery\n")
+	fmt.Fprintf(&b, "  Status:   %s (source: %s)\n", stateWord, src)
+	if gDir := globalConfigDir(); gDir != "" {
+		fmt.Fprintf(&b, "  Global:   %s\n", gDir)
+	}
+	if cwd != "" {
+		fmt.Fprintf(&b, "  Project:  %s\n", filepath.Join(cwd, ".opencode"))
+	}
+	fmt.Fprintf(&b, "  Configs:  %d loaded\n", len(cfg.LoadedFiles))
+	for _, f := range cfg.LoadedFiles {
+		fmt.Fprintf(&b, "    - %s\n", f)
+	}
+	fmt.Fprintf(&b, "  Discovered: %d MCP, %d provider(s), %d agent(s), %d command(s), %d skill(s), %d plugin(s), %d instruction file(s)\n",
+		len(cfg.MCP),
+		len(cfg.Provider)+len(cfg.Providers),
+		len(cfg.CustomAgents),
+		len(cfg.CustomCommands),
+		len(cfg.DiscoveredSkills),
+		len(cfg.DiscoveredPlugins),
+		len(cfg.InstructionFiles),
+	)
 	safeNotify(ctx, strings.TrimRight(b.String(), "\n"), "info")
 	return nil
 }

@@ -333,21 +333,169 @@ func StripJSONC(input []byte) []byte {
 	return final.Bytes()
 }
 
-// envTruthy reports whether the named environment variable is set to a truthy
-// toggle value ("1", "true", "yes", "on", case-insensitive).
-func envTruthy(key string) bool {
+// parseEnvToggle parses an environment variable toggle value:
+// truthy ("1", "true", "yes", "on") -> (true, true)
+// falsy ("0", "false", "no", "off") -> (false, true)
+// unset / unrecognized -> (false, false)
+func parseEnvToggle(key string) (val bool, set bool) {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
 	case "1", "true", "yes", "on":
-		return true
+		return true, true
+	case "0", "false", "no", "off":
+		return false, true
 	default:
-		return false
+		return false, false
 	}
 }
 
+// envTruthy reports whether the named environment variable is set to a truthy
+// toggle value ("1", "true", "yes", "on", case-insensitive).
+func envTruthy(key string) bool {
+	val, set := parseEnvToggle(key)
+	return set && val
+}
+
+// pigAgentDir returns $PIG_CODING_AGENT_DIR or ~/.pig/agent.
+func pigAgentDir() string {
+	if dir := strings.TrimSpace(os.Getenv("PIG_CODING_AGENT_DIR")); dir != "" {
+		return expandHomePath(dir)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".pig", "agent")
+}
+
+// readHarnessDiscoverySetting reads the optional boolean "harnessDiscovery"
+// field from a PiG settings.json file.
+func readHarnessDiscoverySetting(path string) (enabled bool, found bool) {
+	if strings.TrimSpace(path) == "" {
+		return false, false
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false, false
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(StripJSONC(data), &raw); err != nil {
+		return false, false
+	}
+	v, ok := raw["harnessDiscovery"]
+	if !ok {
+		return false, false
+	}
+	b, ok := v.(bool)
+	if !ok {
+		return false, false
+	}
+	return b, true
+}
+
+// isHarnessDropInDisabledFor reports whether native OpenCode/Claude/Agents drop-in
+// discovery is disabled for the given cwd and agentDir, along with the winning source.
+//
+// Precedence:
+//  1. Env vars (PIG_DISABLE_HARNESS_DISCOVERY, OPENCODE_DISABLE_DROPIN):
+//     truthy (1/true/yes/on) -> disabled; falsy (0/false/no/off) -> enabled.
+//  2. Project <cwd>/.pig/settings.json "harnessDiscovery" bool.
+//  3. Global <agentDir>/settings.json "harnessDiscovery" bool.
+//  4. Default -> enabled.
+func isHarnessDropInDisabledFor(cwd, agentDir string) (disabled bool, source string) {
+	for _, key := range []string{"PIG_DISABLE_HARNESS_DISCOVERY", "OPENCODE_DISABLE_DROPIN"} {
+		if val, set := parseEnvToggle(key); set {
+			return val, fmt.Sprintf("env %s=%s", key, strings.TrimSpace(os.Getenv(key)))
+		}
+	}
+	if strings.TrimSpace(cwd) != "" {
+		projectSettings := filepath.Join(cwd, ".pig", "settings.json")
+		if enabled, found := readHarnessDiscoverySetting(projectSettings); found {
+			return !enabled, projectSettings
+		}
+	}
+	if strings.TrimSpace(agentDir) == "" {
+		agentDir = pigAgentDir()
+	}
+	if agentDir != "" {
+		globalSettings := filepath.Join(agentDir, "settings.json")
+		if enabled, found := readHarnessDiscoverySetting(globalSettings); found {
+			return !enabled, globalSettings
+		}
+	}
+	return false, "default"
+}
+
 // isHarnessDropInDisabled reports whether native OpenCode/Claude/Agents drop-in
-// discovery has been opted out via PIG_DISABLE_HARNESS_DISCOVERY or OPENCODE_DISABLE_DROPIN.
+// discovery has been opted out via env vars or PiG settings.json.
 func isHarnessDropInDisabled() bool {
-	return envTruthy("PIG_DISABLE_HARNESS_DISCOVERY") || envTruthy("OPENCODE_DISABLE_DROPIN")
+	cwd, _ := os.Getwd()
+	disabled, _ := isHarnessDropInDisabledFor(cwd, pigAgentDir())
+	return disabled
+}
+
+// setHarnessDiscoverySetting atomically sets "harnessDiscovery" in settingsPath
+// while preserving all other existing keys.
+func setHarnessDiscoverySetting(settingsPath string, enabled bool) error {
+	if strings.TrimSpace(settingsPath) == "" {
+		return fmt.Errorf("settings path is empty")
+	}
+	existing := make(map[string]any)
+	if data, err := os.ReadFile(settingsPath); err == nil {
+		trimmed := bytes.TrimSpace(data)
+		if len(trimmed) > 0 {
+			if err := json.Unmarshal(StripJSONC(trimmed), &existing); err != nil {
+				return fmt.Errorf("parse %s: %w", settingsPath, err)
+			}
+			if existing == nil {
+				existing = make(map[string]any)
+			}
+		}
+	} else if !os.IsNotExist(err) {
+		return fmt.Errorf("read %s: %w", settingsPath, err)
+	}
+
+	existing["harnessDiscovery"] = enabled
+	out, err := json.MarshalIndent(existing, "", "  ")
+	if err != nil {
+		return fmt.Errorf("marshal settings: %w", err)
+	}
+	out = append(out, '\n')
+
+	dir := filepath.Dir(settingsPath)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("create settings dir %s: %w", dir, err)
+	}
+	tmp, err := os.CreateTemp(dir, ".settings-*.tmp")
+	if err != nil {
+		return fmt.Errorf("create temp settings file: %w", err)
+	}
+	tmpName := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpName)
+		}
+	}()
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("chmod temp settings file: %w", err)
+	}
+	if _, err := tmp.Write(out); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("write temp settings file: %w", err)
+	}
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("sync temp settings file: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close temp settings file: %w", err)
+	}
+	if err := os.Rename(tmpName, settingsPath); err != nil {
+		return fmt.Errorf("rename temp settings file: %w", err)
+	}
+	cleanup = false
+	return nil
 }
 
 // globalConfigDir returns $XDG_CONFIG_HOME/opencode or ~/.config/opencode.
@@ -401,7 +549,7 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 
 	// Pure-PiG opt-out: skip all native OpenCode/Claude/Agents drop-in discovery
 	// while keeping PiG-native config/resources untouched.
-	if isHarnessDropInDisabled() {
+	if disabled, _ := isHarnessDropInDisabledFor(cwd, pigAgentDir()); disabled {
 		return cfg
 	}
 

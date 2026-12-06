@@ -756,7 +756,7 @@ func (s *runtimeState) collectUpwardInstructions(filePath string) string {
 // any AGENTS.md (preferred over CLAUDE.md per directory) not yet seen in this session,
 // and returns a <system-reminder> block.
 func (s *runtimeState) discoverUpwardAgentsMD(filePath, cwd string) string {
-	if isHarnessDropInDisabled() {
+	if disabled, _ := isHarnessDropInDisabledFor(cwd, pigAgentDir()); disabled {
 		return ""
 	}
 	dir := filepath.Dir(filePath)
