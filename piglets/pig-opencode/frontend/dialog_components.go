@@ -65,7 +65,7 @@ func OpenModelDialog(
 			isFav := favSet[key]
 			footer := ""
 			if isFav {
-				footer = "★"
+				footer = "*"
 			}
 			prov := m.ProviderName
 			if prov == "" {
@@ -206,8 +206,8 @@ func OpenModelDialog(
 							for i := range selState.Cfg.Options {
 								if selState.Cfg.Options[i].Value == opt.Value {
 									if newState {
-										selState.Cfg.Options[i].Footer = "★"
-										selState.Cfg.Options[i].SearchFooter = "★"
+										selState.Cfg.Options[i].Footer = "*"
+										selState.Cfg.Options[i].SearchFooter = "*"
 									} else {
 										selState.Cfg.Options[i].Footer = ""
 										selState.Cfg.Options[i].SearchFooter = ""

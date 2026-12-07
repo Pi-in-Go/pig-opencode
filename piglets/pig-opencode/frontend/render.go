@@ -1862,13 +1862,31 @@ func utf16OffsetToByteOffset(s string, u16 int) int {
 }
 
 func (s *session) renderActiveAutocompleteLocked(width int) []string {
-	if ed, hasEd := s.findEditorLocked(); hasEd && ed.Autocomplete != nil && len(ed.Autocomplete.Items) > 0 {
-		return s.renderStructuredAutocompleteLocked(ed.Autocomplete, width)
+	if ed, hasEd := s.findEditorLocked(); hasEd {
+		if ed.Autocomplete != nil && len(ed.Autocomplete.Items) > 0 {
+			return s.renderStructuredAutocompleteLocked(ed.Autocomplete, width)
+		}
+		trimmed := strings.TrimSpace(ed.Text)
+		if strings.HasPrefix(trimmed, "/") && len(trimmed) > 1 && !strings.ContainsAny(trimmed, " \t\n") {
+			return s.renderEmptyAutocompleteLocked("No matching commands", width)
+		}
 	}
 	if below, ok := s.findDockBelowLocked(); ok {
 		return s.renderAutocompleteLocked(below, width)
 	}
 	return nil
+}
+
+func (s *session) renderEmptyAutocompleteLocked(msg string, width int) []string {
+	if width < 8 {
+		width = 8
+	}
+	innerW := width - 2
+	pageBg := bgHex(s.theme.Background)
+	popupBg := s.theme.popupBg()
+	rail := fgHex(s.theme.Border) + pageBg + "┃" + ansiReset
+	body := fgHex(s.theme.TextMuted) + bgHex(popupBg) + " " + clipPlainToWidth(msg, innerW-2) + ansiReset
+	return []string{rail + padRightBg(body, popupBg, innerW) + rail}
 }
 
 func (s *session) renderStructuredAutocompleteLocked(ac *fe.Autocomplete, width int) []string {

@@ -977,12 +977,21 @@ func (s *session) HandleInput(data string) bool {
 					}
 					return true
 				}
+				// Upstream prompt/index.tsx:1181 + autocomplete.tsx:895: when typing a bare `/cmd`
+				// with no matching commands, the autocomplete popup stays open showing "No matching commands"
+				// and Enter does not submit it as an LLM prompt.
+				trimmed := strings.TrimSpace(ed.Text)
+				if !strings.ContainsAny(trimmed, " \t") && (ac == nil || len(ac.Items) == 0) {
+					s.mu.Unlock()
+					return true
+				}
 			}
-			// Upstream component/prompt/index.tsx:320-329: when no model/provider is connected
-			// and the user submits a non-slash, non-shell prompt, show warning toast and open DialogIntegration.
+			// Upstream component/prompt/index.tsx:1223-1227: when no model/provider is connected,
+			// submitInner calls promptModelWarning() for both normal prompts AND `!` shell mode
+			// (before the `usesModel` check at line 1228).
 			if isEnter && !s.hasConnectedModelLocked() {
 				trimmed := strings.TrimSpace(ed.Text)
-				if trimmed != "" && !strings.HasPrefix(trimmed, "/") && !strings.HasPrefix(trimmed, "!") {
+				if trimmed != "" && !strings.HasPrefix(trimmed, "/") {
 					s.ensureDialogsLocked().PushToast(ToastItem{
 						Message:  "Connect an integration to send prompts",
 						Variant:  ToastWarning,
@@ -1325,10 +1334,11 @@ func (s *session) filteredPaletteItemsLocked() []paletteItem {
 			continue
 		}
 		seen[key] = true
-		// Upstream command-palette.tsx:25: searchText is [command.id, command.description]
-		// (where description is only set when distinct from title, not duplicating title).
+		// Upstream command-palette.tsx:25: searchText is [command.id, command.description].
 		st := ""
-		if it.Description != "" && it.Description != it.Title {
+		if it.Command == "/themes" {
+			st = "theme.switch"
+		} else if it.Description != "" && it.Description != it.Title {
 			st = it.Description
 		}
 		cands = append(cands, candidate{item: it, searchText: st})

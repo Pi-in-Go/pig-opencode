@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
-UI Scenarios: **84 / 95** identical
-Stub-Provider Turn Scenarios: **6 / 13** identical
-Combined Total: **90 / 108** identical
+UI Scenarios: **88 / 105** identical
+Stub-Provider Turn Scenarios: **8 / 14** identical
+Combined Total: **96 / 119** identical
 
 ## UI & Dialog Scenarios
 
@@ -83,10 +83,10 @@ Combined Total: **90 / 108** identical
 | `dialog_connect_filter` | `/connect Enter a n t` | 122x40 | 0 | yes |
 | `dialog_themes_filter` | `/themes Enter n o r` | 122x40 | 0 | yes |
 | `dialog_settings_filt` | `/settings Enter s i d` | 122x40 | 0 | yes |
-| `palette_filter_the` | `C-p t h e` | 122x40 | 6 | no |
+| `palette_filter_the` | `C-p t h e` | 122x40 | 0 | yes |
 | `slash_open_dialog` | `/open Enter` | 122x40 | 22 | no |
 | `slash_open_esc` | `/open Enter Escape` | 122x40 | 0 | yes |
-| `slash_debug_dialog` | `/debug Enter` | 122x40 | 14 | no |
+| `slash_debug_dialog` | `/debug Enter` | 122x40 | 10 | no |
 | `slash_debug_esc` | `/debug Enter Escape` | 122x40 | 0 | yes |
 | `slash_clear_home` | `/clear Enter` | 122x40 | 0 | yes |
 | `slash_new_home` | `/new Enter` | 122x40 | 0 | yes |
@@ -103,6 +103,16 @@ Combined Total: **90 / 108** identical
 | `noprovider_submit` | `hello Enter` | 122x40 | 0 | yes |
 | `noprovider_models` | `/models Enter` | 122x40 | 28 | no |
 | `noprovider_connect` | `/connect Enter` | 122x40 | 0 | yes |
+| `inv_slash_terminal` | `/terminal Enter` | 122x40 | 0 | yes |
+| `inv_mention_skill` | `@ o p` | 122x40 | 5 | no |
+| `inv_mention_agent` | `@ e x` | 122x40 | 5 | no |
+| `inv_connect_openai` | `/connect Enter OpenAI Enter` | 122x40 | 8 | no |
+| `inv_connect_anthropic` | `/connect Enter Anthropic Enter` | 122x40 | 8 | no |
+| `inv_connect_bedrock` | `/connect Enter Bedrock Enter` | 122x40 | 9 | no |
+| `inv_connect_copilot` | `/connect Enter Copilot Enter` | 122x40 | 6 | no |
+| `inv_shell_exec` | `! echo hi Enter` | 122x40 | 0 | yes |
+| `inv_home_placeholder` | `(none)` | 100x30 | 0 | yes |
+| `inv_settings_tabs` | `/settings Enter t a b` | 122x40 | 4 | no |
 
 ## Stub-Provider Turn & Connected-Model Scenarios
 
@@ -120,4 +130,5 @@ Combined Total: **90 / 108** identical
 | `turn_long_output_122x40` | 120-line shell output | 122x40 | 0 | yes |
 | `turn_multi_edit_122x40` | multi-file edit (notes.txt + extra.txt) | 122x40 | 0 | yes |
 | `turn_queue_followup_122x40` | follow-up queued while streaming | 122x40 | 0 | yes |
-| `models_connected_122x40` | /models with connected stub provider | 122x40 | 6 | no |
+| `models_connected_122x40` | /models with connected stub provider | 122x40 | 0 | yes |
+| `models_favorite_reopen_122x40` | favorite model, close, reopen under Favorites | 122x40 | 0 | yes |

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -129,15 +130,62 @@ func (s *session) maybeUpgradeHostSelectorLocked(selID string, sel fe.Selector) 
 		return true
 	}
 	items, idByKey := parseModelItemsFromSelector(sel)
+	favs := s.loadModelFavoritesLocked()
+	for i := range items {
+		key := ModelDialogKey(items[i].ProviderID, items[i].ModelID)
+		if items[i].ProviderID == "" {
+			key = items[i].ModelID
+		}
+		if favs[key] {
+			items[i].Favorite = true
+		}
+	}
 	curKey := s.currentModelKeyLocked(sel)
 	connected := len(items) > 0
-	st := buildModelDialogSelectState(items, curKey, connected, selID, idByKey)
-	dm.Push(&DialogEntry{
-		ID:     "dialog-model:" + selID,
-		Kind:   DialogKindSelect,
-		Size:   st.Cfg.Size,
-		Select: st,
-	})
+	OpenModelDialog(
+		dm,
+		items,
+		curKey,
+		connected,
+		func(providerID, modelID string) bool {
+			return s.toggleModelFavoriteLocked(providerID, modelID)
+		},
+		func(providerID, modelID string) DialogActionResult {
+			key := ModelDialogKey(providerID, modelID)
+			if providerID == "" {
+				key = modelID
+			}
+			itemID := idByKey[key]
+			if itemID == "" {
+				itemID = key
+			}
+			return DialogActionResult{
+				Handled: true,
+				Close:   true,
+				Act:     &fe.Action{Node: selID, Kind: fe.Choose, Item: itemID},
+			}
+		},
+		func(_ *dialogManager) DialogActionResult {
+			return DialogActionResult{
+				Handled: true,
+				Close:   true,
+				Act:     &fe.Action{Node: selID, Kind: fe.Dismiss},
+				SendCmd: "/connect",
+			}
+		},
+	)
+	if top := dm.Active(); top != nil {
+		top.ID = "dialog-model:" + selID
+		if top.Select != nil {
+			top.Select.Cfg.OnCancel = func(_ *dialogManager) DialogActionResult {
+				return DialogActionResult{
+					Handled: true,
+					Close:   true,
+					Act:     &fe.Action{Node: selID, Kind: fe.Dismiss},
+				}
+			}
+		}
+	}
 	return true
 }
 func (s *session) effectiveCwdLocked() string {
@@ -217,82 +265,131 @@ func humanizeProviderName(id string) string {
 	case "":
 		return "Models"
 	default:
+		if len(id) > 0 && id[0] >= 'a' && id[0] <= 'z' {
+			return strings.ToUpper(id[:1]) + id[1:]
+		}
 		return id
 	}
 }
 
-func buildModelDialogSelectState(models []ModelDialogItem, currentKey string, connected bool, selID string, idByKey map[string]string) *DialogSelectState {
-	var opts []DialogSelectOption
-	for _, m := range models {
-		if m.Deprecated || m.IsSpeed {
+type modelPrefEntry struct {
+	ProviderID string `json:"providerID"`
+	ModelID    string `json:"modelID"`
+}
+
+// modelPrefsPathLocked returns the file that holds the model favourites. It has
+// upstream's format (context/local.tsx:192, model-preference.ts:12-18) but
+// lives in PiG's agent directory: this piglet reads OpenCode's own files and
+// never writes them.
+func (s *session) modelPrefsPathLocked() string {
+	getenv := os.Getenv
+	if s.env.Getenv != nil {
+		getenv = s.env.Getenv
+	}
+	if agentDir := strings.TrimSpace(getenv("PIG_CODING_AGENT_DIR")); agentDir != "" {
+		return filepath.Join(agentDir, "opencode-model.json")
+	}
+	home := strings.TrimSpace(getenv("HOME"))
+	if home == "" {
+		home, _ = os.UserHomeDir()
+	}
+	if home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".pig", "agent", "opencode-model.json")
+}
+
+func (s *session) loadModelFavoritesLocked() map[string]bool {
+	out := make(map[string]bool)
+	p := s.modelPrefsPathLocked()
+	if p == "" {
+		return out
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		return out
+	}
+	var doc struct {
+		Favorite []modelPrefEntry `json:"favorite"`
+	}
+	if json.Unmarshal(raw, &doc) != nil {
+		return out
+	}
+	for _, f := range doc.Favorite {
+		if f.ProviderID != "" && f.ModelID != "" {
+			out[ModelDialogKey(f.ProviderID, f.ModelID)] = true
+		}
+	}
+	return out
+}
+
+// toggleModelFavoriteLocked toggles a model in the `favorite` array (upstream
+// model-preference.ts:64-72) and reports whether it is a favourite afterwards.
+// The file's other keys are kept. A file that exists but cannot be read as a
+// JSON object is left alone, and a failed write leaves the favourite as it was,
+// so the dialog never shows a state that is not stored.
+func (s *session) toggleModelFavoriteLocked(providerID, modelID string) bool {
+	p := s.modelPrefsPathLocked()
+	if p == "" || providerID == "" || modelID == "" {
+		return false
+	}
+	targetKey := ModelDialogKey(providerID, modelID)
+	rawDoc := map[string]any{}
+	raw, err := os.ReadFile(p)
+	if err != nil && !os.IsNotExist(err) {
+		return false
+	}
+	if err == nil && json.Unmarshal(raw, &rawDoc) != nil {
+		return false
+	}
+	if rawDoc == nil {
+		rawDoc = map[string]any{}
+	}
+	var cur []modelPrefEntry
+	if favRaw, ok := rawDoc["favorite"]; ok {
+		b, err := json.Marshal(favRaw)
+		if err != nil || json.Unmarshal(b, &cur) != nil {
+			return false
+		}
+	}
+	found := false
+	next := make([]modelPrefEntry, 0, len(cur)+1)
+	for _, item := range cur {
+		if ModelDialogKey(item.ProviderID, item.ModelID) == targetKey {
+			found = true
 			continue
 		}
-		key := ModelDialogKey(m.ProviderID, m.ModelID)
-		if m.ProviderID == "" {
-			key = m.ModelID
-		}
-		cat := m.ProviderName
-		if cat == "" {
-			cat = m.ProviderID
-		}
-		itemID := idByKey[key]
-		if itemID == "" {
-			itemID = key
-		}
-		opts = append(opts, DialogSelectOption{
-			Value:             key,
-			Title:             m.Name,
-			Category:          cat,
-			SearchDescription: cat,
-			SearchText:        m.ProviderID + " " + m.ModelID + " " + cat,
-			Detail:            m.Detail,
-			OnSelect: func(_ *dialogManager) DialogActionResult {
-				return DialogActionResult{
-					Handled: true,
-					Close:   true,
-					Act:     &fe.Action{Node: selID, Kind: fe.Choose, Item: itemID},
-				}
-			},
-		})
+		next = append(next, item)
 	}
-	var selState *DialogSelectState
-	selState = NewDialogSelect(DialogSelectConfig{
-		ID:                "dialog-model",
-		Title:             "Select model",
-		Size:              DialogSizeMedium,
-		SearchInTitle:     true,
-		TitlePlaceholder:  "Search models",
-		Flat:              true,
-		Current:           currentKey,
-		PreserveSelection: true,
-		SectionNavigation: true,
-		Options:           opts,
-		OnCancel: func(_ *dialogManager) DialogActionResult {
-			return DialogActionResult{
-				Handled: true,
-				Close:   true,
-				Act:     &fe.Action{Node: selID, Kind: fe.Dismiss},
-			}
-		},
-		Actions: []DialogSelectAction{
-			{
-				Command:  "model.dialog.provider",
-				Key:      "ctrl+a",
-				MatchKey: "ctrl+a",
-				Title:    "connect integration",
-				Group:    "secondary",
-				OnTrigger: func(_ *DialogSelectOption, _ *dialogManager) DialogActionResult {
-					return DialogActionResult{
-						Handled: true,
-						Close:   true,
-						Act:     &fe.Action{Node: selID, Kind: fe.Dismiss},
-						SendCmd: "/connect",
-					}
-				},
-			},
-		},
-	})
-	return selState
+	if !found {
+		next = append([]modelPrefEntry{{ProviderID: providerID, ModelID: modelID}}, next...)
+	}
+	rawDoc["favorite"] = next
+	if _, ok := rawDoc["recent"]; !ok {
+		rawDoc["recent"] = []modelPrefEntry{}
+	}
+	if _, ok := rawDoc["variant"]; !ok {
+		rawDoc["variant"] = map[string]string{}
+	}
+	if _, ok := rawDoc["speed"]; !ok {
+		rawDoc["speed"] = map[string]string{}
+	}
+	encoded, err := json.MarshalIndent(rawDoc, "", "  ")
+	if err != nil {
+		return found
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return found
+	}
+	tmp := p + ".tmp"
+	if err := os.WriteFile(tmp, append(encoded, '\n'), 0o600); err != nil {
+		return found
+	}
+	if err := os.Rename(tmp, p); err != nil {
+		_ = os.Remove(tmp)
+		return found
+	}
+	return !found
 }
 
 func (s *session) buildIntegrationItemsFromSelectorLocked(sel fe.Selector) []IntegrationItem {
@@ -1127,13 +1224,18 @@ func (s *session) openAgentDialogLocked() {
 func (s *session) openDebugDialogLocked() {
 	dm := s.ensureDialogsLocked()
 	footer, hasFooter := s.findFooterLocked()
-	model := "none"
-	sessName := "none"
+	model := "n/a"
+	sessName := "n/a"
 	if hasFooter {
-		if strings.TrimSpace(footer.Model) != "" {
-			model = strings.TrimSpace(footer.Model)
+		if strings.TrimSpace(footer.Model) != "" && !strings.EqualFold(strings.TrimSpace(footer.Model), "unknown") {
+			m := strings.TrimSpace(footer.Model)
+			if p := strings.TrimSpace(footer.Provider); p != "" && !strings.Contains(m, "/") {
+				model = p + "/" + m
+			} else {
+				model = m
+			}
 		}
-		if strings.TrimSpace(footer.SessionName) != "" {
+		if s.hasConversationLocked() && strings.TrimSpace(footer.SessionName) != "" {
 			sessName = strings.TrimSpace(footer.SessionName)
 		}
 	}
@@ -1147,9 +1249,14 @@ func (s *session) openDebugDialogLocked() {
 	if term == "" {
 		term = "unknown"
 	}
+	osDesc := runtime.GOOS + " (" + runtime.GOARCH + ")"
+	if runtime.GOOS == "darwin" {
+		osDesc = "macOS (" + runtime.GOARCH + ")"
+	}
 	lines := []string{
 		fmt.Sprintf("%-10s %s", "Version", appDisplayVersion),
-		fmt.Sprintf("%-10s %s", "Date", time.Now().UTC().Format(time.RFC3339)),
+		fmt.Sprintf("%-10s %s", "Date", time.Now().UTC().Format("2006-01-02T15:04:05.000Z")),
+		fmt.Sprintf("%-10s %s", "OS", osDesc),
 		fmt.Sprintf("%-10s %s", "Terminal", term),
 		fmt.Sprintf("%-10s %s", "Session ID", sessName),
 		fmt.Sprintf("%-10s %s", "Model", model),

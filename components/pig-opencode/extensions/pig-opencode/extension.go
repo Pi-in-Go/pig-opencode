@@ -1117,22 +1117,23 @@ func rankSlashAutocompleteItemsWithCustom(items []sdk.AutocompleteItem, query st
 			}
 			scored = append(scored, scoredItem{item: it, score: best, key: key})
 		}
-		if len(scored) > 0 {
-			sort.SliceStable(scored, func(i, j int) bool {
-				if scored[i].score != scored[j].score {
-					return scored[i].score > scored[j].score
-				}
-				return scored[i].key < scored[j].key
-			})
-			if len(scored) > 10 {
-				scored = scored[:10]
-			}
-			res := make([]sdk.AutocompleteItem, len(scored))
-			for i, s := range scored {
-				res[i] = s.item
-			}
-			return res
+		if len(scored) == 0 {
+			return nil
 		}
+		sort.SliceStable(scored, func(i, j int) bool {
+			if scored[i].score != scored[j].score {
+				return scored[i].score > scored[j].score
+			}
+			return scored[i].key < scored[j].key
+		})
+		if len(scored) > 10 {
+			scored = scored[:10]
+		}
+		res := make([]sdk.AutocompleteItem, len(scored))
+		for i, s := range scored {
+			res[i] = s.item
+		}
+		return res
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		ki, kj := slashKey(out[i]), slashKey(out[j])

@@ -592,12 +592,18 @@ func FormatNormalizationDiagnostics(diags []string) string {
 	return strings.Join(cp, "\n")
 }
 
-// isFreeTierModel reports whether a model map represents a free-tier model
-// (hidden when OPENCODE_DISABLE_FREE_MODELS=1|true).
+// isFreeTierModel reports whether a model map represents an OpenCode hosted free-tier model
+// (hidden when OPENCODE_DISABLE_FREE_MODELS=1|true, matching packages/core/src/model.ts:100
+// and packages/core/src/plugin/provider/opencode.ts:195). Custom/local providers with 0 cost
+// (e.g. Ollama, local stubs) are NOT hidden.
 func isFreeTierModel(m map[string]any, id string) bool {
 	lower := strings.ToLower(id)
 	if strings.Contains(lower, ":free") || strings.HasSuffix(lower, "-free") {
 		return true
+	}
+	prov, _ := m["provider"].(string)
+	if !strings.EqualFold(strings.TrimSpace(prov), "opencode") {
+		return false
 	}
 	if cost, ok := m["cost"].(map[string]any); ok {
 		inCost, _ := cost["input"].(float64)
