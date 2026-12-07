@@ -602,11 +602,11 @@ func TestClimbParityDialogsAndTabDrafts(t *testing.T) {
 			Cwd:               "/tmp/proj",
 			Model:             "test-model",
 			Provider:          "opencode",
-			ExtensionStatuses: []string{"opencode:mcp=1 configured (aws-mcp)"},
+			ExtensionStatuses: []string{"opencode:mcp=1 configured (demo-mc)"},
 		}},
 		{Kind: fe.Insert, Region: fe.RegionMain, ID: "mcp-warn", Index: 0, Node: fe.Toast{
 			Level: fe.ToastWarning,
-			Text:  "MCP servers need attention:\n  aws-mcp: failed: token expired\nRun /mcp to fix.",
+			Text:  "MCP servers need attention:\n  demo-mc: failed: token expired\nRun /mcp to fix.",
 		}},
 	}})
 	s.mu.Lock()

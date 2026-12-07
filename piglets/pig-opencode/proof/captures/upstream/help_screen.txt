@@ -1,6 +1,6 @@
 
                                                                   ┃                                                  ┃
-                                                                  ┃  MCP server failed: aws-mcp  › Open MCP servers  ┃
+                                                                  ┃  MCP server failed: demo-mc  › Open MCP servers  ┃
                                                                   ┃                                                  ┃
                                                                   ┃  Run /mcps to view details.                      ┃
                                                                   ┃                                                  ┃
