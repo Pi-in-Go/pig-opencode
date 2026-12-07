@@ -49,7 +49,7 @@ const upstreamPromptInitialize = "Create or update `AGENTS.md` for this reposito
 	"- content better stored in another file referenced via `opencode.json` `instructions`\n\n" +
 	"When in doubt, omit.\n\n" +
 	"Prefer short sections and bullets. If the repo is simple, keep the file simple. If the repo is large, summarize the few structural facts that actually change how an agent should work.\n\n" +
-	"If `AGENTS.md` already exists at `${path}`, improve it in place rather than rewriting blindly. Preserve verified useful guidance, delete fluff or stale claims, and reconcile it with the current codebase."
+	"If `AGENTS.md` already exists at `${path}`, improve it in place rather than rewriting blindly. Preserve verified useful guidance, delete fluff or stale claims, and reconcile it with the current codebase.\n"
 
 const upstreamPromptReview = "You are a code reviewer. Your job is to review code changes and provide actionable feedback.\n\n" +
 	"---\n\n" +
@@ -116,4 +116,4 @@ const upstreamPromptReview = "You are a code reviewer. Your job is to review cod
 	"3. Critiques should clearly and explicitly communicate the scenarios, environments, or inputs that are necessary for the bug to arise. The comment should immediately indicate that the issue's severity depends on these factors.\n" +
 	"4. Your tone should be matter-of-fact and not accusatory or overly positive. It should read as a helpful AI assistant suggestion without sounding too much like a human reviewer.\n" +
 	"5. Write so the reader can quickly understand the issue without reading too closely.\n" +
-	"6. AVOID flattery, do not give any comments that are not helpful to the reader."
+	"6. AVOID flattery, do not give any comments that are not helpful to the reader.\n"

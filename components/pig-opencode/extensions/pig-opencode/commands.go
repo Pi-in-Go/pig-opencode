@@ -831,6 +831,39 @@ func (s *runtimeState) cmdFind(ctx sdk.Context, args string) error {
 
 func (s *runtimeState) cmdThinking(ctx sdk.Context, args string) error {
 	target := strings.ToLower(strings.TrimSpace(args))
+	// Upstream packages/tui/src/app.tsx:1020-1026: when active model has no reasoning variants
+	// (neither Reasoning capability nor configured providers.<id>.models.<m>.variants), show
+	// "No variants available" toast instead of cycling thinking levels.
+	if target == "" {
+		hasVariants := true
+		if info, err := safeGetModelInfo(ctx); err == nil && info != nil && strings.TrimSpace(info.ID) != "" {
+			hasVariants = info.Reasoning
+			cfg := s.getConfig()
+			if cfg != nil {
+				var p *ProviderEntry
+				if cfg.Providers != nil && cfg.Providers[info.Provider] != nil {
+					p = cfg.Providers[info.Provider]
+				} else if cfg.Provider != nil && cfg.Provider[info.Provider] != nil {
+					p = cfg.Provider[info.Provider]
+				}
+				if p != nil {
+					if m, ok := p.Models[info.ID]; ok {
+						if len(m.Variants) > 0 {
+							hasVariants = true
+						} else if !m.Reasoning && (m.Capabilities == nil || m.Capabilities.Reasoning == nil || !*m.Capabilities.Reasoning) {
+							// Upstream packages/core/src/variant.ts:13-22:
+							// custom provider model with no explicit variants and no toggle/effort/budget controls has 0 variants.
+							hasVariants = false
+						}
+					}
+				}
+			}
+		}
+		if !hasVariants {
+			ctx.Notify("No variants available\nThe current model does not support any variants.", "info")
+			return nil
+		}
+	}
 	cur, err := safeGetThinkingLevel(ctx)
 	if err != nil {
 		cur = "off"
@@ -954,11 +987,14 @@ func (s *runtimeState) cmdUndo(ctx sdk.Context) error {
 		return nil
 	}
 
-	// Capture pre-undo file states for /redo before reverting files.
+	// Capture pre-undo file states for /redo before reverting files, strictly inside workspace.
+	cwd := s.effectiveCwd(ctx)
 	redoFiles := make(map[string]fileSnapshot, len(frame.Files))
 	for absPath, snap := range frame.Files {
-		redoFiles[absPath] = captureCurrentFileSnapshot(absPath)
-		_ = applyFileSnapshot(snap)
+		if curSnap, err := captureWorkspaceFileSnapshot(cwd, absPath); err == nil {
+			redoFiles[absPath] = curSnap
+		}
+		_ = applyFileSnapshotInWorkspace(cwd, snap)
 	}
 
 	// Navigate conversation tree back to before the last user turn if possible.
@@ -999,13 +1035,14 @@ func (s *runtimeState) cmdRedo(ctx sdk.Context) error {
 	frame := s.redoStack[len(s.redoStack)-1]
 	s.redoStack = s.redoStack[:len(s.redoStack)-1]
 	s.mu.Unlock()
-
+	cwd := s.effectiveCwd(ctx)
 	undoFiles := make(map[string]fileSnapshot, len(frame.Files))
 	for absPath, snap := range frame.Files {
-		undoFiles[absPath] = captureCurrentFileSnapshot(absPath)
-		_ = applyFileSnapshot(snap)
+		if curSnap, err := captureWorkspaceFileSnapshot(cwd, absPath); err == nil {
+			undoFiles[absPath] = curSnap
+		}
+		_ = applyFileSnapshotInWorkspace(cwd, snap)
 	}
-
 	if frame.LeafID != "" {
 		_, _ = ctx.NavigateTree(frame.LeafID, nil)
 	}
@@ -1356,37 +1393,20 @@ func expandCommandTemplate(tmpl, args string) string {
 }
 
 func captureCurrentFileSnapshot(absPath string) fileSnapshot {
-	info, err := os.Stat(absPath)
-	if err != nil {
-		return fileSnapshot{Path: absPath, Existed: false, Mode: 0o644}
+	// Kept for internal tests; delegates to workspace-safe capture using parent dir when no root given.
+	snap, err := captureWorkspaceFileSnapshot(filepath.Dir(absPath), absPath)
+	if err == nil {
+		return snap
 	}
-	data, err := os.ReadFile(absPath)
-	if err != nil {
-		return fileSnapshot{Path: absPath, Existed: true, Mode: info.Mode().Perm()}
-	}
-	return fileSnapshot{
-		Path:    absPath,
-		Existed: true,
-		Content: data,
-		Mode:    info.Mode().Perm(),
-	}
+	return fileSnapshot{Path: absPath, Existed: false, Mode: 0o644}
 }
 
 func applyFileSnapshot(snap fileSnapshot) error {
-	if !snap.Existed {
-		if err := os.Remove(snap.Path); err != nil && !os.IsNotExist(err) {
-			return err
-		}
-		return nil
+	root := snap.WorkspaceRoot
+	if root == "" {
+		return fmt.Errorf("%w: missing workspace root", ErrSnapshotOutsideWorkspace)
 	}
-	if err := os.MkdirAll(filepath.Dir(snap.Path), 0o755); err != nil {
-		return err
-	}
-	mode := snap.Mode
-	if mode == 0 {
-		mode = 0o644
-	}
-	return os.WriteFile(snap.Path, snap.Content, mode)
+	return applyFileSnapshotInWorkspace(root, snap)
 }
 
 func extractMatchSnippet(text, query string, maxLen int) string {

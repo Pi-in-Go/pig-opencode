@@ -19,11 +19,14 @@ import (
 )
 
 // fileSnapshot captures a file's pre-edit state for /undo and /redo.
+// Snapshots are held strictly in memory by this installation and scoped to WorkspaceRoot.
 type fileSnapshot struct {
-	Path    string
-	Existed bool
-	Content []byte
-	Mode    os.FileMode
+	Path          string
+	RelPath       string
+	WorkspaceRoot string
+	Existed       bool
+	Content       []byte
+	Mode          os.FileMode
 }
 
 // undoFrame captures all file edits and conversation tree anchors for one turn.
@@ -266,6 +269,26 @@ func Extension() *sdk.Extension {
 
 	ext.OnEvent(sdk.EventAgentBeforeSettle, state.handleGoalBeforeSettle)
 
+	// Upstream packages/core/src/tool/mcp.ts:63-69: enforce permission rules on every
+	// MCP tool call (`mcp__<server>__<tool>` normalized to `mcp_<server>_<tool>`).
+	ext.OnEvent(sdk.EventToolCall, func(ctx sdk.Context, data map[string]any) (any, error) {
+		toolName, _ := data["toolName"].(string)
+		if toolName == "" {
+			toolName, _ = data["tool"].(string)
+		}
+		if !strings.HasPrefix(toolName, "mcp__") && !strings.HasPrefix(toolName, "mcp_") {
+			return nil, nil
+		}
+		action := normalizeMCPPermissionAction(toolName)
+		if err := state.checkPermission(ctx, action, "*"); err != nil {
+			return map[string]any{
+				"block":  true,
+				"reason": err.Error(),
+			}, nil
+		}
+		return nil, nil
+	})
+
 	ext.OnEvent(sdk.EventInput, func(ctx sdk.Context, data map[string]any) (any, error) {
 		text, _ := data["text"].(string)
 		trimmed := strings.TrimSpace(text)
@@ -298,6 +321,19 @@ func Extension() *sdk.Extension {
 		return map[string]any{"action": "handled"}, nil
 	})
 	return ext
+}
+
+// normalizeMCPPermissionAction converts PiG's `mcp__<server>__<tool>` (or already
+// normalized `mcp_<server>_<tool>`) into OpenCode's MCP permission action name
+// (`mcp_<server>_<tool>`, upstream packages/core/src/tool/mcp.ts:23-25, 64).
+func normalizeMCPPermissionAction(toolName string) string {
+	if rest, ok := strings.CutPrefix(toolName, "mcp__"); ok {
+		if idx := strings.Index(rest, "__"); idx >= 0 {
+			return "mcp_" + rest[:idx] + "_" + rest[idx+2:]
+		}
+		return "mcp_" + rest
+	}
+	return toolName
 }
 
 // usesPatchModel reports whether modelID belongs to the GPT-5+ family that uses
@@ -527,7 +563,20 @@ func (s *runtimeState) snapshotBeforeEdit(absPath string) {
 	if cfg := s.getConfig(); !cfg.SnapshotsEnabled() {
 		return
 	}
-	clean := filepath.Clean(absPath)
+	s.mu.RLock()
+	cwd := s.cwd
+	s.mu.RUnlock()
+	if cwd == "" {
+		if wd, err := os.Getwd(); err == nil {
+			cwd = wd
+		}
+	}
+	snap, err := captureWorkspaceFileSnapshot(cwd, absPath)
+	if err != nil {
+		// Never snapshot paths outside the workspace or through symlinks.
+		return
+	}
+	clean := filepath.Clean(snap.Path)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.currentTurnFiles == nil {
@@ -537,25 +586,7 @@ func (s *runtimeState) snapshotBeforeEdit(absPath string) {
 	if _, already := s.currentTurnFiles[clean]; already {
 		return
 	}
-	info, err := os.Stat(clean)
-	if err != nil {
-		s.currentTurnFiles[clean] = fileSnapshot{
-			Path:    clean,
-			Existed: false,
-			Mode:    0o644,
-		}
-		return
-	}
-	data, err := os.ReadFile(clean)
-	if err != nil {
-		return
-	}
-	s.currentTurnFiles[clean] = fileSnapshot{
-		Path:    clean,
-		Existed: true,
-		Content: data,
-		Mode:    info.Mode().Perm(),
-	}
+	s.currentTurnFiles[clean] = snap
 }
 
 func (s *runtimeState) commitCurrentTurnSnapshots(ctx sdk.Context) {

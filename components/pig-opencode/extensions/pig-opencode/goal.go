@@ -192,6 +192,13 @@ func (s *runtimeState) cmdGoal(ctx sdk.Context, args string) error {
 		UpdatedAt: time.Now().UnixMilli(),
 	}
 	s.setGoal(ctx, created)
+	// Upstream packages/core/src/plugin/goal.ts:434-440 & routes/session/index.tsx:2312:
+	// publish a visible inline notice (`◎ Goal: <objective>`) before the kickoff turn.
+	goalDesc := text
+	if len(goalDesc) > 120 {
+		goalDesc = goalDesc[:117] + "..."
+	}
+	_ = ctx.SendMessage("opencode-goal-notice", "◎ Goal: "+goalDesc, true, sdk.SendMessageOptions{})
 	trigger := true
 	return ctx.SendMessage("opencode-goal-kickoff", formatGoalKickoff(text), false, sdk.SendMessageOptions{TriggerTurn: &trigger})
 }

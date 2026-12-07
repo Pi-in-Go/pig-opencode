@@ -1205,11 +1205,24 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 			if tn.id == "header" || tn.id == "banner" || s.isPiGStartupBannerLines(node.Lines) {
 				continue
 			}
+			renderedGoalNotice := false
 			for _, l := range node.Lines {
-				if strings.TrimSpace(stripANSI(l)) == "" {
+				clean := strings.TrimSpace(stripANSI(l))
+				if clean == "" {
+					continue
+				}
+				if clean == "[opencode-goal-notice]" {
+					continue
+				}
+				if strings.HasPrefix(clean, "◎ Goal:") {
+					transcriptLines = append(transcriptLines, mPad+"   "+clipANSI(styleFg(s.theme.TextMuted, clean), contentCols-3))
+					renderedGoalNotice = true
 					continue
 				}
 				transcriptLines = append(transcriptLines, mPad+clipANSI(l, contentCols))
+			}
+			if renderedGoalNotice {
+				transcriptLines = append(transcriptLines, "")
 			}
 		}
 	}
@@ -2331,7 +2344,7 @@ func (s *session) renderMarkdownNodeLocked(node fe.MarkdownText, width int, st o
 			}
 		}
 		sidePad := strings.Repeat(" ", hPad)
-		wrapped := wrapPlain(node.Text, innerW+1)
+		wrapped := wrapPlainUser(node.Text, innerW+1)
 		out := make([]string, 0, len(wrapped)+2)
 		bar := fgHex(accent) + bgHex(bg) + "┃" + ansiReset
 		padRow := func(content string) string {

@@ -6,6 +6,7 @@ import (
 	"html"
 	"io"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -14,10 +15,11 @@ import (
 )
 
 const (
-	maxWebFetchBytes   = 5 * 1024 * 1024
-	defaultWebFetchSec = 30.0
-	maxWebFetchSec     = 120.0
-	openCodeUserAgent  = "opencode"
+	maxWebFetchBytes     = 5 * 1024 * 1024
+	defaultWebFetchSec   = 30.0
+	maxWebFetchSec       = 120.0
+	maxWebFetchRedirects = 10
+	openCodeUserAgent    = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; OpenCode-User/1.0; +https://opencode.ai"
 )
 
 var (
@@ -32,13 +34,65 @@ var (
 	reMultiBlank  = regexp.MustCompile(`\n{3,}`)
 )
 
-func (s *runtimeState) handleWebFetch(ctx sdk.Context, params map[string]any) (any, error) {
-	rawURL := strings.TrimSpace(sdk.Param[string](params, "url"))
-	if rawURL == "" {
-		return nil, sdk.NewToolError("url is required")
+// validateWebFetchURL mirrors upstream assertHttpUrl (packages/core/src/tool/plugin/webfetch.ts:69-73):
+// requires http:// or https://, forbids embedded userinfo credentials, and strips #fragment.
+func validateWebFetchURL(raw string) (string, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return "", fmt.Errorf("url is required")
 	}
-	if !strings.HasPrefix(rawURL, "http://") && !strings.HasPrefix(rawURL, "https://") {
-		return nil, sdk.NewToolError("url must start with http:// or https://")
+	if idx := strings.IndexByte(trimmed, '#'); idx >= 0 {
+		trimmed = trimmed[:idx]
+	}
+	u, err := url.Parse(trimmed)
+	if err != nil {
+		return "", fmt.Errorf("invalid url %q: %v", raw, err)
+	}
+	if u.Scheme != "http" && u.Scheme != "https" {
+		return "", fmt.Errorf("URL must use http:// or https://")
+	}
+	if u.Host == "" {
+		return "", fmt.Errorf("URL must include a host")
+	}
+	if u.User != nil {
+		return "", fmt.Errorf("URL must not include credentials")
+	}
+	u.Fragment = ""
+	return u.String(), nil
+}
+
+// isTextualWebFetchMIME mirrors upstream Mime.isTextual + image rejection
+// (packages/core/src/tool/plugin/webfetch.ts:116-118, 169-174).
+func isTextualWebFetchMIME(contentType string) error {
+	mime := strings.ToLower(strings.TrimSpace(strings.SplitN(contentType, ";", 2)[0]))
+	if mime == "" {
+		return nil
+	}
+	if strings.HasPrefix(mime, "image/") && mime != "image/svg+xml" && mime != "image/vnd.fastbidsheet" {
+		return fmt.Errorf("unsupported fetched image content type: %s", mime)
+	}
+	if strings.HasPrefix(mime, "text/") ||
+		mime == "image/svg+xml" ||
+		mime == "application/json" ||
+		mime == "application/xml" ||
+		mime == "application/xhtml+xml" ||
+		mime == "application/javascript" ||
+		mime == "application/typescript" ||
+		mime == "application/x-javascript" ||
+		mime == "application/yaml" ||
+		mime == "application/x-yaml" ||
+		mime == "application/toml" ||
+		strings.HasSuffix(mime, "+json") ||
+		strings.HasSuffix(mime, "+xml") {
+		return nil
+	}
+	return fmt.Errorf("unsupported fetched file content type: %s", mime)
+}
+
+func (s *runtimeState) handleWebFetch(ctx sdk.Context, params map[string]any) (any, error) {
+	rawURL, err := validateWebFetchURL(sdk.Param[string](params, "url"))
+	if err != nil {
+		return nil, sdk.NewToolError(err.Error())
 	}
 
 	format := strings.ToLower(strings.TrimSpace(sdk.Param[string](params, "format")))
@@ -76,31 +130,77 @@ func (s *runtimeState) handleWebFetch(ctx sdk.Context, params map[string]any) (a
 		}()
 	}
 
-	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, rawURL, nil)
-	if err != nil {
-		return nil, sdk.NewToolError(fmt.Sprintf("invalid url %q: %v", rawURL, err))
-	}
-	req.Header.Set("User-Agent", openCodeUserAgent)
-	switch format {
-	case "markdown":
-		req.Header.Set("Accept", "text/markdown;q=1.0, text/plain;q=0.8, text/html;q=0.7, */*;q=0.1")
-	case "text":
-		req.Header.Set("Accept", "text/plain;q=1.0, text/html;q=0.8, */*;q=0.1")
-	case "html":
-		req.Header.Set("Accept", "text/html;q=1.0, */*;q=0.1")
-	}
-
+	// Upstream webfetch.ts:75-107: manual redirect loop (max 10) checking each hop's
+	// scheme, credential absence, and permission rules before following.
 	client := &http.Client{
 		Timeout: time.Duration(timeoutSec * float64(time.Second)),
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
 	}
-	resp, err := client.Do(req)
-	if err != nil {
-		return nil, sdk.NewToolError(fmt.Sprintf("webfetch failed: %v", err))
+
+	currentURL := rawURL
+	var resp *http.Response
+	for redirects := 0; ; redirects++ {
+		req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, currentURL, nil)
+		if err != nil {
+			return nil, sdk.NewToolError(fmt.Sprintf("invalid url %q: %v", currentURL, err))
+		}
+		req.Header.Set("User-Agent", openCodeUserAgent)
+		req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+		switch format {
+		case "markdown":
+			req.Header.Set("Accept", "text/markdown;q=1.0, text/x-markdown;q=0.9, text/plain;q=0.8, text/html;q=0.7, */*;q=0.1")
+		case "text":
+			req.Header.Set("Accept", "text/plain;q=1.0, text/markdown;q=0.9, text/html;q=0.8, */*;q=0.1")
+		case "html":
+			req.Header.Set("Accept", "text/html;q=1.0, application/xhtml+xml;q=0.9, text/plain;q=0.8, text/markdown;q=0.7, */*;q=0.1")
+		}
+
+		resp, err = client.Do(req)
+		if err != nil {
+			return nil, sdk.NewToolError(fmt.Sprintf("webfetch failed: %v", err))
+		}
+
+		location := resp.Header.Get("Location")
+		isRedirect := resp.StatusCode == http.StatusMovedPermanently ||
+			resp.StatusCode == http.StatusFound ||
+			resp.StatusCode == http.StatusSeeOther ||
+			resp.StatusCode == http.StatusTemporaryRedirect ||
+			resp.StatusCode == http.StatusPermanentRedirect
+		if !isRedirect || location == "" {
+			break
+		}
+		resp.Body.Close()
+		if redirects >= maxWebFetchRedirects {
+			return nil, sdk.NewToolError(fmt.Sprintf("Too many redirects (more than %d)", maxWebFetchRedirects))
+		}
+		baseParsed, err := url.Parse(currentURL)
+		if err != nil {
+			return nil, sdk.NewToolError(fmt.Sprintf("invalid redirect base %q: %v", currentURL, err))
+		}
+		locParsed, err := url.Parse(location)
+		if err != nil {
+			return nil, sdk.NewToolError(fmt.Sprintf("invalid redirect location %q: %v", location, err))
+		}
+		nextURL, err := validateWebFetchURL(baseParsed.ResolveReference(locParsed).String())
+		if err != nil {
+			return nil, sdk.NewToolError(err.Error())
+		}
+		if err := s.checkPermission(ctx, "webfetch", nextURL); err != nil {
+			return nil, sdk.NewToolError(err.Error())
+		}
+		currentURL = nextURL
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, sdk.NewToolError(fmt.Sprintf("webfetch HTTP %d %s", resp.StatusCode, resp.Status))
+	}
+
+	contentType := strings.ToLower(resp.Header.Get("Content-Type"))
+	if err := isTextualWebFetchMIME(contentType); err != nil {
+		return nil, sdk.NewToolError(err.Error())
 	}
 
 	limited := io.LimitReader(resp.Body, maxWebFetchBytes+1)
@@ -112,7 +212,6 @@ func (s *runtimeState) handleWebFetch(ctx sdk.Context, params map[string]any) (a
 		return nil, sdk.NewToolError("response body exceeds 5MB limit")
 	}
 
-	contentType := strings.ToLower(resp.Header.Get("Content-Type"))
 	rawBody := string(bodyBytes)
 
 	var out string

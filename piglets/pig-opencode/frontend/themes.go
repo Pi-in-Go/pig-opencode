@@ -5079,6 +5079,62 @@ func wrapPlain(text string, maxCols int) []string {
 	return out
 }
 
+// wrapPlainUser wraps UserMessage text to match OpenTUI's word wrapping, which also
+// allows breaking after '/' in long paths so URLs/paths split cleanly on path separators.
+func wrapPlainUser(text string, maxCols int) []string {
+	if maxCols <= 0 {
+		maxCols = 1
+	}
+	rawLines := strings.Split(text, "\n")
+	out := make([]string, 0, len(rawLines))
+	for _, line := range rawLines {
+		if line == "" {
+			out = append(out, "")
+			continue
+		}
+		for len(line) > 0 {
+			if visibleWidth(line) <= maxCols {
+				out = append(out, line)
+				break
+			}
+			cut := 0
+			lastSpace := -1
+			lastBreakAfter := -1
+			w := 0
+			for i := 0; i < len(line); {
+				r, sz := utf8.DecodeRuneInString(line[i:])
+				rw := runeWidth(r)
+				if w+rw > maxCols {
+					break
+				}
+				if r == ' ' || r == '\t' {
+					lastSpace = i
+				} else if r == '/' {
+					lastBreakAfter = i + sz
+				}
+				w += rw
+				i += sz
+				cut = i
+			}
+			if cut == 0 {
+				_, sz := utf8.DecodeRuneInString(line)
+				cut = sz
+			}
+			if lastBreakAfter > 0 && lastBreakAfter > lastSpace+1 && lastBreakAfter <= cut {
+				out = append(out, line[:lastBreakAfter])
+				line = line[lastBreakAfter:]
+			} else if lastSpace > 0 && lastSpace < cut {
+				out = append(out, strings.TrimRight(line[:lastSpace], " \t"))
+				line = strings.TrimLeft(line[lastSpace+1:], " \t")
+			} else {
+				out = append(out, line[:cut])
+				line = line[cut:]
+			}
+		}
+	}
+	return out
+}
+
 // StatefulColor models upstream V2 StatefulColor (`packages/theme/src/tui/resolve.ts:182`)
 // with precedence: disabled > pressed > focused > selected > hovered > base.
 type StatefulColor struct {

@@ -350,8 +350,8 @@ func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
 
 	// 8. webfetch against httptest loopback
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("User-Agent") != "opencode" {
-			t.Errorf("expected User-Agent opencode, got %q", r.Header.Get("User-Agent"))
+		if r.Header.Get("User-Agent") != openCodeUserAgent {
+			t.Errorf("expected User-Agent %q, got %q", openCodeUserAgent, r.Header.Get("User-Agent"))
 		}
 		w.Header().Set("Content-Type", "text/html")
 		_, _ = w.Write([]byte("<html><body><h1>Hello</h1><p>World</p></body></html>"))

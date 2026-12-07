@@ -1668,6 +1668,7 @@ func (s *session) openSettingsDialogLocked() {
 			aux.diffTreeOpen = !aux.diffTreeOpen
 			return DialogActionResult{Handled: true}
 		}},
+		{Value: "prompt.image_preview", Title: "Image previews", Category: "Input", SearchText: "attachments clipboard images prompt", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether attached images are previewed in the prompt"},
 		{Value: "terminal.title", Title: "Window title", Category: "Terminal", SearchText: "terminal title tab title", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether the window title shows the current session"},
 		{Value: "terminal.copy", Title: "Copy behavior", Category: "Terminal", SearchText: "selection clipboard", Choice: &DialogSelectChoiceSpec{Value: "select"}, FooterOverhang: 2, Detail: "Whether selecting text copies it"},
 		{Value: "debug.devtools", Title: "Developer tools", Category: "Debug", SearchText: "debug bar developer tools", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether the developer tools bar is shown"},

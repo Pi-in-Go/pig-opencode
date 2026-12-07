@@ -586,7 +586,7 @@ func searchExa(ctx context.Context, client *http.Client, query, apiKey, baseURL 
 			Text  string `json:"text"`
 		} `json:"results"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
+	if err := decodeBoundedJSON(resp.Body, maxWebSearchBytes, &parsed); err != nil {
 		return nil, err
 	}
 	out := make([]webSearchResult, 0, len(parsed.Results))
@@ -632,7 +632,7 @@ func searchTavily(ctx context.Context, client *http.Client, query, apiKey, baseU
 			Content string `json:"content"`
 		} `json:"results"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
+	if err := decodeBoundedJSON(resp.Body, maxWebSearchBytes, &parsed); err != nil {
 		return nil, err
 	}
 	out := make([]webSearchResult, 0, len(parsed.Results))
@@ -673,7 +673,7 @@ func searchBrave(ctx context.Context, client *http.Client, query, apiKey, baseUR
 			} `json:"results"`
 		} `json:"web"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
+	if err := decodeBoundedJSON(resp.Body, maxWebSearchBytes, &parsed); err != nil {
 		return nil, err
 	}
 	out := make([]webSearchResult, 0, len(parsed.Web.Results))
@@ -713,7 +713,7 @@ func searchParallel(ctx context.Context, client *http.Client, query, apiKey, bas
 			Excerpts []string `json:"excerpts"`
 		} `json:"results"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&parsed); err != nil {
+	if err := decodeBoundedJSON(resp.Body, maxWebSearchBytes, &parsed); err != nil {
 		return nil, err
 	}
 	out := make([]webSearchResult, 0, len(parsed.Results))
@@ -801,10 +801,26 @@ func searchTinyFish(ctx context.Context, client *http.Client, query, apiKey, bas
 	return parseMCPWebSearchResponse(resp.Body)
 }
 
+const maxWebSearchBytes = 256 * 1024
+
+func decodeBoundedJSON(r io.Reader, limit int64, dst any) error {
+	raw, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err != nil {
+		return err
+	}
+	if int64(len(raw)) > limit {
+		return fmt.Errorf("websearch response exceeded %d bytes", limit)
+	}
+	return json.Unmarshal(raw, dst)
+}
+
 func parseMCPWebSearchResponse(r io.Reader) ([]webSearchResult, error) {
-	raw, err := io.ReadAll(io.LimitReader(r, 512*1024))
+	raw, err := io.ReadAll(io.LimitReader(r, maxWebSearchBytes+1))
 	if err != nil {
 		return nil, err
+	}
+	if len(raw) > maxWebSearchBytes {
+		return nil, fmt.Errorf("websearch response exceeded %d bytes", maxWebSearchBytes)
 	}
 	// Handle JSON-RPC response or direct results JSON.
 	var rpc struct {

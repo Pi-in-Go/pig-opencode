@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
-UI Scenarios: **99 / 121** identical
-Stub-Provider Turn Scenarios: **32 / 60** identical
-Combined Total: **131 / 181** identical
+UI Scenarios: **100 / 121** identical
+Stub-Provider Turn Scenarios: **34 / 60** identical
+Combined Total: **134 / 181** identical
 
 ## UI & Dialog Scenarios
 
@@ -117,7 +117,7 @@ Combined Total: **131 / 181** identical
 | `slash_nosuch_esc_enter` | `/nosuch Escape Enter` | 122x40 | 0 | yes |
 | `inv_mention_range` | `@ n o t e s . t x t # 1 - 2` | 122x40 | 2 | no |
 | `inv_home_shell_ph` | `!` | 122x40 | 0 | yes |
-| `inv_settings_img` | `/settings Enter i m a g e` | 122x40 | 10 | no |
+| `inv_settings_img` | `/settings Enter i m a g e` | 122x40 | 0 | yes |
 | `inv_settings_theme` | `/settings Enter c o l o r` | 122x40 | 0 | yes |
 | `inv_connect_google` | `/connect Enter Google Enter` | 122x40 | 4 | no |
 | `inv_slash_terminal_esc` | `/terminal Escape Enter` | 122x40 | 0 | yes |
@@ -150,7 +150,7 @@ Combined Total: **131 / 181** identical
 | `models_favorite_reopen_122x40` | favorite model, close, reopen under Favorites | 122x40 | 0 | yes |
 | `slash_case1_keymap_noarg_122x40` | connected /help Esc Enter -> plain prompt | 122x40 | 0 | yes |
 | `slash_case2_keymap_arg_122x40` | connected /cd . Esc Enter -> argumentSlash | 122x40 | 0 | yes |
-| `slash_case3_server_cmd_122x40` | connected /review Esc Enter -> server command | 122x40 | 14 | no |
+| `slash_case3_server_cmd_122x40` | connected /review Esc Enter -> server command | 122x40 | 0 | yes |
 | `slash_case4_unknown_122x40` | connected /nosuch Esc Enter -> plain prompt | 122x40 | 0 | yes |
 | `inv_shell_tool_122x40` | inv tui-routes:tool:shell high-verbosity shell output | 122x40 | 0 | yes |
 | `inv_drawer_tabs_122x40` | inv tui-routes:composer:scripts-tab drawer tabs | 122x40 | 0 | yes |
@@ -162,7 +162,7 @@ Combined Total: **131 / 181** identical
 | `inv2_sidebar_narrow_hide_100x30` | inv sidebar-footer:plugin hidden at 100x30 | 100x30 | 2 | no |
 | `inv2_agent_steps_session_122x40` | inv cfg.agents.steps session agent switch | 122x40 | 4 | no |
 | `inv2_compaction_slash_122x40` | inv cfg.compaction.background /compact in session | 122x40 | 4 | no |
-| `inv2_init_server_cmd_122x40` | inv server command /init Esc Enter connected | 122x40 | 24 | no |
+| `inv2_init_server_cmd_122x40` | inv server command /init Esc Enter connected | 122x40 | 8 | no |
 | `be_cfg_custom_agent_dialog_122x40` | backend cfg.agents custom primary agent in /agents | 122x40 | 1 | no |
 | `be_cfg_disabled_agent_122x40` | backend cfg.agents.disabled hides plan agent | 122x40 | 1 | no |
 | `be_cfg_custom_cmd_slash_122x40` | backend cfg.commands custom slash command popup | 122x40 | 2 | no |
@@ -185,11 +185,11 @@ Combined Total: **131 / 181** identical
 | `r5_perm_compound_deny_122x40` | perm compound line with denied rm subcommand | 122x40 | 0 | yes |
 | `r5_session_redo_122x40` | session /undo then /redo restores turn | 122x40 | 0 | yes |
 | `r5_btw_no_session_122x40` | inv btw:no-session-guard /btw on home screen | 122x40 | 0 | yes |
-| `r5_slash_goal_122x40` | inv slash:/goal sets session goal | 122x40 | 6 | no |
+| `r5_slash_goal_122x40` | inv slash:/goal sets session goal | 122x40 | 2 | no |
 | `r5_slash_cd_dir_122x40` | inv tui-prompt:cmd:session.cd /cd sub | 122x40 | 2 | no |
 | `r5_slash_worktrees_122x40` | inv tui-prompt:cmd:session.move /worktrees | 122x40 | 0 | yes |
 | `r5_slash_open_122x40` | inv slash:/open opens session/project picker | 122x40 | 2 | no |
-| `r5_slash_variants_122x40` | inv slash:/variants opens variant picker | 122x40 | 10 | no |
+| `r5_slash_variants_122x40` | inv slash:/variants opens variant picker | 122x40 | 0 | yes |
 | `r5_slash_speed_122x40` | inv slash:/speed opens speed picker | 122x40 | 0 | yes |
 | `r5_slash_plugins_122x40` | inv slash:/plugins opens plugins dialog | 122x40 | 0 | yes |
 | `r5_shell_mode_hint_122x40` | inv prompt-footer:shell-mode-hint ! enters shell mode | 122x40 | 0 | yes |
