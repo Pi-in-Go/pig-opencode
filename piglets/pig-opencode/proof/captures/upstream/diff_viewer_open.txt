@@ -1,0 +1,40 @@
+   TIMELINE_OK exact reply         Exact SWITCH_OK response        notes.txt beta replacement    +
+
+  ┃                                                           All · Base not reported                               0/0
+  ┃  Edit notes.txt to replace beta with BETA_DIFF and
+  ┃  confirm.                                                 No changes to show
+  ┃
+
+     + 1 edit, 1 thought, 2 reads
+
+     Done. notes.txt now reads:
+
+     alpha
+     BETA_DIFF
+     gamma
+
+     Build · Big Pickle · 8.2s · 198.9 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · Big Pickle OpenCode
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/pig…/cap-OcSession2/work  13.1K (7%)  ctrl+p commands    ctrl+x ← focus prompt                           ? see all
+

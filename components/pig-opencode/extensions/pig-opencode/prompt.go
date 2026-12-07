@@ -184,9 +184,14 @@ func BuildSystemPromptWithModel(cwd, providerID, modelID, agentName string, left
 		hasAgentSystem = true
 	}
 	if cfg != nil {
-		if custom, ok := cfg.CustomAgents[agentName]; ok && strings.TrimSpace(custom.Prompt) != "" {
-			base = custom.Prompt
-			hasAgentSystem = true
+		if custom, ok := cfg.CustomAgents[agentName]; ok {
+			if strings.TrimSpace(custom.System) != "" {
+				base = custom.System
+				hasAgentSystem = true
+			} else if strings.TrimSpace(custom.Prompt) != "" {
+				base = custom.Prompt
+				hasAgentSystem = true
+			}
 		}
 	}
 	if !hasAgentSystem {

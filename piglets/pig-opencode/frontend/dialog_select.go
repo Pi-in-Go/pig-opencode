@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
+
+	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 )
 
 // SelectPolicy controls how moveSelection handles out-of-bounds indices.
@@ -351,6 +353,8 @@ type DialogActionResult struct {
 	Handled bool
 	Close   bool
 	SendCmd string
+	Act     *fe.Action
+	Edit    *fe.Edit
 	Toast   *ToastItem
 }
 
@@ -1091,9 +1095,16 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 		}
 	}
 
-	// Action bar / footer hints.
+	// Action bar / footer hints (upstream layout: secondary left-aligned, primary right-aligned,
+	// each formatted as `<title> <key>` with key in TextMuted and title in Text).
 	sel := d.SelectedOption()
-	var hints []string
+	var leftHints, rightHints []string
+	formatHint := func(title, key string, disabled bool) string {
+		if disabled {
+			return fgHex(s.theme.TextMuted) + bgHex(bg) + title + " " + key + ansiReset
+		}
+		return fgHex(s.theme.Text) + bgHex(bg) + title + ansiReset + bgHex(bg) + " " + ansiReset + fgHex(s.theme.TextMuted) + bgHex(bg) + key + ansiReset
+	}
 	for _, act := range d.Cfg.Actions {
 		if act.Hidden || act.Key == "" {
 			continue
@@ -1102,21 +1113,45 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 		if title == "" {
 			continue
 		}
-		if act.isDisabled(sel) {
-			hints = append(hints, fgHex(s.theme.TextMuted)+bgHex(bg)+act.Key+" "+title+ansiReset)
+		h := formatHint(title, act.Key, act.isDisabled(sel))
+		if strings.EqualFold(act.Group, "secondary") {
+			leftHints = append(leftHints, h)
 		} else {
-			hints = append(hints, fgHex(s.theme.Text)+bgHex(bg)+act.Key+ansiReset+bgHex(bg)+" "+ansiReset+fgHex(s.theme.TextMuted)+bgHex(bg)+title+ansiReset)
+			rightHints = append(rightHints, h)
 		}
 	}
 	for _, fh := range d.Cfg.FooterHints {
-		hints = append(hints, fgHex(s.theme.Text)+bgHex(bg)+fh.Label+ansiReset+bgHex(bg)+" "+ansiReset+fgHex(s.theme.TextMuted)+bgHex(bg)+fh.Title+ansiReset)
+		h := formatHint(fh.Title, fh.Label, false)
+		if strings.EqualFold(fh.Group, "secondary") {
+			leftHints = append(leftHints, h)
+		} else {
+			rightHints = append(rightHints, h)
+		}
 	}
-	if len(hints) > 0 {
+	if len(leftHints) > 0 || len(rightHints) > 0 {
 		out = append(out, s.dialogRow("", inset, innerW))
-		footerLine := strings.Join(hints, bgHex(bg)+"  "+ansiReset)
+		sep := bgHex(bg) + "   " + ansiReset
+		leftStr := strings.Join(leftHints, sep)
+		rightStr := strings.Join(rightHints, sep)
+		var footerLine string
+		switch {
+		case leftStr != "" && rightStr != "":
+			gap := innerW - visibleWidth(leftStr) - visibleWidth(rightStr)
+			if gap < 2 {
+				gap = 2
+			}
+			footerLine = leftStr + bgHex(bg) + strings.Repeat(" ", gap) + ansiReset + rightStr
+		case rightStr != "":
+			pad := innerW - visibleWidth(rightStr)
+			if pad < 0 {
+				pad = 0
+			}
+			footerLine = bgHex(bg) + strings.Repeat(" ", pad) + ansiReset + rightStr
+		default:
+			footerLine = leftStr
+		}
 		out = append(out, s.dialogRow(clipANSI(footerLine, innerW), inset, innerW))
 	}
-
 	// Bottom padding row.
 	out = append(out, s.dialogRow("", inset, innerW))
 

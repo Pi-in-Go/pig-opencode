@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+                                  Connect an integration                           esc
+
+                                  Search
+
+                                  Popular
+                              ┃   OpenCode
+                                  OpenAI
+                                  Anthropic
+                                  Claude Agent
+                                  GitHub Copilot
+                       ┃          Google
+                       ┃  Ask
+                       ┃          Services
+                       ┃  Buil    Amazon Bedrock
+                       ╹▀▀▀▀▀▀    Azure OpenAI                                            ▀▀▀▀▀▀▀▀
+                       …vate/t    Cerebras                                                commands
+                                  DeepSeek
+                                  Fireworks AI
+                                  Google Vertex
+
+
+
+
+
+
+
+
+  ⊙ 0 MCP /mcps                                                                           pig-opencode v0.2.0 (v2.4.4)
+

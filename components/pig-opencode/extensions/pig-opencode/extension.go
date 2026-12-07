@@ -56,9 +56,12 @@ type runtimeState struct {
 	currentTurnFiles map[string]fileSnapshot
 	undoStack        []undoFrame
 	redoStack        []undoFrame
-	// Active session goal (/goal) and fork notice.
-	goal       *GoalState
-	forkNotice string
+	// Active session goal (/goal), fork notice, queued prompts, and switch sequence.
+	goal          *GoalState
+	forkNotice    string
+	queuedPrompts []string
+	switchSeq     int
+	lastModelSpec string
 }
 
 func newRuntimeState(cwd string) *runtimeState {
@@ -98,10 +101,12 @@ func Extension() *sdk.Extension {
 	state.registerCommands(ext)
 	state.registerV2Commands(ext)
 	state.registerShortcuts(ext)
+	state.registerFlags(ext)
 
 	ext.OnSessionStart(func(ctx sdk.Context, _ map[string]any) (any, error) {
 		cwd := ctx.Cwd()
 		state.reloadForCwd(cwd)
+		state.applyStartupFlags(ctx)
 		cfg := state.getConfig()
 
 		state.mu.Lock()
@@ -145,6 +150,13 @@ func Extension() *sdk.Extension {
 			spec := modelID
 			if providerID != "" && !strings.Contains(modelID, "/") {
 				spec = providerID + "/" + modelID
+			}
+			state.mu.Lock()
+			prevSpec := state.lastModelSpec
+			state.lastModelSpec = spec
+			state.mu.Unlock()
+			if prevSpec != "" && prevSpec != spec {
+				state.publishSwitch(ctx, "model", prevSpec, spec)
 			}
 			state.recordRecentModel(spec)
 		}
@@ -203,9 +215,15 @@ func Extension() *sdk.Extension {
 		}, nil
 	})
 
+	ext.OnEvent(sdk.EventAgentStart, func(ctx sdk.Context, _ map[string]any) (any, error) {
+		state.popQueuedOnStart(ctx)
+		return nil, nil
+	})
+
 	ext.OnEvent(sdk.EventAgentEnd, func(ctx sdk.Context, _ map[string]any) (any, error) {
 		state.commitCurrentTurnSnapshots(ctx)
 		state.maybeAutoTitleSession(ctx)
+		state.reconcileQueuedPrompts(ctx)
 		return nil, nil
 	})
 
@@ -213,6 +231,10 @@ func Extension() *sdk.Extension {
 		text, _ := data["text"].(string)
 		trimmed := strings.TrimSpace(text)
 		if !strings.HasPrefix(trimmed, "!") || strings.HasPrefix(trimmed, "!!") {
+			// Track queued user prompts when the agent is currently busy.
+			if trimmed != "" && !strings.HasPrefix(trimmed, "/") && !safeIsIdle(ctx) {
+				state.enqueuePrompt(ctx, trimmed)
+			}
 			return nil, nil
 		}
 		cmdline := strings.TrimSpace(trimmed[1:])
@@ -236,7 +258,6 @@ func Extension() *sdk.Extension {
 		}
 		return map[string]any{"action": "handled"}, nil
 	})
-
 	return ext
 }
 
@@ -287,6 +308,15 @@ func activeToolListForModel(modelID string, cfg *OpenCodeConfig) []string {
 			"execute",
 		}
 	}
+	if cfg != nil && cfg.Websearch.Disabled {
+		filtered := tools[:0]
+		for _, t := range tools {
+			if t != "websearch" {
+				filtered = append(filtered, t)
+			}
+		}
+		tools = filtered
+	}
 	if isTodoFeatureEnabled(cfg) {
 		tools = append(tools, "todowrite")
 	}
@@ -294,21 +324,7 @@ func activeToolListForModel(modelID string, cfg *OpenCodeConfig) []string {
 }
 
 func isTodoFeatureEnabled(cfg *OpenCodeConfig) bool {
-	if cfg != nil && cfg.ExperimentalBool("todo") {
-		return true
-	}
-	flags := strings.TrimSpace(os.Getenv("OPENCODE_FLAGS"))
-	if flags == "" {
-		return false
-	}
-	for _, tok := range strings.FieldsFunc(flags, func(r rune) bool {
-		return r == ',' || r == ' ' || r == '\t' || r == ';'
-	}) {
-		if strings.EqualFold(strings.TrimSpace(tok), "todo") {
-			return true
-		}
-	}
-	return false
+	return cfg.FeatureEnabled("todo")
 }
 
 func (s *runtimeState) syncActiveTools(ctx sdk.Context, modelID string) {
@@ -389,6 +405,9 @@ func (s *runtimeState) setAgent(ctx sdk.Context, agent string) {
 	}
 	s.mu.Unlock()
 	s.safeSetStatus(ctx, "opencode:agent", agent)
+	if prev != "" && prev != agent {
+		s.publishSwitch(ctx, "agent", prev, agent)
+	}
 }
 
 func (s *runtimeState) cycleAgent(ctx sdk.Context) string {
@@ -586,6 +605,15 @@ func (s *runtimeState) publishStatus(ctx sdk.Context) {
 	if cfg := s.getConfig(); cfg != nil && strings.TrimSpace(cfg.Username) != "" {
 		s.safeSetStatus(ctx, "opencode:user", strings.TrimSpace(cfg.Username))
 	}
+	if cfg := s.getConfig(); cfg != nil && cfg.Experimental != nil {
+		if v, ok := cfg.Experimental["session-find"].(bool); ok && v {
+			s.safeSetStatus(ctx, "opencode:session_find", "true")
+		} else {
+			s.safeSetStatus(ctx, "opencode:session_find", "")
+		}
+	} else {
+		s.safeSetStatus(ctx, "opencode:session_find", "")
+	}
 	if g := s.getGoal(); g != nil && g.Status != "complete" {
 		label := g.Objective
 		if len(label) > 60 {
@@ -597,6 +625,8 @@ func (s *runtimeState) publishStatus(ctx sdk.Context) {
 			s.safeSetStatus(ctx, "opencode:goal", label)
 		}
 	}
+	s.publishQueuedStatus(ctx)
+	s.publishInstructionsStatus(ctx)
 }
 
 func (s *runtimeState) safeSetStatus(ctx sdk.Context, key, val string) {
@@ -744,16 +774,25 @@ func (s *runtimeState) maxOutputLines() int {
 }
 
 func (s *runtimeState) primaryAgentNames() []string {
-	names := []string{"build", "plan"}
-	seen := map[string]bool{"build": true, "plan": true}
 	cfg := s.getConfig()
-	var custom []string
-	for name, ac := range cfg.CustomAgents {
-		if seen[name] || ac.Hidden {
+	var names []string
+	seen := make(map[string]bool)
+	for _, def := range []string{"build", "plan"} {
+		if cfg != nil && cfg.DisabledAgents[def] {
 			continue
 		}
-		if ac.Mode == "" || ac.Mode == "primary" || ac.Mode == "all" {
-			custom = append(custom, name)
+		names = append(names, def)
+		seen[def] = true
+	}
+	var custom []string
+	if cfg != nil {
+		for name, ac := range cfg.CustomAgents {
+			if seen[name] || ac.Hidden || ac.Disabled || cfg.DisabledAgents[name] {
+				continue
+			}
+			if ac.Mode == "" || ac.Mode == "primary" || ac.Mode == "all" {
+				custom = append(custom, name)
+			}
 		}
 	}
 	sort.Strings(custom)
@@ -761,10 +800,17 @@ func (s *runtimeState) primaryAgentNames() []string {
 }
 
 func (s *runtimeState) isKnownAgent(name string) bool {
+	cfg := s.getConfig()
+	if cfg != nil && cfg.DisabledAgents[name] {
+		return false
+	}
 	if _, ok := BuiltinAgents()[name]; ok {
 		return true
 	}
-	_, ok := s.getConfig().CustomAgents[name]
+	if cfg == nil {
+		return false
+	}
+	_, ok := cfg.CustomAgents[name]
 	return ok
 }
 
@@ -1040,8 +1086,12 @@ func (s *runtimeState) setCwd(ctx sdk.Context, rawDir string) (string, error) {
 	if !info.IsDir() {
 		return "", fmt.Errorf("%q is not a directory", abs)
 	}
+	prevCwd := s.effectiveCwd(ctx)
 	s.reloadForCwd(abs)
 	s.publishStatus(ctx)
+	if prevCwd != "" && prevCwd != abs {
+		s.publishSwitch(ctx, "location", prevCwd, abs)
+	}
 	return abs, nil
 }
 

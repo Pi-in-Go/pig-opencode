@@ -1,0 +1,40 @@
+  Diffs · Uncommitted · 0/1 reviewed · unified                                                       ? help  esc close
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+ Files (0/1)                │    notes.txt
+ M notes.txt                │┃   1   alpha
+                            │┃   2 - beta
+                            │┃   2 + BETA_DIFF
+                            │┃   3   gamma
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+                            │
+  b tree  v view  s single  d source  m reviewed  n/p file

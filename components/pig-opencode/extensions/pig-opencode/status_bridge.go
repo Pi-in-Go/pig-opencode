@@ -1,0 +1,272 @@
+package pigopencode
+
+import (
+	"encoding/json"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/MichaelKinsy/PiG/extensions/sdk"
+)
+
+func safeIsIdle(ctx sdk.Context) (idle bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			idle = true
+		}
+	}()
+	v, err := ctx.IsIdle()
+	if err != nil {
+		return true
+	}
+	return v
+}
+
+func safeHasPendingMessages(ctx sdk.Context) (pending bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			pending = false
+		}
+	}()
+	v, err := ctx.HasPendingMessages()
+	if err != nil {
+		return false
+	}
+	return v
+}
+
+func (s *runtimeState) enqueuePrompt(ctx sdk.Context, text string) {
+	s.mu.Lock()
+	s.queuedPrompts = append(s.queuedPrompts, text)
+	s.mu.Unlock()
+	s.publishQueuedStatus(ctx)
+}
+
+func (s *runtimeState) popQueuedOnStart(ctx sdk.Context) {
+	s.mu.Lock()
+	if len(s.queuedPrompts) > 0 {
+		s.queuedPrompts = s.queuedPrompts[1:]
+	}
+	s.mu.Unlock()
+	s.publishQueuedStatus(ctx)
+}
+
+func (s *runtimeState) reconcileQueuedPrompts(ctx sdk.Context) {
+	if !safeHasPendingMessages(ctx) {
+		s.mu.Lock()
+		had := len(s.queuedPrompts) > 0
+		s.queuedPrompts = nil
+		s.mu.Unlock()
+		if had {
+			s.publishQueuedStatus(ctx)
+		}
+	}
+}
+
+func (s *runtimeState) publishQueuedStatus(ctx sdk.Context) {
+	s.mu.RLock()
+	list := append([]string(nil), s.queuedPrompts...)
+	s.mu.RUnlock()
+	if len(list) == 0 {
+		s.safeSetStatus(ctx, "opencode:queued", "")
+		return
+	}
+	raw, err := json.Marshal(list)
+	if err != nil {
+		return
+	}
+	s.safeSetStatus(ctx, "opencode:queued", string(raw))
+}
+
+func (s *runtimeState) publishSwitch(ctx sdk.Context, kind, from, to string) {
+	s.mu.Lock()
+	s.switchSeq++
+	seq := s.switchSeq
+	s.mu.Unlock()
+	s.safeSetStatus(ctx, "opencode:switch", fmt.Sprintf("%d|%s|%s|%s", seq, kind, from, to))
+}
+
+func (s *runtimeState) publishInstructionsStatus(ctx sdk.Context) {
+	s.mu.RLock()
+	cfg := s.cfg
+	seen := make([]string, 0, len(s.seenInstructions))
+	seenMap := make(map[string]bool)
+	if cfg != nil {
+		for _, inst := range cfg.InstructionFiles {
+			if inst.Path != "" && !seenMap[inst.Path] {
+				seenMap[inst.Path] = true
+				seen = append(seen, inst.Path)
+			}
+		}
+	}
+	var extra []string
+	for p := range s.seenInstructions {
+		if p != "" && !seenMap[p] {
+			seenMap[p] = true
+			extra = append(extra, p)
+		}
+	}
+	s.mu.RUnlock()
+	sort.Strings(extra)
+	seen = append(seen, extra...)
+	if len(seen) == 0 {
+		s.safeSetStatus(ctx, "opencode:instructions", "")
+		return
+	}
+	s.safeSetStatus(ctx, "opencode:instructions", strings.Join(seen, "|"))
+}
+
+func (s *runtimeState) cmdQueue(ctx sdk.Context, args string) error {
+	fields := strings.Fields(strings.TrimSpace(args))
+	if len(fields) == 0 || strings.EqualFold(fields[0], "list") {
+		s.mu.RLock()
+		list := append([]string(nil), s.queuedPrompts...)
+		s.mu.RUnlock()
+		if len(list) == 0 {
+			safeNotify(ctx, "No queued prompts.", "info")
+			return nil
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "Queued prompts (%d):\n", len(list))
+		for i, q := range list {
+			fmt.Fprintf(&b, "  [%d] %s\n", i, truncateSingleLine(q, 80))
+		}
+		safeNotify(ctx, strings.TrimRight(b.String(), "\n"), "info")
+		return nil
+	}
+
+	sub := strings.ToLower(fields[0])
+	switch sub {
+	case "clear":
+		s.mu.Lock()
+		n := len(s.queuedPrompts)
+		s.queuedPrompts = nil
+		s.mu.Unlock()
+		s.publishQueuedStatus(ctx)
+		safeNotify(ctx, fmt.Sprintf("Cleared %d queued prompt(s).", n), "info")
+		return nil
+	case "drop", "delete", "remove":
+		if len(fields) < 2 {
+			safeNotify(ctx, "Usage: /queue drop <0-based index>", "warning")
+			return nil
+		}
+		idx, err := strconv.Atoi(fields[1])
+		s.mu.Lock()
+		if err != nil || idx < 0 || idx >= len(s.queuedPrompts) {
+			n := len(s.queuedPrompts)
+			s.mu.Unlock()
+			safeNotify(ctx, fmt.Sprintf("Invalid queue index %q (have %d item(s)).", fields[1], n), "warning")
+			return nil
+		}
+		removed := s.queuedPrompts[idx]
+		s.queuedPrompts = append(s.queuedPrompts[:idx], s.queuedPrompts[idx+1:]...)
+		s.mu.Unlock()
+		s.publishQueuedStatus(ctx)
+		safeNotify(ctx, fmt.Sprintf("Removed queued prompt [%d]: %s", idx, truncateSingleLine(removed, 60)), "info")
+		return nil
+	case "steer":
+		if len(fields) < 2 {
+			safeNotify(ctx, "Usage: /queue steer <0-based index>", "warning")
+			return nil
+		}
+		idx, err := strconv.Atoi(fields[1])
+		s.mu.Lock()
+		if err != nil || idx < 0 || idx >= len(s.queuedPrompts) {
+			n := len(s.queuedPrompts)
+			s.mu.Unlock()
+			safeNotify(ctx, fmt.Sprintf("Invalid queue index %q (have %d item(s)).", fields[1], n), "warning")
+			return nil
+		}
+		prompt := s.queuedPrompts[idx]
+		s.queuedPrompts = append(s.queuedPrompts[:idx], s.queuedPrompts[idx+1:]...)
+		s.mu.Unlock()
+		s.publishQueuedStatus(ctx)
+		if sendErr := ctx.SendUserMessage(prompt, "steer"); sendErr != nil {
+			safeNotify(ctx, fmt.Sprintf("Failed to steer prompt: %v", sendErr), "warning")
+			return nil
+		}
+		safeNotify(ctx, fmt.Sprintf("Steered prompt [%d]: %s", idx, truncateSingleLine(prompt, 60)), "info")
+		return nil
+	default:
+		safeNotify(ctx, "Usage: /queue [list | steer <idx> | drop <idx> | clear]", "info")
+		return nil
+	}
+}
+
+// registerFlags declares OpenCode CLI flags supported by PiG's extension flag mechanism.
+func (s *runtimeState) registerFlags(ext *sdk.Extension) {
+	ext.Flag("auto", sdk.FlagOptions{
+		Description: "Auto-approve permissions that are not explicitly denied",
+		Type:        sdk.FlagBoolean,
+		Default:     false,
+	})
+	ext.Flag("yolo", sdk.FlagOptions{
+		Description: "Alias for --auto",
+		Type:        sdk.FlagBoolean,
+		Default:     false,
+	})
+	ext.Flag("dangerously-skip-permissions", sdk.FlagOptions{
+		Description: "Alias for --auto",
+		Type:        sdk.FlagBoolean,
+		Default:     false,
+	})
+	ext.Flag("agent", sdk.FlagOptions{
+		Description: "Agent to use (e.g. build, plan)",
+		Type:        sdk.FlagString,
+		Default:     "",
+	})
+	ext.Flag("worktree", sdk.FlagOptions{
+		Description: "Start session in a new git worktree",
+		Type:        sdk.FlagString,
+		Default:     "",
+	})
+}
+
+func safeGetFlag(ctx sdk.Context, name string) any {
+	defer func() { _ = recover() }()
+	v, err := ctx.GetFlag(name)
+	if err != nil {
+		return nil
+	}
+	return v
+}
+
+func (s *runtimeState) applyStartupFlags(ctx sdk.Context) {
+	autoApprove := false
+	for _, flagName := range []string{"auto", "yolo", "dangerously-skip-permissions"} {
+		if b, ok := safeGetFlag(ctx, flagName).(bool); ok && b {
+			autoApprove = true
+			break
+		}
+	}
+	if autoApprove {
+		s.mu.Lock()
+		if s.cfg != nil {
+			// Prepend catch-all allow before explicit denies are evaluated by policy/restricts.
+			// Explicit denies in ManagedPolicies or user PermissionRules still take precedence.
+			hasExplicit := s.cfg.PermissionRules
+			rules := make([]PermissionRule, 0, len(hasExplicit)+1)
+			rules = append(rules, PermissionRule{Permission: "*", Pattern: "*", Action: ActionAllow})
+			for _, r := range hasExplicit {
+				if r.Action == ActionDeny {
+					rules = append(rules, r)
+				}
+			}
+			s.cfg.PermissionRules = rules
+		}
+		s.mu.Unlock()
+	}
+	if agentFlag, ok := safeGetFlag(ctx, "agent").(string); ok && strings.TrimSpace(agentFlag) != "" {
+		a := strings.TrimSpace(agentFlag)
+		if s.isKnownAgent(a) {
+			s.setAgent(ctx, a)
+		}
+	}
+	if wtFlag, ok := safeGetFlag(ctx, "worktree").(string); ok && strings.TrimSpace(wtFlag) != "" {
+		cwd := s.effectiveCwd(ctx)
+		if entry, err := s.createGitWorktree(cwd, strings.TrimSpace(wtFlag), "", ""); err == nil && entry.Path != "" {
+			_, _ = s.setCwd(ctx, entry.Path)
+		}
+	}
+}

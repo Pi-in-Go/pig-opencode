@@ -1,0 +1,40 @@
+   TIMELINE_OK exact reply       Exact SWITCH_OK response     notes.txt beta replacement   Exact DRAWER_OK response   +
+
+  ┃
+  ┃  Reply with exactly: DRAWER_OK
+  ┃
+
+     DRAWER_OK
+
+     Build · Big Pickle · 2.0s · 2000.0 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Subagents  Shell  Terminals                                                                                 esc
+  ┃
+  ┃  No active subagents
+  ┃
+  ┃
+  ┃
+  ┃
+  ┃
+  ┃  show inactive ctrl+a  tabs ←/→
+  ┃
+

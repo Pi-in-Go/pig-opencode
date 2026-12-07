@@ -1,0 +1,40 @@
+   New session           +
+                                                                        ┃ Discovered skills:                         ┃
+  ┃ ℹ Discovered skills:                                                ┃ - opencode: Use this skill for any         ┃
+  ┃     - opencode: Use this skill for any question about OpenCode itsel┃ question about OpenCode itself, including  ┃
+  ┃   configuring it, migrating from V1 to V2, troubleshooting it, devel┃ how OpenCode works, using or configuring   ┃
+  ┃   OpenCode SDK, clients, server, or API, and contributing to the Ope┃ it, migrating from V1 to V2,               ┃
+  ┃   agents, commands, skills, tools, permissions, MCP servers, provide┃ troubleshooting it, developing plugins or  ┃
+  ┃   CLI, TUI, desktop app, and web app.                               ┃ integrations, using the OpenCode SDK,      ┃
+  ┃     - report: Use when the user wants to report an opencode issue or┃ clients, server, or API, and contributing  ┃
+  ┃   user-specific reproduction context, and publish the issue with Git┃ to the OpenCode codebase. Also use it for  ┃
+                                                                        ┃ OpenCode agents, commands, skills, tools,  ┃
+                                                                        ┃ permissions, MCP servers, providers,       ┃
+                                                                        ┃ models, themes, keybinds, formatters, the  ┃
+                                                                        ┃ CLI, TUI, desktop app, and web app.        ┃
+                                                                        ┃   - report: Use when the user wants to     ┃
+                                                                        ┃ report an opencode issue or bug. Collect   ┃
+                                                                        ┃ standard diagnostics, add user-specific    ┃
+                                                                        ┃ reproduction context, and publish the      ┃
+                                                                        ┃ issue with GitHub CLI.                     ┃
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Ask anything… "Fix a TODO in the codebase"
+  ┃
+  ┃  Build · gpt-6.1-sol · medium
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /private/tmp/fleet-parity/pig-opencode/work                                        shift+tab agents  ctrl+p commands
+

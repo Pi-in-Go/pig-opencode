@@ -1,0 +1,40 @@
+   Exact Reply Request          +
+                                                                        ┃ Switched to plan mode (read-only)          ┃
+  ┃
+  ┃  Reply with exactly: SWITCH_OK
+  ┃
+
+     SWITCH_OK
+
+     Plan · gpt-6.1-sol · 1.8s · 3.9 tok/s
+
+  ┃ ℹ Switched to plan mode (read-only)
+
+     Switched agent from Build to Plan
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Ask anything… "Fix a TODO in the codebase"
+  ┃
+  ┃  Plan · gpt-6.1-sol · medium
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+

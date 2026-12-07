@@ -404,6 +404,39 @@ func (s *runtimeState) handleRead(ctx sdk.Context, params map[string]any) (any, 
 	if strings.TrimSpace(rawPath) == "" {
 		return nil, sdk.NewToolError("path is required")
 	}
+	if strings.HasPrefix(strings.TrimSpace(rawPath), "skill://") {
+		uri := strings.TrimSpace(rawPath)
+		if content, ok := ResolveBuiltinSkillURI(uri, s.getConfig()); ok {
+			lines := strings.Split(content, "\n")
+			totalLines := len(lines)
+			offset := paramInt(params, "offset", 1)
+			if offset < 1 {
+				offset = 1
+			}
+			limit := paramInt(params, "limit", defaultReadLimit)
+			if !paramHas(params, "limit") || limit > defaultReadLimit {
+				limit = defaultReadLimit
+			}
+			startIdx := offset - 1
+			if startIdx > totalLines {
+				startIdx = totalLines
+			}
+			endIdx := startIdx + limit
+			if endIdx > totalLines {
+				endIdx = totalLines
+			}
+			var body strings.Builder
+			for i := startIdx; i < endIdx; i++ {
+				fmt.Fprintf(&body, "%d: %s\n", i+1, lines[i])
+			}
+			out := fmt.Sprintf("Read file %s, lines %d-%d\n%s", uri, offset, endIdx, strings.TrimRight(body.String(), "\n"))
+			return sdk.ToolResult{
+				Content: out,
+				Preview: fmt.Sprintf("%s (%d lines)", uri, totalLines),
+			}, nil
+		}
+		return nil, sdk.NewToolError(fmt.Sprintf("skill resource not found: %s", uri))
+	}
 	cwd := s.effectiveCwd(ctx)
 	absPath := resolveToolPath(cwd, rawPath)
 
@@ -821,6 +854,7 @@ func buildShellCmd(ctx context.Context, command, workdir, sessionID string) *exe
 		cmd.Dir = workdir
 	}
 	env := os.Environ()
+	env = append(env, "OPENCODE_TERMINAL=1")
 	if sessionID != "" {
 		env = append(env, "OPENCODE_SESSION_ID="+sessionID)
 	}
@@ -903,18 +937,22 @@ func (s *runtimeState) handleSkill(ctx sdk.Context, params map[string]any) (any,
 		return nil, sdk.NewToolError(fmt.Sprintf("skill %q not found (available: %s)", id, strings.Join(available, ", ")))
 	}
 
-	// Collect up to 10 sibling files in the skill directory.
+	// Collect up to 10 sibling files in the skill directory (or virtual API docs for built-in opencode skill).
 	var files []string
-	_ = filepath.WalkDir(sk.BaseDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || path == sk.SourcePath {
+	if sk.Name == "opencode" && sk.BaseDir == "" {
+		files = append(files, "skill://opencode/api.md")
+	} else if sk.BaseDir != "" {
+		_ = filepath.WalkDir(sk.BaseDir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || path == sk.SourcePath {
+				return nil
+			}
+			if len(files) >= 10 {
+				return filepath.SkipAll
+			}
+			files = append(files, path)
 			return nil
-		}
-		if len(files) >= 10 {
-			return filepath.SkipAll
-		}
-		files = append(files, path)
-		return nil
-	})
+		})
+	}
 
 	var b strings.Builder
 	fmt.Fprintf(&b, "<skill_content name=%q>\n", sk.Name)

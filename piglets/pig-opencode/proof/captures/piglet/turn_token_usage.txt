@@ -1,0 +1,40 @@
+   Exact Token Response          +
+
+  ┃
+  ┃  Reply with exactly: TOKENS_OK
+  ┃
+
+     TOKENS_OK
+
+     Build · gpt-6.1-sol · 2.2s · 3.3 tok/s
+     + Tokens: 1 step · latest: 21 new · 3,234 cached · 3,255 total
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Ask anything… "Fix a TODO in the codebase"
+  ┃
+  ┃  Build · gpt-6.1-sol · medium
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+

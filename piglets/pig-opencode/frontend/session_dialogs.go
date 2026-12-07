@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+	"time"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
@@ -23,10 +24,11 @@ const (
 // transcriptUserMessage records a user message entry and its rendered start line
 // so Timeline, Message Actions, and message-boundary navigation can jump to it.
 type transcriptUserMessage struct {
-	nodeID  string
-	text    string
-	lineIdx int
-	turnNum int
+	nodeID    string
+	text      string
+	lineIdx   int
+	turnNum   int
+	createdAt time.Time
 }
 
 // transcriptHitTarget maps a rendered transcript line range to an interactive action
@@ -342,24 +344,36 @@ func (s *session) handleSessionModalInputLocked(data string) (handled bool, send
 			}
 			return true, "", ""
 		case tui.MatchesKey(data, tui.Key.Enter) || data == "\n":
-			// Steer with selected queued prompt.
+			// Steer with selected queued prompt via /queue steer <idx>.
+			idx := s.sessionModal.idx
+			if len(queued) > 0 && idx >= 0 && idx < len(queued) {
+				s.sessionModal = sessionModalState{}
+				return true, fmt.Sprintf("/queue steer %d", idx), ""
+			}
+			s.sessionModal = sessionModalState{}
+			return true, "", ""
+		case tui.MatchesKey(data, tui.Key.Ctrl("d")) || data == "d" || data == "D":
+			// Delete selected queued prompt via /queue drop <idx>.
+			idx := s.sessionModal.idx
+			if len(queued) > 0 && idx >= 0 && idx < len(queued) {
+				if s.sessionModal.idx > 0 && s.sessionModal.idx >= len(queued)-1 {
+					s.sessionModal.idx--
+				}
+				return true, fmt.Sprintf("/queue drop %d", idx), ""
+			}
+			return true, "", ""
+		case tui.MatchesKey(data, tui.Key.Ctrl("u")) || data == "u" || data == "U":
+			// Undo: drop from queue and restore selected queued prompt back to composer draft.
 			var chosen string
-			if len(queued) > 0 && s.sessionModal.idx < len(queued) {
-				chosen = queued[s.sessionModal.idx]
+			idx := s.sessionModal.idx
+			if len(queued) > 0 && idx >= 0 && idx < len(queued) {
+				chosen = queued[idx]
 			}
 			s.sessionModal = sessionModalState{}
 			if chosen != "" {
-				return true, chosen, ""
+				return true, fmt.Sprintf("/queue drop %d", idx), chosen
 			}
 			return true, "", ""
-		case data == "u" || data == "U":
-			// Undo: restore selected queued prompt back to composer draft.
-			var chosen string
-			if len(queued) > 0 && s.sessionModal.idx < len(queued) {
-				chosen = queued[s.sessionModal.idx]
-			}
-			s.sessionModal = sessionModalState{}
-			return true, "", chosen
 		}
 		return true, "", ""
 	}
@@ -384,7 +398,9 @@ func (s *session) renderSessionModalLocked(cols, rows int) []string {
 }
 
 func (s *session) renderTimelineModalLocked(cols int) []string {
-	_, inset, innerW := dialogDimensions(cols, 70)
+	// Upstream DialogTimeline calls dialog.setSize("large") -> width 88 (cols 16..103 on 120-col screen),
+	// searchInTitle=true with titlePlaceholder="Search timeline", and Locale.time(created) right-aligned footer.
+	_, inset, innerW := dialogDimensions(cols, 88)
 	bg := s.theme.popupBg()
 	items := s.filteredTimelineMessagesLocked()
 	if s.sessionModal.idx >= len(items) && len(items) > 0 {
@@ -393,11 +409,18 @@ func (s *session) renderTimelineModalLocked(cols int) []string {
 
 	var out []string
 	out = append(out, s.dialogRow("", inset, innerW))
-	title := "Timeline"
+	var headerLeft string
 	if s.sessionModal.query != "" {
-		title = s.sessionModal.query
+		headerLeft = fgHex(s.theme.Text) + bgHex(bg) + sanitizeSingleRow(s.sessionModal.query) + ansiReset
+	} else {
+		headerLeft = fgHex(s.theme.TextMuted) + bgHex(bg) + "Search timeline" + ansiReset
 	}
-	out = append(out, s.dialogHeaderRow(title, inset, innerW))
+	headerRight := fgHex(s.theme.TextMuted) + bgHex(bg) + "esc" + ansiReset
+	headerGap := innerW - visibleWidth(headerLeft) - visibleWidth(headerRight)
+	if headerGap < 1 {
+		headerGap = 1
+	}
+	out = append(out, s.dialogRow(headerLeft+bgHex(bg)+strings.Repeat(" ", headerGap)+ansiReset+headerRight, inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
 
 	if len(items) == 0 {
@@ -407,33 +430,28 @@ func (s *session) renderTimelineModalLocked(cols int) []string {
 		for i := start; i < end; i++ {
 			um := items[i]
 			preview := sanitizeSingleRow(strings.ReplaceAll(um.text, "\n", " "))
-			turnTag := fmt.Sprintf("#%d", um.turnNum)
+			ts := um.createdAt
+			if ts.IsZero() {
+				ts = time.Now()
+			}
+			timeTag := ts.Local().Format("3:04 PM")
+			maxL := innerW - len(timeTag) - 2
+			if maxL < 8 {
+				maxL = 8
+			}
+			left := clipPlainToWidth(preview, maxL)
+			gap := innerW - visibleWidth(left) - len(timeTag)
+			if gap < 1 {
+				gap = 1
+			}
 			if i == s.sessionModal.idx {
 				selBg := s.theme.selectionBg()
-				maxL := innerW - len(turnTag) - 2
-				if maxL < 8 {
-					maxL = 8
-				}
-				left := clipPlainToWidth(preview, maxL)
-				gap := innerW - visibleWidth(left) - len(turnTag)
-				if gap < 1 {
-					gap = 1
-				}
-				content := ansiBold + fgHex(s.theme.Text) + bgHex(selBg) + left +
-					strings.Repeat(" ", gap) + fgHex(s.theme.TextMuted) + turnTag + ansiReset
+				content := fgHex(s.theme.Text) + bgHex(selBg) + left +
+					strings.Repeat(" ", gap) + fgHex(s.theme.TextMuted) + bgHex(selBg) + timeTag + ansiReset
 				out = append(out, s.dialogSelectedRow(content, inset, innerW))
 			} else {
-				maxL := innerW - len(turnTag) - 2
-				if maxL < 8 {
-					maxL = 8
-				}
-				left := clipPlainToWidth(preview, maxL)
-				gap := innerW - visibleWidth(left) - len(turnTag)
-				if gap < 1 {
-					gap = 1
-				}
 				content := fgHex(s.theme.Text) + bgHex(bg) + left +
-					strings.Repeat(" ", gap) + fgHex(s.theme.TextMuted) + turnTag + ansiReset
+					strings.Repeat(" ", gap) + fgHex(s.theme.TextMuted) + bgHex(bg) + timeTag + ansiReset
 				out = append(out, s.dialogRow(content, inset, innerW))
 			}
 		}
@@ -613,7 +631,8 @@ func (s *session) renderQueuedPromptsModalLocked(cols int) []string {
 	}
 	out = append(out, s.dialogRow("", inset, innerW))
 	hints := fgHex(s.theme.Text) + bgHex(bg) + "enter " + fgHex(s.theme.TextMuted) + "steer  " +
-		fgHex(s.theme.Text) + "u " + fgHex(s.theme.TextMuted) + "undo to draft  " +
+		fgHex(s.theme.Text) + "ctrl+d " + fgHex(s.theme.TextMuted) + "delete  " +
+		fgHex(s.theme.Text) + "ctrl+u " + fgHex(s.theme.TextMuted) + "undo  " +
 		fgHex(s.theme.Text) + "esc " + fgHex(s.theme.TextMuted) + "close" + ansiReset
 	out = append(out, s.dialogRow(hints, inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
@@ -666,6 +685,14 @@ func (s *session) handleSessionMouseClickLocked(data string) bool {
 			switch ht.kind {
 			case "group":
 				s.groupExpanded[ht.id] = !s.groupExpanded[ht.id]
+				return true
+			case "instructions":
+				aux := s.auxLocked()
+				aux.instrExpanded = !aux.instrExpanded
+				return true
+			case "turn_tokens":
+				aux := s.auxLocked()
+				aux.turnTokenExpand[ht.id] = !aux.turnTokenExpand[ht.id]
 				return true
 			case "execute":
 				s.openExecuteDetailModalLocked(ht.id)

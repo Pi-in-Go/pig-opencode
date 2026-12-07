@@ -497,9 +497,12 @@ func (s *session) renderAssistantFooterResponsiveLocked(turn fe.AssistantTurn, w
 			interrupted = true
 			continue
 		}
+		if fl := s.renderFreeLimitNoticeLocked(clean, width); len(fl) > 0 {
+			out = append(out, fl...)
+			continue
+		}
 		out = append(out, clipANSI(styleFg(s.theme.Error, "Error: "+clean), width))
 	}
-
 	if !turn.Streaming {
 		agentColor := accent
 		if len(turn.TerminalError) > 0 && !interrupted {

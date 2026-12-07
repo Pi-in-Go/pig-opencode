@@ -446,7 +446,7 @@ func TestDropInDefaultOnBridgesToPiG(t *testing.T) {
 			t.Fatalf("expected RegisterMcpServer call for %q; got %v", wantMCP, host.mcps)
 		}
 	}
-	if gotURL := host.mcps["global-docs"]["url"]; gotURL != "https://docs.example.test/mcp" {
+	if gotURL := host.mcps["global-docs"]["url"]; gotURL != "https://docs.example.test/mcp?codemode=false" {
 		t.Fatalf("unexpected global-docs MCP url: %v", gotURL)
 	}
 	if gotCmd := host.mcps["project-fs"]["command"]; gotCmd != "npx" {

@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"time"
 )
 
 // ToolOutputConfig holds output truncation limits for tool responses.
@@ -28,42 +29,109 @@ type SkillsConfig struct {
 
 // AgentConfig holds per-agent configuration overrides from opencode.json or markdown frontmatter.
 type AgentConfig struct {
-	Name        string   `json:"name,omitempty"`
-	Description string   `json:"description,omitempty"`
-	Mode        string   `json:"mode,omitempty"` // "primary", "subagent", "all"
-	Model       string   `json:"model,omitempty"`
-	Prompt      string   `json:"prompt,omitempty"`
-	Permission  any      `json:"permission,omitempty"`
-	Permissions any      `json:"permissions,omitempty"`
-	Color       string   `json:"color,omitempty"`
-	Hidden      bool     `json:"hidden,omitempty"`
-	Steps       int      `json:"steps,omitempty"`
-	Temperature *float64 `json:"temperature,omitempty"`
-	TopP        *float64 `json:"top_p,omitempty"`
-	SourcePath  string   `json:"-"`
+	Name        string          `json:"name,omitempty"`
+	Description string          `json:"description,omitempty"`
+	Mode        string          `json:"mode,omitempty"` // "primary", "subagent", "all"
+	Model       string          `json:"-"`
+	ModelSel    ModelSelection  `json:"-"`
+	Request     *RequestOverlay `json:"request,omitempty"`
+	Prompt      string          `json:"prompt,omitempty"`
+	System      string          `json:"system,omitempty"`
+	Permission  any             `json:"permission,omitempty"`
+	Permissions any             `json:"permissions,omitempty"`
+	Color       string          `json:"color,omitempty"`
+	Hidden      bool            `json:"hidden,omitempty"`
+	Disabled    bool            `json:"disabled,omitempty"`
+	Steps       int             `json:"steps,omitempty"`
+	Temperature *float64        `json:"temperature,omitempty"`
+	TopP        *float64        `json:"top_p,omitempty"`
+	SourcePath  string          `json:"-"`
+}
+
+// UnmarshalJSON decodes AgentConfig supporting ConfigModel.Selection for `model` and
+// silently dropping invalid non-#RRGGBB `color` values.
+func (a *AgentConfig) UnmarshalJSON(data []byte) error {
+	type alias AgentConfig
+	var aux struct {
+		*alias
+		RawModel json.RawMessage `json:"model,omitempty"`
+	}
+	aux.alias = (*alias)(a)
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	if len(aux.RawModel) > 0 {
+		if ms, err := ParseModelSelection(aux.RawModel); err == nil {
+			a.ModelSel = ms
+			a.Model = ms.String()
+		}
+	}
+	a.Color = SanitizeHexColor(a.Color)
+	if a.Steps < 0 {
+		a.Steps = 0
+	}
+	return nil
 }
 
 // CommandConfig holds an inline custom command declared in opencode.json (`command` / `commands`).
 type CommandConfig struct {
-	Template    string `json:"template,omitempty"`
-	Description string `json:"description,omitempty"`
-	Agent       string `json:"agent,omitempty"`
-	Model       string `json:"model,omitempty"`
-	Subtask     bool   `json:"subtask,omitempty"`
+	Template    string         `json:"template,omitempty"`
+	Description string         `json:"description,omitempty"`
+	Agent       string         `json:"agent,omitempty"`
+	Model       string         `json:"-"`
+	ModelSel    ModelSelection `json:"-"`
+	Subtask     bool           `json:"subtask,omitempty"`
+	Subagent    bool           `json:"subagent,omitempty"`
 }
 
-// ProviderModelLimit holds context/output token limits for a custom provider model.
+func (c *CommandConfig) UnmarshalJSON(data []byte) error {
+	type alias CommandConfig
+	var aux struct {
+		*alias
+		RawModel json.RawMessage `json:"model,omitempty"`
+	}
+	aux.alias = (*alias)(c)
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	if len(aux.RawModel) > 0 {
+		if ms, err := ParseModelSelection(aux.RawModel); err == nil {
+			c.ModelSel = ms
+			c.Model = ms.String()
+		}
+	}
+	if c.Subagent {
+		c.Subtask = true
+	}
+	return nil
+}
+
+// ProviderModelLimit holds context/input/output token limits for a custom provider model.
 type ProviderModelLimit struct {
 	Context int `json:"context,omitempty"`
+	Input   int `json:"input,omitempty"`
 	Output  int `json:"output,omitempty"`
 }
 
 // ProviderModelEntry holds a model entry inside a custom provider declaration.
 type ProviderModelEntry struct {
-	ID        string             `json:"id,omitempty"`
-	Name      string             `json:"name,omitempty"`
-	Limit     ProviderModelLimit `json:"limit,omitempty"`
-	Reasoning bool               `json:"reasoning,omitempty"`
+	ID            string               `json:"id,omitempty"`
+	ModelID       string               `json:"modelID,omitempty"`
+	Name          string               `json:"name,omitempty"`
+	Type          string               `json:"type,omitempty"`
+	Family        string               `json:"family,omitempty"`
+	ReleaseDate   string               `json:"releaseDate,omitempty"`
+	Package       string               `json:"package,omitempty"`
+	Compatibility *ModelCompatibility  `json:"compatibility,omitempty"`
+	Capabilities  *ModelCapabilities   `json:"capabilities,omitempty"`
+	Settings      map[string]any       `json:"settings,omitempty"`
+	Headers       map[string]string    `json:"headers,omitempty"`
+	Body          map[string]any       `json:"body,omitempty"`
+	Variants      []ModelVariantConfig `json:"variants,omitempty"`
+	Cost          ModelCostList        `json:"cost,omitempty"`
+	Disabled      bool                 `json:"disabled,omitempty"`
+	Limit         ProviderModelLimit   `json:"limit,omitempty"`
+	Reasoning     bool                 `json:"reasoning,omitempty"`
 }
 
 // ProviderOptions holds transport/auth options for a custom provider.
@@ -75,11 +143,18 @@ type ProviderOptions struct {
 
 // ProviderEntry holds a provider declaration from opencode.json (`provider` / `providers`).
 type ProviderEntry struct {
-	Name    string                        `json:"name,omitempty"`
-	NPM     string                        `json:"npm,omitempty"`
-	API     string                        `json:"api,omitempty"`
-	Options ProviderOptions               `json:"options,omitempty"`
-	Models  map[string]ProviderModelEntry `json:"models,omitempty"`
+	Name          string                        `json:"name,omitempty"`
+	Canonical     string                        `json:"canonical,omitempty"`
+	Env           []string                      `json:"env,omitempty"`
+	NPM           string                        `json:"npm,omitempty"`
+	Package       string                        `json:"package,omitempty"`
+	API           string                        `json:"api,omitempty"`
+	Compatibility *ProviderCompatibility        `json:"compatibility,omitempty"`
+	Settings      map[string]any                `json:"settings,omitempty"`
+	Headers       map[string]string             `json:"headers,omitempty"`
+	Body          map[string]any                `json:"body,omitempty"`
+	Options       ProviderOptions               `json:"options,omitempty"`
+	Models        map[string]ProviderModelEntry `json:"models,omitempty"`
 }
 
 // CLIConfig holds read-only preferences from cli.json (theme, keybinds).
@@ -94,7 +169,9 @@ type CommandDef struct {
 	Description string
 	Agent       string
 	Model       string
+	ModelSel    ModelSelection
 	Subtask     bool
+	Subagent    bool
 	Template    string
 	SourcePath  string
 }
@@ -141,13 +218,44 @@ type MCPServerConfig struct {
 	Type        string            `json:"type,omitempty"` // "local" or "remote"
 	Command     []string          `json:"command,omitempty"`
 	URL         string            `json:"url,omitempty"`
+	Cwd         string            `json:"cwd,omitempty"`
 	Environment map[string]string `json:"environment,omitempty"`
 	Headers     map[string]string `json:"headers,omitempty"`
 	Enabled     *bool             `json:"enabled,omitempty"`
-	Timeout     int               `json:"timeout,omitempty"`
-	// v2 MCP server fields
-	Protocol string   `json:"protocol,omitempty"`
-	Args     []string `json:"args,omitempty"`
+	Disabled    bool              `json:"disabled,omitempty"`
+	CodeMode    *bool             `json:"codemode,omitempty"`
+	Timeout     int               `json:"-"`
+	Timeouts    MCPTimeoutConfig  `json:"-"`
+	Protocol    string            `json:"protocol,omitempty"`
+	Pool        bool              `json:"pool,omitempty"`
+	OAuth       *MCPOAuthConfig   `json:"oauth,omitempty"`
+	Args        []string          `json:"args,omitempty"`
+}
+
+func (m *MCPServerConfig) UnmarshalJSON(data []byte) error {
+	type alias MCPServerConfig
+	var aux struct {
+		*alias
+		RawTimeout json.RawMessage `json:"timeout,omitempty"`
+	}
+	aux.alias = (*alias)(m)
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	if len(aux.RawTimeout) > 0 {
+		var tc MCPTimeoutConfig
+		if err := json.Unmarshal(aux.RawTimeout, &tc); err == nil {
+			m.Timeouts = tc
+			if tc.Execution > 0 {
+				m.Timeout = tc.Execution
+			} else if tc.Startup > 0 {
+				m.Timeout = tc.Startup
+			} else if tc.Catalog > 0 {
+				m.Timeout = tc.Catalog
+			}
+		}
+	}
+	return nil
 }
 
 // FormatterConfig holds an optional post-edit auto-formatter configuration.
@@ -160,13 +268,15 @@ type FormatterConfig struct {
 
 // WebsearchConfig holds optional websearch provider settings.
 type WebsearchConfig struct {
-	Provider string `json:"provider,omitempty"` // exa, brave, tavily, parallel, ddg
+	Disabled bool   `json:"-"`
+	Provider string `json:"provider,omitempty"` // random, exa, firecrawl, brave, tavily, parallel, tinyfish, ddg
 	APIKey   string `json:"api_key,omitempty"`
 	BaseURL  string `json:"base_url,omitempty"`
 }
 
 // WorktreeConfig holds optional git worktree defaults.
 type WorktreeConfig struct {
+	Directory  string `json:"directory,omitempty"`
 	BaseDir    string `json:"base_dir,omitempty"`
 	AutoCreate bool   `json:"auto_create,omitempty"`
 	Prefix     string `json:"prefix,omitempty"`
@@ -190,41 +300,52 @@ type ReferenceConfig struct {
 
 // OpenCodeConfig is the merged read-only OpenCode configuration (supports both v1 and v2.4.3 keys).
 type OpenCodeConfig struct {
-	Model        string                     `json:"model,omitempty"`
-	SmallModel   string                     `json:"small_model,omitempty"`
-	Theme        string                     `json:"theme,omitempty"`
-	DefaultAgent string                     `json:"default_agent,omitempty"`
-	Instructions []string                   `json:"instructions,omitempty"`
-	Permission   any                        `json:"permission,omitempty"`  // v1 string or map[string]any
-	Permissions  any                        `json:"permissions,omitempty"` // v2 array of {action,resource,effect} or map
-	Agent        map[string]*AgentConfig    `json:"agent,omitempty"`       // v1 singular
-	Agents       map[string]*AgentConfig    `json:"agents,omitempty"`      // v2 plural
-	Command      map[string]*CommandConfig  `json:"command,omitempty"`     // v1 singular
-	Commands     map[string]*CommandConfig  `json:"commands,omitempty"`    // v2 plural
-	Provider     map[string]*ProviderEntry  `json:"provider,omitempty"`    // v1 singular
-	Providers    map[string]*ProviderEntry  `json:"providers,omitempty"`   // v2 plural
-	Plugin       []string                   `json:"plugin,omitempty"`      // v1 singular
-	Plugins      []string                   `json:"plugins,omitempty"`     // v2 plural
-	Experimental map[string]any             `json:"experimental,omitempty"`
-	Automations  map[string]any             `json:"automations,omitempty"`
-	MCP          map[string]MCPServerConfig `json:"mcp,omitempty"`
-	ToolOutput   ToolOutputConfig           `json:"tool_output,omitempty"`
-	Skills       SkillsConfig               `json:"skills,omitempty"`
-	Keybinds     map[string]string          `json:"keybinds,omitempty"`
-	Timezone     string                     `json:"timezone,omitempty"`
-	Username     string                     `json:"username,omitempty"`
-	Formatter    map[string]FormatterConfig `json:"-"`
-	Websearch    WebsearchConfig            `json:"websearch,omitempty"`
-	Snapshots    *bool                      `json:"snapshots,omitempty"`
-	Worktree     WorktreeConfig             `json:"worktree,omitempty"`
-	Policies     any                        `json:"policies,omitempty"`
-	Watcher      WatcherConfig              `json:"watcher,omitempty"`
-	References   []ReferenceConfig          `json:"-"`
-	LSP          map[string]any             `json:"-"`
+	Model             string                     `json:"-"`
+	ModelSel          ModelSelection             `json:"-"`
+	SmallModel        string                     `json:"-"`
+	SmallModelSel     ModelSelection             `json:"-"`
+	Theme             string                     `json:"theme,omitempty"`
+	DefaultAgent      string                     `json:"default_agent,omitempty"`
+	Shell             string                     `json:"shell,omitempty"`
+	Claude            *bool                      `json:"claude,omitempty"`
+	Instructions      []string                   `json:"instructions,omitempty"`
+	Permission        any                        `json:"permission,omitempty"`  // v1 string or map[string]any
+	Permissions       any                        `json:"permissions,omitempty"` // v2 array of {action,resource,effect} or map
+	Agent             map[string]*AgentConfig    `json:"agent,omitempty"`       // v1 singular
+	Agents            map[string]*AgentConfig    `json:"agents,omitempty"`      // v2 plural
+	Command           map[string]*CommandConfig  `json:"command,omitempty"`     // v1 singular
+	Commands          map[string]*CommandConfig  `json:"commands,omitempty"`    // v2 plural
+	Provider          map[string]*ProviderEntry  `json:"provider,omitempty"`    // v1 singular
+	Providers         map[string]*ProviderEntry  `json:"providers,omitempty"`   // v2 plural
+	Plugin            []string                   `json:"plugin,omitempty"`      // v1 singular
+	Plugins           []string                   `json:"plugins,omitempty"`     // v2 plural
+	Experimental      map[string]any             `json:"experimental,omitempty"`
+	Automations       map[string]any             `json:"automations,omitempty"`
+	Compaction        CompactionConfig           `json:"compaction,omitempty"`
+	MCP               map[string]MCPServerConfig `json:"mcp,omitempty"`
+	ToolOutput        ToolOutputConfig           `json:"tool_output,omitempty"`
+	Skills            SkillsConfig               `json:"skills,omitempty"`
+	Keybinds          map[string]string          `json:"keybinds,omitempty"`
+	Timezone          string                     `json:"timezone,omitempty"`
+	Username          string                     `json:"username,omitempty"`
+	Formatter         map[string]FormatterConfig `json:"-"`
+	FormatterDisabled bool                       `json:"-"`
+	Websearch         WebsearchConfig            `json:"-"`
+	Snapshots         *bool                      `json:"snapshots,omitempty"`
+	Worktree          WorktreeConfig             `json:"worktree,omitempty"`
+	Policies          any                        `json:"policies,omitempty"`
+	Watcher           WatcherConfig              `json:"watcher,omitempty"`
+	References        []ReferenceConfig          `json:"-"`
+	LSP               map[string]any             `json:"-"`
+	LSPServers        map[string]LSPServerConfig `json:"-"`
+	LSPDisabled       bool                       `json:"-"`
 
-	Cwd             string                   `json:"-"`
-	ManagedPolicies []ManagedPolicyStatement `json:"-"`
-	MCPTimeout      int                      `json:"-"`
+	Cwd                string                   `json:"-"`
+	ManagedPolicies    []ManagedPolicyStatement `json:"-"`
+	MCPTimeout         int                      `json:"-"`
+	MCPTimeouts        MCPTimeoutConfig         `json:"-"`
+	DisabledAgents     map[string]bool          `json:"-"`
+	NormalizationDiags []string                 `json:"-"`
 	// Runtime discovery metadata (never written back to disk).
 	LoadedFiles       []string               `json:"-"`
 	Warnings          []string               `json:"-"`
@@ -745,6 +866,8 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 		Keybinds:         make(map[string]string),
 		Formatter:        make(map[string]FormatterConfig),
 		LSP:              make(map[string]any),
+		LSPServers:       make(map[string]LSPServerConfig),
+		DisabledAgents:   make(map[string]bool),
 		CustomAgents:     make(map[string]AgentConfig),
 		CustomCommands:   make(map[string]CommandDef),
 		DiscoveredSkills: make(map[string]SkillDef),
@@ -827,6 +950,15 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 			cfg.mergeCLIConfigFile(filepath.Join(dir, ".opencode", "cli.json"))
 		}
 	}
+	// 3b. Personal per-project overlay dir ~/.config/opencode/project/<project-id>/
+	// layered above repo .opencode/ when project_overlay flag is enabled.
+	if gDir != "" && cwd != "" && cfg.FeatureEnabled("project_overlay") {
+		overlayDir := filepath.Join(gDir, "project", ComputeProjectOverlayID(cwd))
+		for _, name := range []string{"opencode.json", "opencode.jsonc"} {
+			cfg.mergeConfigFile(filepath.Join(overlayDir, name))
+		}
+		cfg.mergeCLIConfigFile(filepath.Join(overlayDir, "cli.json"))
+	}
 	// 4. $OPENCODE_CONFIG_CONTENT inline JSONC.
 	if inline := strings.TrimSpace(os.Getenv("OPENCODE_CONFIG_CONTENT")); inline != "" {
 		cfg.mergeConfigBytes([]byte(inline), "env:OPENCODE_CONFIG_CONTENT")
@@ -859,6 +991,9 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 			searchRoots = append(searchRoots, filepath.Join(dir, ".opencode"))
 		}
 	}
+	if gDir != "" && cwd != "" && cfg.FeatureEnabled("project_overlay") {
+		searchRoots = append(searchRoots, filepath.Join(gDir, "project", ComputeProjectOverlayID(cwd)))
+	}
 
 	for _, root := range searchRoots {
 		cfg.discoverAgents(root)
@@ -868,20 +1003,34 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 	}
 	cfg.bridgeConfiguredPlugins(cwd)
 
-	// Additional skill locations: .claude/skills, .agents/skills, and config.skills.paths.
+	// Additional compatibility locations: .claude (unless claude: false) and .agents, plus config.skills.paths / URLs.
+	claudeEnabled := cfg.Claude == nil || *cfg.Claude
 	home, _ := os.UserHomeDir()
 	if home != "" {
-		cfg.discoverSkillsFromDir(filepath.Join(home, ".claude", "skills"))
+		if claudeEnabled {
+			cfg.discoverSkillsFromDir(filepath.Join(home, ".claude", "skills"))
+			cfg.discoverAgents(filepath.Join(home, ".claude"))
+			cfg.discoverCommands(filepath.Join(home, ".claude"))
+		}
 		cfg.discoverSkillsFromDir(filepath.Join(home, ".agents", "skills"))
 	}
 	if !disableProject {
 		for _, dir := range ancestors {
-			cfg.discoverSkillsFromDir(filepath.Join(dir, ".claude", "skills"))
+			if claudeEnabled {
+				cfg.discoverSkillsFromDir(filepath.Join(dir, ".claude", "skills"))
+				cfg.discoverAgents(filepath.Join(dir, ".claude"))
+				cfg.discoverCommands(filepath.Join(dir, ".claude"))
+			}
 			cfg.discoverSkillsFromDir(filepath.Join(dir, ".agents", "skills"))
 		}
 	}
 	for _, p := range cfg.Skills.Paths {
-		resolved := expandHomePath(p)
+		trimmed := strings.TrimSpace(p)
+		if strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://") {
+			cfg.discoverSkillsFromURL(trimmed)
+			continue
+		}
+		resolved := expandHomePath(trimmed)
 		if !filepath.IsAbs(resolved) && cwd != "" {
 			resolved = filepath.Join(cwd, resolved)
 		}
@@ -891,6 +1040,11 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 	mergeAgentMap := func(m map[string]*AgentConfig) {
 		for name, ac := range m {
 			if ac == nil {
+				continue
+			}
+			if ac.Disabled {
+				cfg.DisabledAgents[name] = true
+				delete(cfg.CustomAgents, name)
 				continue
 			}
 			existing := cfg.CustomAgents[name]
@@ -908,12 +1062,19 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 			}
 			if ac.Model != "" {
 				existing.Model = ac.Model
+				existing.ModelSel = ac.ModelSel
+			}
+			if ac.Request != nil {
+				existing.Request = ac.Request
+			}
+			if ac.System != "" {
+				existing.System = ac.System
 			}
 			if ac.Prompt != "" {
 				existing.Prompt = ac.Prompt
 			}
 			if ac.Color != "" {
-				existing.Color = ac.Color
+				existing.Color = SanitizeHexColor(ac.Color)
 			}
 			if ac.Hidden {
 				existing.Hidden = true
@@ -944,7 +1105,9 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 				Description: cc.Description,
 				Agent:       cc.Agent,
 				Model:       cc.Model,
-				Subtask:     cc.Subtask,
+				ModelSel:    cc.ModelSel,
+				Subtask:     cc.Subtask || cc.Subagent,
+				Subagent:    cc.Subagent || cc.Subtask,
 				Template:    strings.TrimSpace(cc.Template),
 				SourcePath:  "opencode.json",
 			}
@@ -965,7 +1128,7 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 		reversedPolicies = append(reversedPolicies, docPolicyGroups[i]...)
 	}
 	cfg.ManagedPolicies = reversedPolicies
-	// Enforce skill.use, mcp.use, and provider.use managed policies.
+	// Enforce skill.use, mcp.use, provider.use, and integration.use managed policies.
 	if len(cfg.ManagedPolicies) > 0 {
 		for name := range cfg.DiscoveredSkills {
 			if eff, _ := EvaluateManagedPolicy(cfg.ManagedPolicies, "skill.use", name); eff == "deny" {
@@ -975,10 +1138,19 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 		for name := range cfg.MCP {
 			if eff, _ := EvaluateManagedPolicy(cfg.ManagedPolicies, "mcp.use", name); eff == "deny" {
 				delete(cfg.MCP, name)
+				continue
+			}
+			if eff, _ := EvaluateManagedPolicy(cfg.ManagedPolicies, "integration.use", name); eff == "deny" {
+				delete(cfg.MCP, name)
 			}
 		}
 		for name := range cfg.Provider {
 			if eff, _ := EvaluateManagedPolicy(cfg.ManagedPolicies, "provider.use", name); eff == "deny" {
+				delete(cfg.Provider, name)
+				delete(cfg.Providers, name)
+				continue
+			}
+			if eff, _ := EvaluateManagedPolicy(cfg.ManagedPolicies, "integration.use", name); eff == "deny" {
 				delete(cfg.Provider, name)
 				delete(cfg.Providers, name)
 			}
@@ -1058,17 +1230,31 @@ func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
 		cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("partial parse warning in %s: %v", source, err))
 	}
 
-	if partial.Model != "" {
-		cfg.Model = partial.Model
+	if modelRaw, ok := raw["model"]; ok && len(modelRaw) > 0 {
+		if ms, err := ParseModelSelection(modelRaw); err == nil && !ms.IsEmpty() {
+			cfg.ModelSel = ms
+			cfg.Model = ms.String()
+		}
 	}
-	if partial.SmallModel != "" {
-		cfg.SmallModel = partial.SmallModel
+	if smRaw, ok := raw["small_model"]; ok && len(smRaw) > 0 {
+		if ms, err := ParseModelSelection(smRaw); err == nil && !ms.IsEmpty() {
+			cfg.SmallModelSel = ms
+			cfg.SmallModel = ms.String()
+			cfg.NormalizationDiags = append(cfg.NormalizationDiags, source+": normalized v1 small_model")
+		}
 	}
 	if partial.Theme != "" {
 		cfg.Theme = partial.Theme
 	}
 	if partial.DefaultAgent != "" {
 		cfg.DefaultAgent = partial.DefaultAgent
+	}
+	if partial.Shell != "" {
+		cfg.Shell = partial.Shell
+	}
+	if partial.Claude != nil {
+		v := *partial.Claude
+		cfg.Claude = &v
 	}
 	if len(partial.Instructions) > 0 {
 		cfg.Instructions = append(cfg.Instructions, partial.Instructions...)
@@ -1082,15 +1268,49 @@ func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
 	if len(partial.Skills.Paths) > 0 {
 		cfg.Skills.Paths = append(cfg.Skills.Paths, partial.Skills.Paths...)
 	}
+	// Merge compaction settings.
+	if partial.Compaction.Auto != nil {
+		v := *partial.Compaction.Auto
+		cfg.Compaction.Auto = &v
+	}
+	if partial.Compaction.Prune != nil {
+		v := *partial.Compaction.Prune
+		cfg.Compaction.Prune = &v
+	}
+	if partial.Compaction.Background != nil {
+		v := *partial.Compaction.Background
+		cfg.Compaction.Background = &v
+	}
+	if partial.Compaction.Keep.Tokens != nil {
+		v := *partial.Compaction.Keep.Tokens
+		cfg.Compaction.Keep.Tokens = &v
+	}
+	if partial.Compaction.Buffer != nil {
+		bufCopy := *partial.Compaction.Buffer
+		cfg.Compaction.Buffer = &bufCopy
+	}
+	if partial.Compaction.Reserved != nil {
+		v := *partial.Compaction.Reserved
+		cfg.Compaction.Reserved = &v
+	}
 	// Support both v1 `mcp: { name: server }` and v2 `mcp: { timeout?: ..., servers: { name: server } }`.
 	if mcpRaw, ok := raw["mcp"]; ok && len(mcpRaw) > 0 {
 		var v2MCP struct {
-			Timeout int                        `json:"timeout,omitempty"`
+			Timeout MCPTimeoutConfig           `json:"timeout,omitempty"`
 			Servers map[string]MCPServerConfig `json:"servers,omitempty"`
 		}
-		if err := json.Unmarshal(mcpRaw, &v2MCP); err == nil && (v2MCP.Servers != nil || v2MCP.Timeout > 0) {
-			if v2MCP.Timeout > 0 {
-				cfg.MCPTimeout = v2MCP.Timeout
+		if err := json.Unmarshal(mcpRaw, &v2MCP); err == nil && (v2MCP.Servers != nil || v2MCP.Timeout.Startup > 0 || v2MCP.Timeout.Catalog > 0 || v2MCP.Timeout.Execution > 0) {
+			if v2MCP.Timeout.Startup > 0 {
+				cfg.MCPTimeouts.Startup = v2MCP.Timeout.Startup
+			}
+			if v2MCP.Timeout.Catalog > 0 {
+				cfg.MCPTimeouts.Catalog = v2MCP.Timeout.Catalog
+			}
+			if v2MCP.Timeout.Execution > 0 {
+				cfg.MCPTimeouts.Execution = v2MCP.Timeout.Execution
+				cfg.MCPTimeout = v2MCP.Timeout.Execution
+			} else if v2MCP.Timeout.Startup > 0 {
+				cfg.MCPTimeout = v2MCP.Timeout.Startup
 			}
 			for k, v := range v2MCP.Servers {
 				cfg.MCP[k] = v
@@ -1196,6 +1416,14 @@ func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
 	for k, v := range partial.Experimental {
 		cfg.Experimental[k] = v
 	}
+	// Deprecated experimental.policies alias for top-level policies.
+	if expPol, ok := partial.Experimental["policies"]; ok && expPol != nil {
+		mp := parseManagedPolicies(expPol, "Blocked by configuration policy")
+		if len(mp) > 0 {
+			cfg.ManagedPolicies = append(cfg.ManagedPolicies, mp...)
+		}
+		cfg.NormalizationDiags = append(cfg.NormalizationDiags, source+": normalized deprecated experimental.policies -> policies")
+	}
 	for k, v := range partial.Automations {
 		cfg.Automations[k] = v
 	}
@@ -1212,14 +1440,32 @@ func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
 		val := *partial.Snapshots
 		cfg.Snapshots = &val
 	}
-	if partial.Websearch.Provider != "" {
-		cfg.Websearch.Provider = partial.Websearch.Provider
+	// Websearch: supports boolean false (disable websearch) or object {provider, api_key, base_url}.
+	if wsRaw, ok := raw["websearch"]; ok && len(wsRaw) > 0 {
+		var b bool
+		if err := json.Unmarshal(wsRaw, &b); err == nil {
+			cfg.Websearch.Disabled = !b
+		} else {
+			var ws WebsearchConfig
+			if err := json.Unmarshal(wsRaw, &ws); err == nil {
+				cfg.Websearch.Disabled = false
+				if ws.Provider != "" {
+					cfg.Websearch.Provider = ws.Provider
+				}
+				if ws.APIKey != "" {
+					cfg.Websearch.APIKey = ws.APIKey
+				}
+				if ws.BaseURL != "" {
+					cfg.Websearch.BaseURL = ws.BaseURL
+				}
+			}
+		}
 	}
-	if partial.Websearch.APIKey != "" {
-		cfg.Websearch.APIKey = partial.Websearch.APIKey
-	}
-	if partial.Websearch.BaseURL != "" {
-		cfg.Websearch.BaseURL = partial.Websearch.BaseURL
+	if partial.Worktree.Directory != "" {
+		cfg.Worktree.Directory = partial.Worktree.Directory
+		if cfg.Worktree.BaseDir == "" {
+			cfg.Worktree.BaseDir = partial.Worktree.Directory
+		}
 	}
 	if partial.Worktree.BaseDir != "" {
 		cfg.Worktree.BaseDir = partial.Worktree.BaseDir
@@ -1233,16 +1479,18 @@ func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
 	if len(partial.Watcher.Ignore) > 0 {
 		cfg.Watcher.Ignore = append(cfg.Watcher.Ignore, partial.Watcher.Ignore...)
 	}
-	// Formatter: supports false (disable all), true (keep existing), or map[string]FormatterConfig.
+	// Formatter: supports false (disable all), true (enable), or map[string]FormatterConfig.
 	if fmtRaw, ok := raw["formatter"]; ok && len(fmtRaw) > 0 {
 		var b bool
 		if err := json.Unmarshal(fmtRaw, &b); err == nil {
+			cfg.FormatterDisabled = !b
 			if !b {
 				cfg.Formatter = make(map[string]FormatterConfig)
 			}
 		} else {
 			var fm map[string]FormatterConfig
 			if err := json.Unmarshal(fmtRaw, &fm); err == nil {
+				cfg.FormatterDisabled = false
 				for name, fc := range fm {
 					cfg.Formatter[name] = fc
 				}
@@ -1255,23 +1503,31 @@ func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
 			cfg.References = append(cfg.References, parseReferencesConfig(refRaw)...)
 		}
 	}
-	// LSP: supports false or map[string]any without warning.
+	// LSP: supports false (disable all), true (enable), or map[string]LSPServerConfig.
 	if lspRaw, ok := raw["lsp"]; ok && len(lspRaw) > 0 {
 		var b bool
 		if err := json.Unmarshal(lspRaw, &b); err == nil {
+			cfg.LSPDisabled = !b
 			if !b {
 				cfg.LSP = make(map[string]any)
+				cfg.LSPServers = make(map[string]LSPServerConfig)
 			}
 		} else {
 			var lm map[string]any
 			if err := json.Unmarshal(lspRaw, &lm); err == nil {
+				cfg.LSPDisabled = false
 				for k, v := range lm {
 					cfg.LSP[k] = v
 				}
 			}
+			var typed map[string]LSPServerConfig
+			if err := json.Unmarshal(lspRaw, &typed); err == nil {
+				for k, v := range typed {
+					cfg.LSPServers[k] = v
+				}
+			}
 		}
 	}
-	// Policies: high-precedence org/managed policy statements (v2 ConfigPolicy + legacy rules).
 	if polRaw, ok := raw["policies"]; ok && len(polRaw) > 0 {
 		var p any
 		if err := json.Unmarshal(polRaw, &p); err == nil {
@@ -1312,6 +1568,24 @@ func mergeProviderEntry(base, over *ProviderEntry) *ProviderEntry {
 				cp.Options.Headers[k] = v
 			}
 		}
+		if over.Headers != nil {
+			cp.Headers = make(map[string]string, len(over.Headers))
+			for k, v := range over.Headers {
+				cp.Headers[k] = v
+			}
+		}
+		if over.Settings != nil {
+			cp.Settings = make(map[string]any, len(over.Settings))
+			for k, v := range over.Settings {
+				cp.Settings[k] = v
+			}
+		}
+		if over.Body != nil {
+			cp.Body = make(map[string]any, len(over.Body))
+			for k, v := range over.Body {
+				cp.Body[k] = v
+			}
+		}
 		if over.Models != nil {
 			cp.Models = make(map[string]ProviderModelEntry, len(over.Models))
 			for k, v := range over.Models {
@@ -1324,11 +1598,47 @@ func mergeProviderEntry(base, over *ProviderEntry) *ProviderEntry {
 	if over.Name != "" {
 		cp.Name = over.Name
 	}
+	if over.Canonical != "" {
+		cp.Canonical = over.Canonical
+	}
+	if len(over.Env) > 0 {
+		cp.Env = append([]string(nil), over.Env...)
+	}
 	if over.NPM != "" {
 		cp.NPM = over.NPM
 	}
+	if over.Package != "" {
+		cp.Package = over.Package
+	}
 	if over.API != "" {
 		cp.API = over.API
+	}
+	if over.Compatibility != nil {
+		cp.Compatibility = over.Compatibility
+	}
+	if len(over.Settings) > 0 {
+		if cp.Settings == nil {
+			cp.Settings = make(map[string]any)
+		}
+		for k, v := range over.Settings {
+			cp.Settings[k] = v
+		}
+	}
+	if len(over.Headers) > 0 {
+		if cp.Headers == nil {
+			cp.Headers = make(map[string]string)
+		}
+		for k, v := range over.Headers {
+			cp.Headers[k] = v
+		}
+	}
+	if len(over.Body) > 0 {
+		if cp.Body == nil {
+			cp.Body = make(map[string]any)
+		}
+		for k, v := range over.Body {
+			cp.Body[k] = v
+		}
 	}
 	if over.Options.BaseURL != "" {
 		cp.Options.BaseURL = over.Options.BaseURL
@@ -1510,17 +1820,24 @@ func (cfg *OpenCodeConfig) discoverAgents(root string) {
 				return nil
 			}
 			name := strings.TrimSuffix(filepath.ToSlash(rel), filepath.Ext(rel))
-			fm, body := parseFrontmatter(string(data))
+			fm, body := ParseFrontmatterEnhanced(string(data))
 			// v2.4.3 supports optional `name` override in markdown agent frontmatter.
 			if override := strings.TrimSpace(fm["name"]); override != "" {
 				name = override
 			}
+			if strings.EqualFold(fm["disabled"], "true") {
+				cfg.DisabledAgents[name] = true
+				delete(cfg.CustomAgents, name)
+				return nil
+			}
+			ms := ParseModelSelectionString(fm["model"])
 			ac := AgentConfig{
 				Name:        name,
 				Description: fm["description"],
 				Mode:        fm["mode"],
-				Model:       fm["model"],
-				Color:       fm["color"],
+				Model:       ms.String(),
+				ModelSel:    ms,
+				Color:       SanitizeHexColor(fm["color"]),
 				Hidden:      strings.EqualFold(fm["hidden"], "true"),
 				Prompt:      strings.TrimSpace(body),
 				SourcePath:  path,
@@ -1550,13 +1867,17 @@ func (cfg *OpenCodeConfig) discoverCommands(root string) {
 				return nil
 			}
 			name := strings.TrimSuffix(filepath.ToSlash(rel), filepath.Ext(rel))
-			fm, body := parseFrontmatter(string(data))
+			fm, body := ParseFrontmatterEnhanced(string(data))
+			ms := ParseModelSelectionString(fm["model"])
+			subagent := strings.EqualFold(fm["subagent"], "true") || strings.EqualFold(fm["subtask"], "true")
 			cfg.CustomCommands[name] = CommandDef{
 				Name:        name,
 				Description: fm["description"],
 				Agent:       fm["agent"],
-				Model:       fm["model"],
-				Subtask:     strings.EqualFold(fm["subtask"], "true"),
+				Model:       ms.String(),
+				ModelSel:    ms,
+				Subtask:     subagent,
+				Subagent:    subagent,
 				Template:    strings.TrimSpace(body),
 				SourcePath:  path,
 			}
@@ -1568,6 +1889,62 @@ func (cfg *OpenCodeConfig) discoverCommands(root string) {
 func (cfg *OpenCodeConfig) discoverSkills(root string) {
 	for _, sub := range []string{"skill", "skills"} {
 		cfg.discoverSkillsFromDir(filepath.Join(root, sub))
+	}
+}
+
+// discoverSkillsFromURL fetches a remote HTTP(S) skill index JSON or SKILL.md URL
+// (matching upstream packages/core/src/config/plugin/skill.ts).
+func (cfg *OpenCodeConfig) discoverSkillsFromURL(rawURL string) {
+	text, err := fetchRemoteText(rawURL, 5*time.Second)
+	if err != nil {
+		cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("failed to fetch remote skill %s: %v", rawURL, err))
+		return
+	}
+	trimmed := strings.TrimSpace(text)
+	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
+		var idx struct {
+			Skills []struct {
+				Name        string `json:"name"`
+				Description string `json:"description"`
+				URL         string `json:"url"`
+				Content     string `json:"content"`
+			} `json:"skills"`
+		}
+		if err := json.Unmarshal([]byte(trimmed), &idx); err == nil && len(idx.Skills) > 0 {
+			for _, item := range idx.Skills {
+				name := strings.TrimSpace(item.Name)
+				if name == "" {
+					continue
+				}
+				body := item.Content
+				if body == "" && item.URL != "" {
+					if fetched, ferr := fetchRemoteText(item.URL, 5*time.Second); ferr == nil {
+						_, body = ParseFrontmatterEnhanced(fetched)
+					}
+				}
+				cfg.DiscoveredSkills[name] = SkillDef{
+					Name:        name,
+					Description: item.Description,
+					Content:     strings.TrimSpace(body),
+					SourcePath:  rawURL,
+				}
+			}
+			return
+		}
+	}
+	fm, body := ParseFrontmatterEnhanced(text)
+	name := strings.TrimSpace(fm["name"])
+	if name == "" {
+		name = strings.TrimSuffix(filepath.Base(rawURL), filepath.Ext(rawURL))
+	}
+	if name == "" {
+		name = "remote-skill"
+	}
+	cfg.DiscoveredSkills[name] = SkillDef{
+		Name:        name,
+		Description: fm["description"],
+		Content:     strings.TrimSpace(body),
+		SourcePath:  rawURL,
 	}
 }
 
@@ -1940,11 +2317,51 @@ func (cfg *OpenCodeConfig) discoverInstructions(gDir string, ancestors []string,
 		}
 	}
 
-	// Config-specified instructions (paths or globs).
+	// Config-specified instructions: remote HTTP(S) URLs, globUp relative patterns, or direct paths.
 	for _, pat := range cfg.Instructions {
-		expanded := expandHomePath(pat)
+		trimmed := strings.TrimSpace(pat)
+		if trimmed == "" {
+			continue
+		}
+		if strings.HasPrefix(trimmed, "http://") || strings.HasPrefix(trimmed, "https://") {
+			if seen[trimmed] {
+				continue
+			}
+			content, err := fetchRemoteText(trimmed, 5*time.Second)
+			if err != nil {
+				cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("failed to fetch remote instruction %s: %v", trimmed, err))
+				continue
+			}
+			seen[trimmed] = true
+			cfg.InstructionFiles = append(cfg.InstructionFiles, InstructionFile{
+				Path:    trimmed,
+				Content: strings.TrimSpace(content),
+			})
+			continue
+		}
+		expanded := expandHomePath(trimmed)
 		if !filepath.IsAbs(expanded) && cwd != "" {
-			expanded = filepath.Join(cwd, expanded)
+			// globUp across ancestors (top-down) for relative patterns.
+			foundAny := false
+			searchDirs := ancestors
+			if len(searchDirs) == 0 {
+				searchDirs = []string{cwd}
+			}
+			for _, dir := range searchDirs {
+				cand := filepath.Join(dir, expanded)
+				matches, err := filepath.Glob(cand)
+				if err == nil && len(matches) > 0 {
+					sort.Strings(matches)
+					for _, m := range matches {
+						addFile(m)
+						foundAny = true
+					}
+				}
+			}
+			if !foundAny {
+				addFile(filepath.Join(cwd, expanded))
+			}
+			continue
 		}
 		matches, err := filepath.Glob(expanded)
 		if err == nil && len(matches) > 0 {

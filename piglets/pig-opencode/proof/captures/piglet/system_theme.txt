@@ -1,5 +1,5 @@
    New session           +
-
+                                                                        ┃ Switched theme to system                   ┃
   ┃ ℹ Switched theme to system
 
 

@@ -114,15 +114,32 @@ func (s *runtimeState) registerConfiguredMCPServers(ctx sdk.Context, cfg *OpenCo
 	var registered []string
 	for _, name := range names {
 		entry := cfg.MCP[name]
-		if entry.Enabled != nil && !*entry.Enabled {
+		if entry.Disabled || (entry.Enabled != nil && !*entry.Enabled) {
 			continue
 		}
-		mc := sdk.McpServerConfig{
-			Exposure: sdk.McpExposureCodemode,
+		exposure := sdk.McpExposureCodemode
+		if entry.CodeMode != nil && !*entry.CodeMode {
+			exposure = sdk.McpExposureDirect
 		}
-		if entry.Timeout > 0 {
+		mc := sdk.McpServerConfig{
+			Exposure: exposure,
+		}
+		timeoutMs := entry.Timeouts.Execution
+		if timeoutMs <= 0 {
+			timeoutMs = entry.Timeout
+		}
+		if timeoutMs <= 0 {
+			timeoutMs = entry.Timeouts.Startup
+		}
+		if timeoutMs <= 0 {
+			timeoutMs = cfg.MCPTimeouts.Execution
+		}
+		if timeoutMs <= 0 {
+			timeoutMs = cfg.MCPTimeout
+		}
+		if timeoutMs > 0 {
 			// OpenCode config timeout is in milliseconds; PiG SDK Timeout is seconds.
-			secs := float64(entry.Timeout)
+			secs := float64(timeoutMs)
 			if secs > 300 {
 				secs = secs / 1000.0
 			}
@@ -153,14 +170,34 @@ func (s *runtimeState) registerConfiguredMCPServers(ctx sdk.Context, cfg *OpenCo
 				mc.Args = args
 			}
 			mc.Env = mapToOrderedStrings(entry.Environment)
-			mc.Cwd = cwd
+			if strings.TrimSpace(entry.Cwd) != "" {
+				resolvedCwd := expandHomePath(expandEnvTokens(strings.TrimSpace(entry.Cwd)))
+				if !filepath.IsAbs(resolvedCwd) && cwd != "" {
+					resolvedCwd = filepath.Join(cwd, resolvedCwd)
+				}
+				mc.Cwd = resolvedCwd
+			} else {
+				mc.Cwd = cwd
+			}
 		case "remote", "http", "streamable-http":
-			if strings.TrimSpace(entry.URL) == "" {
+			target, err := ParseMCPTarget(entry)
+			if err != nil {
+				cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("MCP server %q skipped: %v", name, err))
 				continue
 			}
 			mc.Type = "http"
-			mc.URL = expandEnvTokens(strings.TrimSpace(entry.URL))
+			mc.URL = ApplyCodeModeDialQuery(target.URL, exposure == sdk.McpExposureCodemode)
 			mc.Headers = mapToOrderedStrings(entry.Headers)
+			if entry.OAuth != nil && !entry.OAuth.Disabled {
+				mc.OAuth = &sdk.McpOAuthConfig{
+					ClientID:              expandEnvTokens(entry.OAuth.ClientID),
+					ClientSecret:          expandEnvTokens(entry.OAuth.ClientSecret),
+					CallbackPort:          entry.OAuth.CallbackPort,
+					CallbackURL:           expandEnvTokens(entry.OAuth.RedirectURI),
+					Scope:                 expandEnvTokens(entry.OAuth.Scope),
+					AuthServerMetadataURL: expandEnvTokens(entry.OAuth.AuthServerMetadataURL),
+				}
+			}
 		default:
 			continue
 		}
@@ -249,15 +286,27 @@ func (s *runtimeState) registerConfiguredProviders(ctx sdk.Context, cfg *OpenCod
 		if baseURL != "" {
 			pc["baseUrl"] = baseURL
 		}
-		if apiKey := expandEnvTokens(strings.TrimSpace(entry.Options.APIKey)); apiKey != "" {
+		apiKey := expandEnvTokens(strings.TrimSpace(entry.Options.APIKey))
+		if apiKey == "" {
+			for _, envName := range entry.Env {
+				if v := strings.TrimSpace(os.Getenv(strings.TrimSpace(envName))); v != "" {
+					apiKey = v
+					break
+				}
+			}
+		}
+		if apiKey != "" {
 			pc["apiKey"] = apiKey
 		}
-		if len(entry.Options.Headers) > 0 {
-			hdrs := make(map[string]string, len(entry.Options.Headers))
-			for hk, hv := range entry.Options.Headers {
-				hdrs[hk] = expandEnvTokens(hv)
-			}
-			pc["headers"] = hdrs
+		mergedHdrs := make(map[string]string)
+		for hk, hv := range entry.Options.Headers {
+			mergedHdrs[hk] = expandEnvTokens(hv)
+		}
+		for hk, hv := range entry.Headers {
+			mergedHdrs[hk] = expandEnvTokens(hv)
+		}
+		if len(mergedHdrs) > 0 {
+			pc["headers"] = mergedHdrs
 		}
 
 		if len(entry.Models) > 0 {
@@ -269,7 +318,13 @@ func (s *runtimeState) registerConfiguredProviders(ctx sdk.Context, cfg *OpenCod
 			models := make([]map[string]any, 0, len(modelKeys))
 			for _, mk := range modelKeys {
 				me := entry.Models[mk]
-				id := strings.TrimSpace(me.ID)
+				if me.Disabled {
+					continue
+				}
+				id := strings.TrimSpace(me.ModelID)
+				if id == "" {
+					id = strings.TrimSpace(me.ID)
+				}
 				if id == "" {
 					id = mk
 				}
@@ -279,30 +334,45 @@ func (s *runtimeState) registerConfiguredProviders(ctx sdk.Context, cfg *OpenCod
 				}
 				ctxWin := me.Limit.Context
 				if ctxWin <= 0 {
+					ctxWin = me.Limit.Input
+				}
+				if ctxWin <= 0 {
 					ctxWin = 128000
 				}
 				maxTok := me.Limit.Output
 				if maxTok <= 0 {
 					maxTok = 16384
 				}
+				reasoning := me.Reasoning
+				if me.Capabilities != nil && me.Capabilities.Reasoning != nil {
+					reasoning = *me.Capabilities.Reasoning
+				}
+				costMap := map[string]any{
+					"input":      0.0,
+					"output":     0.0,
+					"cacheRead":  0.0,
+					"cacheWrite": 0.0,
+				}
+				if len(me.Cost) > 0 {
+					costMap["input"] = me.Cost[0].Input
+					costMap["output"] = me.Cost[0].Output
+					costMap["cacheRead"] = me.Cost[0].Cache.Read
+					costMap["cacheWrite"] = me.Cost[0].Cache.Write
+				}
 				models = append(models, map[string]any{
 					"id":            id,
 					"name":          mName,
-					"reasoning":     me.Reasoning,
+					"reasoning":     reasoning,
 					"input":         []string{"text"},
 					"contextWindow": ctxWin,
 					"maxTokens":     maxTok,
-					"cost": map[string]any{
-						"input":      0,
-						"output":     0,
-						"cacheRead":  0,
-						"cacheWrite": 0,
-					},
+					"cost":          costMap,
 				})
 			}
-			pc["models"] = models
+			if len(models) > 0 {
+				pc["models"] = models
+			}
 		}
-
 		if err := safeRegisterProvider(ctx, name, pc); err != nil {
 			s.mu.Lock()
 			cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("provider %q registration failed: %v", name, err))

@@ -121,14 +121,19 @@ func renderKnightRiderSpinner(frameIdx int, accent, bg string) string {
 }
 
 type opencodeStatus struct {
-	agent      string // "Build", "Plan", or "Shell"
-	theme      string
-	todos      []string
-	modified   []string
-	mcp        string
-	goal       string
-	queued     []string
-	autoAccept bool
+	agent        string // "Build", "Plan", or "Shell"
+	theme        string
+	todos        []string
+	modified     []string
+	mcp          string
+	goal         string
+	queued       []string
+	autoAccept   bool
+	switchEvent  string   // "<seq>|<kind>|<from>|<to>"
+	instructions []string // loaded instruction file paths
+	btwState     string   // "pending|<q>" or "answer|<q>|<a>"
+	locationLost string   // non-empty directory path when session location is missing
+	sessionFind  bool     // true when experimental["session-find"] is enabled
 }
 
 func (s *session) parseStatusesLocked() opencodeStatus {
@@ -181,6 +186,17 @@ func (s *session) parseStatusesLocked() opencodeStatus {
 		case strings.HasPrefix(lower, "opencode:autoaccept="):
 			v := strings.ToLower(strings.TrimSpace(line[len("opencode:autoaccept="):]))
 			st.autoAccept = v == "on" || v == "true" || v == "1"
+		case strings.HasPrefix(lower, "opencode:switch="):
+			st.switchEvent = strings.TrimSpace(line[len("opencode:switch="):])
+		case strings.HasPrefix(lower, "opencode:instructions="):
+			st.instructions = parseStatusList(strings.TrimSpace(line[len("opencode:instructions="):]))
+		case strings.HasPrefix(lower, "opencode:btw="):
+			st.btwState = strings.TrimSpace(line[len("opencode:btw="):])
+		case strings.HasPrefix(lower, "opencode:location_missing="):
+			st.locationLost = strings.TrimSpace(line[len("opencode:location_missing="):])
+		case strings.HasPrefix(lower, "opencode:session_find="):
+			v := strings.ToLower(strings.TrimSpace(line[len("opencode:session_find="):]))
+			st.sessionFind = v == "true" || v == "1" || v == "on"
 		}
 	}
 	return st
@@ -388,7 +404,14 @@ func (s *session) hasConversationLocked() bool {
 func (s *session) composeFrameLocked(cols, rows int) []string {
 	st := s.parseStatusesLocked()
 	footer, hasFooter := s.findFooterLocked()
+	s.syncBtwStatusLocked(st.btwState)
 	s.hwCursorOK = false
+
+	aux := s.auxLocked()
+	if aux.diffOpen {
+		lines := s.renderDiffViewerOverlayLocked(cols, rows)
+		return s.renderToastOverlayLocked(lines, cols, rows)
+	}
 
 	var lines []string
 	if !s.hasConversationLocked() {
@@ -397,12 +420,20 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 		lines = s.renderSessionLocked(cols, rows, st, footer, hasFooter)
 	}
 
-	// Render modal Help, Command Palette, selector, settings, or overlay on top.
+	// Render /btw Answer modal if open.
+	if aux.btwModalOpen {
+		modal := s.renderBtwAnswerModalLocked(cols, rows)
+		if len(modal) > 0 {
+			lines = overlayDialogDimmed(lines, modal, cols, true)
+			s.hwCursorOK = false
+		}
+		return s.renderToastOverlayLocked(lines, cols, rows)
+	}
 	if s.dialogs != nil && s.dialogs.Active() != nil {
 		modal := s.renderActiveDialogLocked(cols, rows)
 		if len(modal) > 0 {
 			lines = overlayDialogDimmed(lines, modal, cols, s.dialogs.Active().Centered)
-			s.hwCursorOK = false
+			s.updateActiveDialogCursorLocked(cols, rows, modal)
 		}
 	} else if s.helpOpen {
 		modal := s.renderHelpModalLocked(cols)
@@ -412,7 +443,7 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 		modal := s.renderSessionModalLocked(cols, rows)
 		if len(modal) > 0 {
 			startR, padL := overlayCenteredPos(len(lines), modal, cols)
-			lines = overlayCentered(lines, modal, cols)
+			lines = overlayDialogDimmed(lines, modal, cols, false)
 			if s.sessionModal.kind == sessionModalTimeline || s.sessionModal.kind == sessionModalMessageActions {
 				s.hwCursorRow = startR + 1
 				s.hwCursorCol = padL + 4 + visibleWidth(sanitizeSingleRow(s.sessionModal.query))
@@ -715,15 +746,36 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	s.queuedDockStartRow = -1
 	s.queuedDockEndRow = -1
 	turnNum := 0
-
 	effectiveVerbosity := s.verbosity
 	if s.detailsExpanded {
 		effectiveVerbosity = verbosityHigh
 	} else if effectiveVerbosity == "" {
 		effectiveVerbosity = verbosityLow
 	}
+	aux := s.auxLocked()
 
 	var transcriptLines []string
+	if len(st.instructions) > 0 {
+		instrStart := len(transcriptLines)
+		for _, il := range s.renderInstructionsGroupLocked(st.instructions, aux.instrExpanded, contentCols) {
+			transcriptLines = append(transcriptLines, mPad+il)
+		}
+		if len(transcriptLines) > instrStart {
+			s.hitTargets = append(s.hitTargets, transcriptHitTarget{
+				startLine: instrStart,
+				endLine:   instrStart + 1,
+				kind:      "instructions",
+				id:        "instructions",
+			})
+			transcriptLines = append(transcriptLines, "")
+		}
+	}
+	if st.locationLost != "" {
+		for _, ll := range s.renderLocationMissingCardLocked(st.locationLost, contentCols) {
+			transcriptLines = append(transcriptLines, mPad+ll)
+		}
+		transcriptLines = append(transcriptLines, "")
+	}
 	for i := 0; i < len(s.mainNodes); i++ {
 		tn := s.mainNodes[i]
 
@@ -854,10 +906,11 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 					transcriptLines = append(transcriptLines, mPad+l)
 				}
 				s.userMessages = append(s.userMessages, transcriptUserMessage{
-					nodeID:  tn.id,
-					text:    node.Text,
-					lineIdx: startLine,
-					turnNum: turnNum,
+					nodeID:    tn.id,
+					text:      node.Text,
+					lineIdx:   startLine,
+					turnNum:   turnNum,
+					createdAt: s.userMessageTimeLocked(tn.id),
 				})
 				s.hitTargets = append(s.hitTargets, transcriptHitTarget{
 					startLine: startLine,
@@ -887,11 +940,23 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 				transcriptLines = append(transcriptLines, "")
 			}
 		case fe.AssistantTurn:
-			if effectiveVerbosity == verbosityLow && isEmptyToolTurnNode(node) && i+1 < len(s.mainNodes) && isActivityGroupNode(s.mainNodes[i+1].node) {
+			if isEmptyToolTurnNode(node) && i+1 < len(s.mainNodes) && isActivityGroupNode(s.mainNodes[i+1].node) {
 				continue
 			}
 			for _, l := range s.renderAssistantTurnLocked(node, contentCols-3, st, footer, hasFooter) {
 				transcriptLines = append(transcriptLines, mPad+"   "+l)
+			}
+			if tokLines := s.renderTurnTokenUsageLocked(tn.id, node, contentCols-3); len(tokLines) > 0 {
+				tokStart := len(transcriptLines)
+				for _, tl := range tokLines {
+					transcriptLines = append(transcriptLines, mPad+"   "+tl)
+				}
+				s.hitTargets = append(s.hitTargets, transcriptHitTarget{
+					startLine: tokStart,
+					endLine:   tokStart + 1,
+					kind:      "turn_tokens",
+					id:        tn.id,
+				})
 			}
 			transcriptLines = append(transcriptLines, "")
 		case fe.Toast:
@@ -952,6 +1017,14 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		}
 	}
 
+	// Record any new agent/model/location switch event and render persistent switch notices.
+	s.ingestSwitchStatusLocked(st.switchEvent, turnNum)
+	for _, sw := range aux.switchNotices {
+		if line := s.renderSwitchNoticeLocked(sw, contentCols); line != "" {
+			transcriptLines = append(transcriptLines, mPad+line, "")
+		}
+	}
+
 	// Render WorkingRetry or WorkingCompaction live transcript banners when active.
 	if w, ok := s.findWorkingLocked(); ok {
 		if w.Kind == fe.WorkingRetry && strings.TrimSpace(w.Message) != "" {
@@ -965,7 +1038,6 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 			transcriptLines = append(transcriptLines, "")
 		}
 	}
-
 	// Recompute Find matches and highlight matching transcript lines when FindBar is open.
 	if s.find.open {
 		s.recomputeFindMatchesLocked(transcriptLines)
@@ -979,10 +1051,14 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		}
 	}
 
-	// Bottom-docked FindBar (when open) or prompt box (inset by hMargin on left/right).
+	// Bottom-docked ComposerDrawer, FindBar, or prompt box (inset by hMargin on left/right).
 	var rawPromptLines []string
 	var curRowOff, curColOff int
-	if s.find.open {
+	hideCursor := false
+	if aux.drawerOpen {
+		rawPromptLines = s.renderComposerDrawerLocked(contentCols)
+		hideCursor = true
+	} else if s.find.open {
 		rawPromptLines, curRowOff, curColOff = s.renderFindBarWithCursorLocked(contentCols)
 	} else {
 		rawPromptLines, curRowOff, curColOff = s.renderPromptBoxWithCursorLocked(contentCols, st, footer, hasFooter)
@@ -1066,6 +1142,9 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		}
 	}
 	s.lastTranscriptStart = startIdx
+	if s.showScrollbar {
+		visibleTranscript = s.applyScrollbarToTranscriptLocked(visibleTranscript, mainCols, startIdx, len(transcriptLines))
+	}
 
 	mainLines := make([]string, 0, viewRows)
 	mainLines = append(mainLines, tabBar, "")
@@ -1089,9 +1168,11 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		s.queuedDockEndRow = len(mainLines)
 	}
 	promptStartRow := len(mainLines)
-	s.hwCursorRow = promptStartRow + curRowOff
-	s.hwCursorCol = hMargin + curColOff
-	s.hwCursorOK = true
+	if !hideCursor {
+		s.hwCursorRow = promptStartRow + curRowOff
+		s.hwCursorCol = hMargin + curColOff
+		s.hwCursorOK = true
+	}
 	mainLines = append(mainLines, promptLines...)
 	for range bottomMargin {
 		mainLines = append(mainLines, "")
@@ -1122,8 +1203,8 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		return mainLines
 	}
 
-	// Full-height side-by-side right sidebar (38 cols, BackgroundPanel).
-	sideLines := s.renderSidebarLocked(sidebarWidth, st, footer, hasFooter)
+	// Full-height side-by-side right sidebar (38 cols, BackgroundPanel) with TitleShimmer, scroll & collapse.
+	sideLines := s.renderSidebarEnhancedLocked(sidebarWidth, len(mainLines), st, footer, hasFooter)
 	totalRows := len(mainLines)
 	if len(sideLines) > totalRows {
 		totalRows = len(sideLines)
@@ -1263,22 +1344,53 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 	lines = append(lines, padRow(""))
 
 	// 4. Inside-prompt metadata row (no square brackets):
-	// Shell mode shows only `Shell`; Build/Plan show `Build · <model> <provider> · <thinking>`.
-	agentBadge := ansiBold + fgHex(accent) + bgHex(bg) + displayAgent + ansiReset
-	meta := ""
-	if displayAgent != "Shell" && hasFooter && footer.Model != "" {
-		meta = fgHex(s.theme.TextMuted) + bgHex(bg) + " · " + ansiReset +
-			fgHex(s.theme.Text) + bgHex(bg) + footer.Model + ansiReset
-		if footer.Provider != "" {
-			meta += fgHex(s.theme.TextMuted) + bgHex(bg) + " " + footer.Provider + ansiReset
-		}
+	// Shell mode shows only `Shell`; Build/Plan degrade responsively via ComputePromptMetadataLayout.
+	mode := "normal"
+	if displayAgent == "Shell" {
+		mode = "shell"
+	}
+	var modelName, providerName, variantName string
+	if hasFooter {
+		modelName = footer.Model
+		providerName = footer.Provider
 		if footer.ThinkingLevel != "" && footer.ThinkingLevel != "off" {
-			meta += fgHex(s.theme.TextMuted) + bgHex(bg) + " · " + ansiReset +
-				ansiBold + fgHex(s.theme.Warning) + bgHex(bg) + footer.ThinkingLevel + ansiReset
+			variantName = footer.ThinkingLevel
 		}
 	}
-	lines = append(lines, padRow(agentBadge+meta))
-	// 5. Bottom half-cell lip: `╹` in accent + `▀` (fg=promptBg, bg=pageBg).
+	metaLayout := ComputePromptMetadataLayout(PromptMetadataInput{
+		Width:         innerW,
+		TerminalWidth: s.cols,
+		Mode:          mode,
+		Agent:         displayAgent,
+		Auto:          st.autoAccept,
+		Model:         modelName,
+		Provider:      providerName,
+		Variant:       variantName,
+	})
+	var metaParts strings.Builder
+	if metaLayout.Agent != "" {
+		metaParts.WriteString(ansiBold + fgHex(accent) + bgHex(bg) + metaLayout.Agent + ansiReset)
+	}
+	if metaLayout.Auto {
+		if metaParts.Len() > 0 {
+			metaParts.WriteString(bgHex(bg) + " " + ansiReset)
+		}
+		metaParts.WriteString(fgHex(s.theme.Warning) + bgHex(bg) + "auto" + ansiReset)
+	}
+	if displayAgent != "Shell" && metaLayout.Model != "" {
+		if metaParts.Len() > 0 {
+			metaParts.WriteString(fgHex(s.theme.TextMuted) + bgHex(bg) + " · " + ansiReset)
+		}
+		metaParts.WriteString(fgHex(s.theme.Text) + bgHex(bg) + metaLayout.Model + ansiReset)
+		if metaLayout.Provider != "" {
+			metaParts.WriteString(fgHex(s.theme.TextMuted) + bgHex(bg) + " " + metaLayout.Provider + ansiReset)
+		}
+		if metaLayout.Variant != "" {
+			metaParts.WriteString(fgHex(s.theme.TextMuted) + bgHex(bg) + " · " + ansiReset +
+				ansiBold + fgHex(s.theme.Warning) + bgHex(bg) + metaLayout.Variant + ansiReset)
+		}
+	}
+	lines = append(lines, padRow(metaParts.String()))
 	pageBg := bgHex(s.theme.Background)
 	lip := fgHex(accent) + pageBg + "╹" + ansiReset + fgHex(bg) + pageBg + strings.Repeat("▀", width-1) + ansiReset
 	lines = append(lines, lip)
@@ -1286,8 +1398,15 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 	// 6. Below-prompt hint row (matching OpenCode v2.4.3 prompt/index.tsx:1963-2047).
 	var leftHint, rightHint string
 	_, working := s.findWorkingLocked()
+	aux := s.auxLocked()
 	if s.leaderPending {
 		leftHint = styleFgBold(s.theme.Primary, "^X …") + " " + styleFg(s.theme.TextMuted, "leader")
+	} else if aux.loadingHistory {
+		spin := blockSpinnerFrames[s.spinFrame%len(blockSpinnerFrames)]
+		leftHint = styleFg(s.theme.TextMuted, spin+" Loading session history…")
+	} else if aux.btwPendingQ != "" {
+		spin := blockSpinnerFrames[s.spinFrame%len(blockSpinnerFrames)]
+		leftHint = styleFg(s.theme.Info, spin+" /btw ") + styleFg(s.theme.TextMuted, clipPlainToWidth(aux.btwPendingQ, 32))
 	} else if working {
 		barSpinner := renderKnightRiderSpinner(s.spinFrame, accent, s.theme.Background)
 		leftHint = " " + barSpinner + "  " + styleFg(s.theme.Text, "esc") + " " + styleFg(s.theme.TextMuted, "interrupt")
@@ -1300,7 +1419,11 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 	}
 
 	if displayAgent == "Shell" {
-		rightHint = styleFg(s.theme.Text, "esc") + " " + styleFg(s.theme.TextMuted, "exit shell mode")
+		if width < 44 {
+			rightHint = styleFg(s.theme.Text, "esc") + " " + styleFg(s.theme.TextMuted, "shell")
+		} else {
+			rightHint = styleFg(s.theme.Text, "esc") + " " + styleFg(s.theme.TextMuted, "exit shell mode")
+		}
 	} else if hasFooter && footer.ContextUsage.Tokens > 0 {
 		tokStr := formatTokens(footer.ContextUsage.Tokens)
 		var ctxMeta string

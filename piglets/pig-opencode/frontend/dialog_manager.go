@@ -335,7 +335,57 @@ func (s *session) handleDialogInputLocked(data string) DialogInputOutcome {
 	return DialogInputOutcome{
 		Handled: true,
 		SendCmd: res.SendCmd,
+		Act:     res.Act,
+		Edit:    res.Edit,
 	}
+}
+
+// updateActiveDialogCursorLocked positions the hardware cursor inside the active
+// dialogManager modal (matching upstream DialogSelect search input & DialogPrompt).
+func (s *session) updateActiveDialogCursorLocked(cols, rows int, modal []string) {
+	if s.dialogs == nil || s.dialogs.Active() == nil || len(modal) == 0 {
+		s.hwCursorOK = false
+		return
+	}
+	entry := s.dialogs.Active()
+	modalW := visibleWidth(modal[0])
+	startR, padL := dialogModalPosition(rows, len(modal), modalW, cols, entry.Centered)
+	_, inset, _ := dialogDimensions(cols, modalW)
+	switch entry.Kind {
+	case DialogKindSelect:
+		d := entry.Select
+		if d != nil && d.renderFilterEnabled() && !d.Cfg.Locked {
+			if d.Cfg.SearchInTitle {
+				s.hwCursorRow = startR + 1
+			} else {
+				descRows := 0
+				if d.Cfg.Description != "" {
+					_, _, innerW := dialogDimensions(cols, dialogSizeWidth(d.Cfg.Size))
+					descRows = len(wrapPlain(d.Cfg.Description, innerW))
+				}
+				// Row 0: top pad, Row 1: title, Row 2..: desc, +1 blank, +1 search input
+				s.hwCursorRow = startR + 3 + descRows
+			}
+			s.hwCursorCol = padL + inset + visibleWidth(sanitizeSingleRow(d.Filter))
+			s.hwCursorOK = true
+			return
+		}
+	case DialogKindPrompt:
+		p := entry.Prompt
+		if p != nil {
+			descRows := 0
+			if p.Description != "" {
+				_, _, innerW := dialogDimensions(cols, 60)
+				descRows = len(wrapPlain(p.Description, innerW))
+			}
+			// Row 0: top pad, Row 1: title, Row 2..: desc, +1 blank, +1 input line
+			s.hwCursorRow = startR + 3 + descRows
+			s.hwCursorCol = padL + inset + visibleWidth(sanitizeSingleRow(p.Value))
+			s.hwCursorOK = true
+			return
+		}
+	}
+	s.hwCursorOK = false
 }
 
 func (s *session) handleDialogSelectKeyLocked(d *DialogSelectState, dm *dialogManager, data string) DialogActionResult {
@@ -547,7 +597,7 @@ func handleDialogExportOptionsKey(st *DialogExportOptionsState, dm *dialogManage
 	if st == nil {
 		return DialogActionResult{Handled: true, Close: true}
 	}
-	const totalRows = 7
+	const totalRows = 4
 	switch {
 	case tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Ctrl("c")):
 		return DialogActionResult{Handled: true, Close: true}
@@ -557,14 +607,16 @@ func handleDialogExportOptionsKey(st *DialogExportOptionsState, dm *dialogManage
 		st.SelectedRow = moveSelection(st.SelectedRow, totalRows, 1, SelectWrap)
 	case tui.MatchesKey(data, tui.Key.Left) || tui.MatchesKey(data, tui.Key.Right) || data == " ":
 		toggleExportOptionRow(st)
-	case tui.MatchesKey(data, tui.Key.Enter) || data == "\n":
-		if st.SelectedRow < 5 {
-			toggleExportOptionRow(st)
-		} else if st.OnExport != nil {
-			return st.OnExport(st, st.SelectedRow == 5, dm)
-		} else {
-			return DialogActionResult{Handled: true, Close: true, SendCmd: buildExportCommand(st, st.SelectedRow == 5)}
+	case strings.EqualFold(data, "c"):
+		if st.OnExport != nil {
+			return st.OnExport(st, true, dm)
 		}
+		return DialogActionResult{Handled: true, Close: true, SendCmd: buildExportCommand(st, true)}
+	case tui.MatchesKey(data, tui.Key.Enter) || data == "\n":
+		if st.OnExport != nil {
+			return st.OnExport(st, false, dm)
+		}
+		return DialogActionResult{Handled: true, Close: true, SendCmd: buildExportCommand(st, false)}
 	}
 	return DialogActionResult{Handled: true}
 }
@@ -1013,18 +1065,21 @@ func (s *session) renderDialogPromptLocked(p *DialogPromptState, cols int) []str
 		if ph == "" {
 			ph = "Enter value..."
 		}
-		inputLine = fgHex("#080808") + bgHex(s.theme.Primary) + " " + ansiReset + fgHex(s.theme.TextMuted) + bgHex(bg) + ph + ansiReset
+		inputLine = fgHex(s.theme.TextMuted) + bgHex(bg) + ph + ansiReset
 	} else {
-		inputLine = fgHex(s.theme.Text) + bgHex(bg) + val + fgHex("#080808") + bgHex(s.theme.Primary) + " " + ansiReset
+		inputLine = fgHex(s.theme.Text) + bgHex(bg) + val + ansiReset
 	}
 	out = append(out, s.dialogRow(inputLine, inset, innerW))
 	if p.Error != "" {
 		out = append(out, s.dialogRow(fgHex(s.theme.Error)+bgHex(bg)+sanitizeSingleRow(p.Error)+ansiReset, inset, innerW))
 	}
 	out = append(out, s.dialogRow("", inset, innerW))
-	hint := fgHex(s.theme.Text) + bgHex(bg) + "enter" + ansiReset + fgHex(s.theme.TextMuted) + bgHex(bg) + " confirm   " + ansiReset +
-		fgHex(s.theme.Text) + bgHex(bg) + "esc" + ansiReset + fgHex(s.theme.TextMuted) + bgHex(bg) + " cancel" + ansiReset
-	out = append(out, s.dialogRow(hint, inset, innerW))
+	submitBtn := fgHex(s.theme.Text) + bgHex(bg) + "Submit" + ansiReset
+	pad := innerW - visibleWidth(submitBtn)
+	if pad < 0 {
+		pad = 0
+	}
+	out = append(out, s.dialogRow(bgHex(bg)+strings.Repeat(" ", pad)+ansiReset+submitBtn, inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
 	return out
 }
@@ -1041,51 +1096,52 @@ func (s *session) renderDialogExportOptionsLocked(st *DialogExportOptionsState, 
 	out = append(out, s.dialogHeaderRow("Export session", inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
 
-	boolLabel := func(v bool) string {
+	inclLabel := func(v bool) string {
 		if v {
-			return "Yes"
+			return "include"
 		}
-		return "No"
+		return "exclude"
 	}
-	rows := []struct{ label, value string }{
-		{"Format", st.Format},
-		{"Location", st.Location},
-		{"Include thinking", boolLabel(st.IncludeThinking)},
-		{"Include tool details", boolLabel(st.IncludeTools)},
-		{"Sanitize secrets", boolLabel(st.Sanitize)},
-		{"Copy to clipboard", ""},
-		{"Export to file", ""},
-	}
-	for i, r := range rows {
-		active := i == st.SelectedRow
+	renderOptRow := func(idx int, label, val string) string {
+		active := idx == st.SelectedRow
 		rowBg := bg
 		if active {
 			rowBg = selBg
 		}
-		left := fgHex(s.theme.Text) + bgHex(rowBg) + r.label + ansiReset
-		right := ""
-		if r.value != "" {
-			ch := DialogSelectChoiceSpec{Value: r.value}.Format(active)
-			fg := s.theme.TextMuted
-			if active {
-				fg = s.theme.Text
-			}
-			right = fgHex(fg) + bgHex(rowBg) + ch + ansiReset
+		left := fgHex(s.theme.Text) + bgHex(rowBg) + label + ansiReset
+		ch := DialogSelectChoiceSpec{Value: val}.Format(active)
+		fg := s.theme.TextMuted
+		if active {
+			fg = s.theme.Text
 		}
+		right := fgHex(fg) + bgHex(rowBg) + ch + ansiReset
 		gap := innerW - visibleWidth(left) - visibleWidth(right)
 		if gap < 1 {
 			gap = 1
 		}
-		content := left
-		if right != "" {
-			content = left + bgHex(rowBg) + strings.Repeat(" ", gap) + ansiReset + right
-		}
+		content := left + bgHex(rowBg) + strings.Repeat(" ", gap) + ansiReset + right
 		if active {
-			out = append(out, s.dialogSelectedRow(content, inset, innerW))
-		} else {
-			out = append(out, s.dialogRow(content, inset, innerW))
+			return s.dialogSelectedRow(content, inset, innerW)
 		}
+		return s.dialogRow(content, inset, innerW)
 	}
+
+	out = append(out, renderOptRow(0, "Format", st.Format))
+	out = append(out, renderOptRow(1, "Location", st.Location))
+	out = append(out, s.dialogRow("", inset, innerW))
+	out = append(out, s.dialogRow(ansiBold+fgHex(s.theme.TextMuted)+bgHex(bg)+"Options"+ansiReset, inset, innerW))
+	out = append(out, renderOptRow(2, "Thinking", inclLabel(st.IncludeThinking)))
+	out = append(out, renderOptRow(3, "Tools", inclLabel(st.IncludeTools)))
+	out = append(out, s.dialogRow("", inset, innerW))
+	out = append(out, s.dialogRow("", inset, innerW))
+	footer := fgHex(s.theme.Text) + bgHex(bg) + "copy" + ansiReset + bgHex(bg) + " " + ansiReset + fgHex(s.theme.TextMuted) + bgHex(bg) + "c" + ansiReset +
+		bgHex(bg) + "   " + ansiReset +
+		fgHex(s.theme.Text) + bgHex(bg) + "save to file" + ansiReset + bgHex(bg) + " " + ansiReset + fgHex(s.theme.TextMuted) + bgHex(bg) + "enter" + ansiReset
+	pad := innerW - visibleWidth(footer)
+	if pad < 0 {
+		pad = 0
+	}
+	out = append(out, s.dialogRow(bgHex(bg)+strings.Repeat(" ", pad)+ansiReset+footer, inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
 	return out
 }
@@ -1100,15 +1156,20 @@ func (s *session) renderDialogExportResultLocked(st *DialogExportResultState, co
 	out = append(out, s.dialogRow("", inset, innerW))
 	out = append(out, s.dialogHeaderRow("Session exported", inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
-	pathStr := ansiUnderline + fgHex(s.theme.Text) + bgHex(bg) + clipANSI(sanitizeSingleRow(st.Path), innerW) + ansiReset
-	out = append(out, s.dialogRow(pathStr, inset, innerW))
+	for _, line := range wrapPlain("Saved to "+sanitizeSingleRow(st.Path), innerW) {
+		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+line+ansiReset, inset, innerW))
+	}
 	out = append(out, s.dialogRow("", inset, innerW))
-	copyHint := fgHex(s.theme.Text) + bgHex(bg) + "c" + ansiReset + fgHex(s.theme.TextMuted) + bgHex(bg) + " copy path" + ansiReset
+	out = append(out, s.dialogRow("", inset, innerW))
+	copyHint := fgHex(s.theme.Text) + bgHex(bg) + "copy path" + ansiReset + bgHex(bg) + " " + ansiReset + fgHex(s.theme.TextMuted) + bgHex(bg) + "c" + ansiReset
 	if st.Copied {
 		copyHint = fgHex(s.theme.Success) + bgHex(bg) + "✓ copied" + ansiReset
 	}
-	closeHint := fgHex(s.theme.Text) + bgHex(bg) + "enter" + ansiReset + fgHex(s.theme.TextMuted) + bgHex(bg) + " close" + ansiReset
-	out = append(out, s.dialogRow(copyHint+bgHex(bg)+"   "+ansiReset+closeHint, inset, innerW))
+	pad := innerW - visibleWidth(copyHint)
+	if pad < 0 {
+		pad = 0
+	}
+	out = append(out, s.dialogRow(bgHex(bg)+strings.Repeat(" ", pad)+ansiReset+copyHint, inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
 	return out
 }

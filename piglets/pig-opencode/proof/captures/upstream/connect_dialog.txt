@@ -1,0 +1,40 @@
+
+                                                          ┃                                                          ┃
+                                                          ┃  2 plugins failed                        › Open plugins  ┃
+                                                          ┃                                                          ┃
+                                                          ┃  /Users/kinsy/.config/opencode/plugins/axi-chrome-       ┃
+                                                          ┃  devtools-axi.js, /Users/kinsy/.config/opencode/         ┃
+                                                          ┃  plugins/axi-gh-axi.js                                   ┃
+                                                          ┃  Run /plugins to view details.                           ┃
+                                                          ┃                                                          ┃
+
+
+                                  Connect an integration                           esc
+
+                                  Search
+
+                                  Popular
+                              ┃   OpenCode
+                                  OpenAI
+                                  Anthropic
+                                  Claude Agent
+                                  GitHub Copilot
+                       ┃          Google
+                       ┃  Ask
+                       ┃          Services
+                       ┃  Buil    302.AI
+                       ╹▀▀▀▀▀▀    50X                                                     ▀▀▀▀▀▀▀▀
+                       /…/fle…    Abacus                                                  commands
+                                  AbliteratedLLM
+                                  abliteration.ai
+
+
+
+
+
+
+
+
+
+  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+

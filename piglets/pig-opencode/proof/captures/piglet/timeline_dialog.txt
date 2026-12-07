@@ -1,4 +1,4 @@
-   Exact Reply Request          +
+   Exact Response Request          +
 
   ┃
   ┃  Reply with exactly: TIMELINE_OK
@@ -6,12 +6,12 @@
 
      TIMELINE_OK
 
-     Build · gpt-6.1-sol · 3.3s · 2.5 tok/s
+     Build · gpt-6.1-sol · 1.8s · 4.6 tok/s
 
 
-                             Timeline                                                   esc
+                    Search timeline                                                              esc
 
-                         ┃   Reply with exactly: TIMELINE_OK                             #1
+                ┃   Reply with exactly: TIMELINE_OK                                          7:05 PM
 
 
 

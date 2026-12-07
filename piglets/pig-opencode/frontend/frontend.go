@@ -162,7 +162,7 @@ var defaultPaletteItems = []paletteItem{
 	{Category: "Suggested", Title: "Connect an integration", Command: "/connect", Description: "Connect an integration"},
 	{Category: "Suggested", Title: "Open settings", Command: "/settings", Description: "Open settings"},
 	// VCS
-	{Category: "VCS", Title: "Open diff viewer", Command: "/diff", Description: "Open diff viewer"},
+	{Category: "VCS", Title: "Open diff viewer", Command: "__diff_viewer__", Description: "Open diff viewer"},
 	// System
 	{Category: "System", Title: "Usage statistics", Command: "/stats", Description: "Usage statistics"},
 	{Category: "System", Title: "Plugins", Command: "/plugins", Description: "Plugins"},
@@ -179,6 +179,10 @@ var defaultPaletteItems = []paletteItem{
 	{Category: "Agent", Title: "Switch model variant", Command: "/thinking", Shortcut: "ctrl+t", Description: "Switch model variant"},
 	{Category: "Agent", Title: "Switch model speed", Command: "/speed", Description: "Switch model speed"},
 	{Category: "Agent", Title: "Skills", Command: "/skills", Description: "Skills"},
+	// Prompt
+	{Category: "Prompt", Title: "Stash prompt", Command: "/stash", Description: "Stash current prompt"},
+	{Category: "Prompt", Title: "Pop stash", Command: "/stash pop", Description: "Pop most recent stashed prompt"},
+	{Category: "Prompt", Title: "List stash", Command: "/stash list", Description: "Browse stashed prompts"},
 	// Session
 	{Category: "Session", Title: "New session", Command: "/new", Shortcut: "ctrl+x n", Description: "New session"},
 	{Category: "Session", Title: "Switch session", Command: "/sessions", Shortcut: "ctrl+x l", Description: "Switch session"},
@@ -187,8 +191,17 @@ var defaultPaletteItems = []paletteItem{
 	{Category: "Session", Title: "Redo", Command: "/redo", Shortcut: "ctrl+x r", Description: "Redo"},
 	{Category: "Session", Title: "Copy last assistant message", Command: "/copy", Shortcut: "ctrl+x y", Description: "Copy last assistant message"},
 	{Category: "Session", Title: "Export session transcript", Command: "/export", Shortcut: "ctrl+x x", Description: "Export session transcript"},
+	{Category: "Session", Title: "View queued prompts", Command: "__queued_prompts__", Shortcut: "ctrl+x q", Description: "View queued prompts"},
 	{Category: "Session", Title: "Find in session", Command: "/find", Shortcut: "ctrl+x f", Description: "Find in session"},
 	{Category: "Session", Title: "Jump to message", Command: "/timeline", Shortcut: "ctrl+x g", Description: "Jump to message"},
+	{Category: "Session", Title: "Jump to next user message", Command: "__jump_next_user__", Description: "Jump to next user message"},
+	{Category: "Session", Title: "Jump to previous user message", Command: "__jump_prev_user__", Description: "Jump to previous user message"},
+	{Category: "Session", Title: "Jump to last user message", Command: "__jump_last_user__", Shortcut: "alt+end", Description: "Jump to last user message"},
+	{Category: "Session", Title: "Toggle scrollbar", Command: "__toggle_scrollbar__", Description: "Toggle transcript scrollbar"},
+	{Category: "Session", Title: "Toggle turn tokens", Command: "__toggle_turn_tokens__", Description: "Toggle per-turn token display"},
+	{Category: "Session", Title: "Toggle subagent picker", Command: "__toggle_composer_drawer__", Description: "Toggle subagent picker"},
+	{Category: "Session", Title: "Ask a side question", Command: "__btw_prefill__", Description: "Ask a one-shot side question (/btw)"},
+	{Category: "Session", Title: "Cycle verbosity", Command: "__verbosity_cycle__", Description: "Cycle transcript verbosity (low / medium / high)"},
 	{Category: "Session", Title: "Open editor", Command: "/editor", Shortcut: "ctrl+x e", Description: "Open editor"},
 	{Category: "Session", Title: "Rename session", Command: "/rename", Description: "Rename session"},
 	{Category: "Session", Title: "Change working directory", Command: "/cd", Description: "Change working directory"},
@@ -391,6 +404,26 @@ func (s *session) HandleInput(data string) bool {
 		return false
 	}
 
+	// 0. Generic modal dialog stack (dialog_manager.go) — checked before host fe.Selector
+	// when an upgraded dialog (e.g. DialogModel) is active on top of a host selector.
+	if s.dialogs != nil && s.dialogs.Active() != nil {
+		out := s.handleDialogInputLocked(data)
+		if out.Handled {
+			_ = s.paintLocked()
+			s.mu.Unlock()
+			if out.Act != nil && s.env.Act != nil {
+				s.env.Act(*out.Act)
+			}
+			if out.Edit != nil && s.env.Edit != nil {
+				s.env.Edit(*out.Edit)
+			}
+			if out.SendCmd != "" && s.env.Send != nil {
+				s.env.Send(out.SendCmd)
+			}
+			return true
+		}
+	}
+
 	// Never hijack active PiG Selector, Settings, or Overlay modals — except
 	// searchable type-to-filter enhancement on the OpenCode theme picker.
 	if selID, sel, ok := s.findSelectorWithIDLocked(); ok {
@@ -416,25 +449,6 @@ func (s *session) HandleInput(data string) bool {
 		return false
 	}
 
-	// 0. Generic modal dialog stack (dialog_manager.go).
-	if s.dialogs != nil && s.dialogs.Active() != nil {
-		out := s.handleDialogInputLocked(data)
-		if out.Handled {
-			_ = s.paintLocked()
-			s.mu.Unlock()
-			if out.Act != nil && s.env.Act != nil {
-				s.env.Act(*out.Act)
-			}
-			if out.Edit != nil && s.env.Edit != nil {
-				s.env.Edit(*out.Edit)
-			}
-			if out.SendCmd != "" && s.env.Send != nil {
-				s.env.Send(out.SendCmd)
-			}
-			return true
-		}
-	}
-
 	// 1. Help modal (/help or Ctrl+X h).
 	if s.helpOpen {
 		if tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Enter) || data == "\n" || tui.MatchesKey(data, tui.Key.Ctrl("c")) {
@@ -442,6 +456,20 @@ func (s *session) HandleInput(data string) bool {
 			_ = s.paintLocked()
 		}
 		s.mu.Unlock()
+		return true
+	}
+	// 1a0. Session diff viewer, /btw modal, and composer subagent drawer (session_features.go).
+	if s.handleDiffViewerInputLocked(data) || s.handleBtwModalInputLocked(data) {
+		_ = s.paintLocked()
+		s.mu.Unlock()
+		return true
+	}
+	if handled, drawerCmd := s.handleComposerDrawerInputLocked(data); handled {
+		_ = s.paintLocked()
+		s.mu.Unlock()
+		if drawerCmd != "" && s.env.Send != nil {
+			s.env.Send(drawerCmd)
+		}
 		return true
 	}
 	// 1a. Session native modals (Timeline, Message Actions, Execute Detail, Queued Prompts).
@@ -469,18 +497,59 @@ func (s *session) HandleInput(data string) bool {
 	// 1b. Command Palette modal (Ctrl+P).
 	if s.paletteOpen {
 		handled, sendCmd := s.handlePaletteInputLocked(data)
+		prefill := ""
+		switch sendCmd {
+		case "__verbosity_cycle__":
+			s.verbosity = nextVerbosity(s.verbosity)
+			s.detailsExpanded = s.verbosity == verbosityHigh
+			sendCmd = ""
+		case "__queued_prompts__":
+			s.openQueuedPromptsModalLocked()
+			sendCmd = ""
+		case "__toggle_scrollbar__":
+			s.ToggleScrollbarLocked()
+			sendCmd = ""
+		case "__toggle_turn_tokens__":
+			s.ToggleTurnTokensLocked()
+			sendCmd = ""
+		case "__diff_viewer__":
+			s.OpenDiffViewerLocked()
+			sendCmd = ""
+		case "__toggle_composer_drawer__":
+			s.ToggleComposerDrawerLocked()
+			sendCmd = ""
+		case "__jump_next_user__":
+			s.JumpNextUserMessageLocked()
+			sendCmd = ""
+		case "__jump_prev_user__":
+			s.JumpPrevUserMessageLocked()
+			sendCmd = ""
+		case "__jump_last_user__":
+			s.JumpLastUserMessageLocked()
+			sendCmd = ""
+		case "__btw_prefill__":
+			prefill = "/btw "
+			sendCmd = ""
+		default:
+			if sendCmd != "" {
+				if intercepted, nextCmd := s.maybeInterceptSlashCommandLocked(sendCmd); intercepted {
+					sendCmd = nextCmd
+				}
+			}
+		}
+		var edLen int
+		if prefill != "" {
+			if ed, hasEd := s.findEditorLocked(); hasEd {
+				edLen = utf16Len(ed.Text)
+			}
+		}
 		if handled {
 			_ = s.paintLocked()
 		}
 		s.mu.Unlock()
-		if sendCmd == "/help" {
-			s.mu.Lock()
-			s.helpOpen = true
-			_ = s.paintLocked()
-			s.mu.Unlock()
-			return true
-		}
-		if sendCmd != "" && s.env.Send != nil {
+		if prefill != "" && s.env.Edit != nil {
+			s.env.Edit(fe.Edit{From: 0, To: edLen, Text: prefill, Cursor: utf16Len(prefill), Len: edLen})
+		} else if sendCmd != "" && s.env.Send != nil {
 			s.env.Send(sendCmd)
 		}
 		return handled
@@ -539,15 +608,24 @@ func (s *session) HandleInput(data string) bool {
 		case "y":
 			sendCmd = "/copy"
 		case "x":
-			sendCmd = "/export"
+			s.openExportOptionsDialogLocked()
+			_ = s.paintLocked()
+			repainted = true
 		case "f":
-			if s.hasConversationLocked() {
-				s.find.open = true
-				s.findNeedsCenter = true
-				_ = s.paintLocked()
-				repainted = true
+			if s.parseStatusesLocked().sessionFind {
+				if s.hasConversationLocked() {
+					s.find.open = true
+					s.findNeedsCenter = true
+					_ = s.paintLocked()
+					repainted = true
+				} else {
+					prefill = "/find "
+				}
 			} else {
-				prefill = "/find "
+				// Upstream gates <leader>f on experimental["session-find"] (off by default).
+				_ = s.paintLocked()
+				s.mu.Unlock()
+				return true
 			}
 		case "c":
 			sendCmd = "/compact"
@@ -573,8 +651,14 @@ func (s *session) HandleInput(data string) bool {
 			s.helpOpen = true
 			_ = s.paintLocked()
 			repainted = true
+		case "q":
+			s.openQueuedPromptsModalLocked()
+			_ = s.paintLocked()
+			repainted = true
 		case "l":
-			sendCmd = "/sessions"
+			s.openSessionsDialogLocked()
+			_ = s.paintLocked()
+			repainted = true
 		case "m":
 			sendCmd = "/models"
 		case "t":
@@ -627,21 +711,6 @@ func (s *session) HandleInput(data string) bool {
 		return false
 	}
 
-	// 4c. Ctrl+E: toggle collapsed tool & thought group details (syncs verbosity).
-	if tui.MatchesKey(data, tui.Key.Ctrl("e")) {
-		if s.hasConversationLocked() {
-			if s.detailsExpanded {
-				s.detailsExpanded = false
-				s.verbosity = verbosityLow
-			} else {
-				s.detailsExpanded = true
-				s.verbosity = verbosityHigh
-			}
-			_ = s.paintLocked()
-			s.mu.Unlock()
-			return true
-		}
-	}
 	// 4c1. Tab strip mouse clicks/wheel on row 0 (tabs_strip.go).
 	if s.tabs != nil {
 		if handled, tabCmd := s.handleTabMouseLocked(data); handled {
@@ -754,18 +823,22 @@ func (s *session) HandleInput(data string) bool {
 		}
 	}
 
-	// 8. Enter on `/help` opens the native Help modal (matching OpenCode v2.4.3 DialogHelp)
-	// without adding a transcript turn.
+	// 8. Enter on native modal slash commands (`/help`, `/mcps`, `/export`, `/rename`,
+	// `/sessions`, `/connect`, `/stash`) opens the corresponding OpenCode dialog directly.
 	if tui.MatchesKey(data, tui.Key.Enter) || data == "\n" {
-		if ed, hasEd := s.findEditorLocked(); hasEd && strings.TrimSpace(ed.Text) == "/help" {
-			edLen := utf16Len(ed.Text)
-			s.helpOpen = true
-			_ = s.paintLocked()
-			s.mu.Unlock()
-			if s.env.Edit != nil {
-				s.env.Edit(fe.Edit{From: 0, To: edLen, Text: "", Cursor: 0, Len: edLen})
+		if ed, hasEd := s.findEditorLocked(); hasEd && strings.HasPrefix(strings.TrimSpace(ed.Text), "/") {
+			if intercepted, nextCmd := s.maybeInterceptSlashCommandLocked(ed.Text); intercepted {
+				edLen := utf16Len(ed.Text)
+				_ = s.paintLocked()
+				s.mu.Unlock()
+				if s.env.Edit != nil {
+					s.env.Edit(fe.Edit{From: 0, To: edLen, Text: "", Cursor: 0, Len: edLen})
+				}
+				if nextCmd != "" && s.env.Send != nil {
+					s.env.Send(nextCmd)
+				}
+				return true
 			}
-			return true
 		}
 	}
 
@@ -1555,6 +1628,14 @@ func (s *session) applyOpLocked(op fe.Op) {
 		if op.Region == fe.RegionMain {
 			if md, ok := op.Node.(fe.MarkdownText); ok && md.Role == fe.RoleUser {
 				s.scrollOffset = 0
+			}
+			if toast, ok := op.Node.(fe.Toast); ok {
+				s.enqueueHostToastLocked(toast)
+			}
+		}
+		if op.Region == fe.RegionDock || op.Region == fe.RegionOverlay {
+			if sel, ok := op.Node.(fe.Selector); ok {
+				s.maybeUpgradeHostSelectorLocked(op.ID, sel)
 			}
 		}
 	case fe.Update:

@@ -371,7 +371,7 @@ func OpenSessionListDialog(
 				Group:    "secondary",
 				TitleFn: func(_ *DialogSelectOption) string {
 					if allProjects {
-						return "current project"
+						return "current directory"
 					}
 					return "all projects"
 				},
@@ -392,32 +392,38 @@ func OpenSessionListDialog(
 				},
 			},
 			{
-				Command:    "session.pin",
-				Key:        "ctrl+p",
-				MatchKey:   "ctrl+p",
+				Command:    "session.delete",
+				Key:        "ctrl+d",
+				MatchKey:   "ctrl+d",
 				RequireSel: true,
 				Group:      "primary",
-				TitleFn: func(opt *DialogSelectOption) string {
-					if opt != nil && pinnedSet[opt.Value] {
-						return "unpin"
-					}
-					return "pin"
-				},
+				Title:      "delete",
 				OnTrigger: func(opt *DialogSelectOption, _ *dialogManager) DialogActionResult {
 					if opt == nil {
 						return DialogActionResult{Handled: true}
 					}
-					newPin := !pinnedSet[opt.Value]
-					if onTogglePin != nil {
-						newPin = onTogglePin(opt.Value)
+					if toDeleteID != opt.Value {
+						toDeleteID = opt.Value
+						if selState != nil {
+							selState.SetOptions(rebuild())
+						}
+						return DialogActionResult{Handled: true}
 					}
-					if newPin {
-						pinnedSet[opt.Value] = true
-					} else {
-						delete(pinnedSet, opt.Value)
+					id := opt.Value
+					toDeleteID = ""
+					next := make([]SessionDialogItem, 0, len(sessions))
+					for _, s := range sessions {
+						if s.ID != id {
+							next = append(next, s)
+						}
 					}
+					sessions = next
+					delete(pinnedSet, id)
 					if selState != nil {
 						selState.SetOptions(rebuild())
+					}
+					if onDelete != nil {
+						return onDelete(id)
 					}
 					return DialogActionResult{Handled: true}
 				},
@@ -469,43 +475,6 @@ func OpenSessionListDialog(
 					return DialogActionResult{Handled: true}
 				},
 			},
-			{
-				Command:    "session.delete",
-				Key:        "ctrl+d",
-				MatchKey:   "ctrl+d",
-				RequireSel: true,
-				Group:      "primary",
-				Title:      "delete",
-				OnTrigger: func(opt *DialogSelectOption, _ *dialogManager) DialogActionResult {
-					if opt == nil {
-						return DialogActionResult{Handled: true}
-					}
-					if toDeleteID != opt.Value {
-						toDeleteID = opt.Value
-						if selState != nil {
-							selState.SetOptions(rebuild())
-						}
-						return DialogActionResult{Handled: true}
-					}
-					id := opt.Value
-					toDeleteID = ""
-					next := make([]SessionDialogItem, 0, len(sessions))
-					for _, s := range sessions {
-						if s.ID != id {
-							next = append(next, s)
-						}
-					}
-					sessions = next
-					delete(pinnedSet, id)
-					if selState != nil {
-						selState.SetOptions(rebuild())
-					}
-					if onDelete != nil {
-						return onDelete(id)
-					}
-					return DialogActionResult{Handled: true}
-				},
-			},
 		},
 	}
 	selState = dm.PushSelect(cfg)
@@ -534,7 +503,7 @@ func OpenMCPDialog(
 			footerColor := ""
 			switch srv.Status {
 			case "connected":
-				footer = "Connected"
+				footer = "Connected ✓"
 				footerColor = "#7fd88f"
 			case "failed":
 				footer = "Failed"
@@ -590,7 +559,12 @@ func OpenMCPDialog(
 				Key:        "space",
 				MatchKey:   "space",
 				RequireSel: true,
-				Title:      "toggle",
+				TitleFn: func(opt *DialogSelectOption) string {
+					if opt != nil && strings.HasPrefix(opt.Footer, "Connected") {
+						return "disconnect"
+					}
+					return "connect"
+				},
 				OnTrigger: func(opt *DialogSelectOption, _ *dialogManager) DialogActionResult {
 					if opt != nil && onToggle != nil {
 						return onToggle(opt.Value)
@@ -1083,6 +1057,35 @@ func openIntegrationMethods(
 	it IntegrationItem,
 	onConnect func(integrationID, methodID string, answers map[string]string) DialogActionResult,
 ) *DialogSelectState {
+	runMethod := func(m IntegrationMethod, dm *dialogManager) DialogActionResult {
+		finish := func(answers map[string]string, dm *dialogManager) DialogActionResult {
+			if onConnect != nil {
+				return onConnect(it.ID, m.ID, answers)
+			}
+			res := CompleteIntegrationConnect(dm, it.ID, it.Name, nil)
+			res.SendCmd = "/connect " + it.ID
+			return res
+		}
+		if len(m.Fields) > 0 {
+			eng := &IntegrationFormEngine{
+				DM:         dm,
+				Title:      "Connect " + it.Name,
+				Fields:     m.Fields,
+				OnComplete: finish,
+			}
+			return eng.Start()
+		}
+		return finish(map[string]string{}, dm)
+	}
+
+	if len(it.Methods) == 1 {
+		runMethod(it.Methods[0], dm)
+		if top := dm.Active(); top != nil {
+			return top.Select
+		}
+		return nil
+	}
+
 	opts := make([]DialogSelectOption, 0, len(it.Methods))
 	for _, m := range it.Methods {
 		mCopy := m
@@ -1091,14 +1094,7 @@ func openIntegrationMethods(
 			Title:       m.Label,
 			Description: m.Description,
 			OnSelect: func(dm *dialogManager) DialogActionResult {
-				if onConnect != nil {
-					return onConnect(it.ID, mCopy.ID, map[string]string{})
-				}
-				return DialogActionResult{
-					Handled: true,
-					Close:   true,
-					SendCmd: "/connect " + it.ID,
-				}
+				return runMethod(mCopy, dm)
 			},
 		})
 	}

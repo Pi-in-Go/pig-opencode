@@ -64,6 +64,7 @@ func (s *runtimeState) registerV2Commands(ext *sdk.Extension) {
 		safeNotify(ctx, fmt.Sprintf("Backgrounded active run (%d background shell task(s) tracked).", running), "info")
 		return nil
 	})
+	ext.Command("queue", "Manage queued prompts (list | steer <idx> | drop <idx> | clear)", s.cmdQueue)
 }
 
 func (s *runtimeState) cmdBtw(ctx sdk.Context, args string) error {
@@ -105,12 +106,12 @@ func (s *runtimeState) cmdBtw(ctx sdk.Context, args string) error {
 		}
 		history = append(history, map[string]any{
 			"role":    entry.Role,
-			"content": text,
+			"content": []map[string]any{{"type": "text", "text": text}},
 		})
 	}
 	history = append(history, map[string]any{
 		"role":    "user",
-		"content": question,
+		"content": []map[string]any{{"type": "text", "text": question}},
 	})
 
 	providerID := safeModelProvider(ctx)
@@ -129,6 +130,7 @@ func (s *runtimeState) cmdBtw(ctx sdk.Context, args string) error {
 		return nil
 	}
 
+	s.safeSetStatus(ctx, "opencode:btw", "pending|"+question)
 	auth, _ := safeGetModelAuth(ctx, resolvedModel)
 	req := map[string]any{
 		"systemPrompt": "The user is asking a quick side question about the conversation so far. Answer directly and concisely from what you already know. Do not call any tools.",
@@ -136,6 +138,7 @@ func (s *runtimeState) cmdBtw(ctx sdk.Context, args string) error {
 	}
 	raw, err := safeComplete(ctx, resolvedModel, req, auth)
 	if err != nil {
+		s.safeSetStatus(ctx, "opencode:btw", "")
 		safeNotify(ctx, fmt.Sprintf("/btw unavailable (%v). Ask in the main thread or verify authentication with /connect.", err), "warning")
 		return nil
 	}
@@ -144,6 +147,7 @@ func (s *runtimeState) cmdBtw(ctx sdk.Context, args string) error {
 	if text == "" {
 		text = "(empty response)"
 	}
+	s.safeSetStatus(ctx, "opencode:btw", "answer|"+question+"|"+text)
 	safeNotify(ctx, fmt.Sprintf("/btw %s\n\n%s", question, text), "info")
 	return nil
 }
@@ -189,6 +193,11 @@ func (s *runtimeState) cmdConnect(ctx sdk.Context, args string) error {
 
 	names := make([]string, 0, len(providers))
 	for p := range providers {
+		if cfg != nil && len(cfg.ManagedPolicies) > 0 {
+			if eff, _ := EvaluateManagedPolicy(cfg.ManagedPolicies, "integration.connect", p); eff == "deny" {
+				continue
+			}
+		}
 		names = append(names, p)
 	}
 	sort.Strings(names)
@@ -211,6 +220,12 @@ func (s *runtimeState) cmdConnect(ctx sdk.Context, args string) error {
 	}
 
 	if target != "" {
+		if cfg != nil && len(cfg.ManagedPolicies) > 0 {
+			if eff, msg := EvaluateManagedPolicy(cfg.ManagedPolicies, "integration.connect", target); eff == "deny" {
+				safeNotify(ctx, fmt.Sprintf("%s (integration %q)", msg, target), "warning")
+				return nil
+			}
+		}
 		safeNotify(ctx, fmt.Sprintf("Provider %q: run `/login %s` to authenticate or update credentials, or configure `providers.%s` in opencode.json.", target, target, target), "info")
 		return nil
 	}
@@ -551,7 +566,12 @@ func (s *runtimeState) createGitWorktree(cwd, branch, targetPath, baseRef string
 	if dest == "" {
 		safeName := strings.NewReplacer("/", "-", " ", "-", "\\", "-").Replace(branch)
 		baseDir := ""
-		if cfg != nil && strings.TrimSpace(cfg.Worktree.BaseDir) != "" {
+		if cfg != nil && strings.TrimSpace(cfg.Worktree.Directory) != "" {
+			baseDir = expandHomePath(strings.TrimSpace(cfg.Worktree.Directory))
+			if !filepath.IsAbs(baseDir) && cwd != "" {
+				baseDir = filepath.Join(cwd, baseDir)
+			}
+		} else if cfg != nil && strings.TrimSpace(cfg.Worktree.BaseDir) != "" {
 			baseDir = expandHomePath(strings.TrimSpace(cfg.Worktree.BaseDir))
 			if !filepath.IsAbs(baseDir) && cwd != "" {
 				baseDir = filepath.Join(cwd, baseDir)

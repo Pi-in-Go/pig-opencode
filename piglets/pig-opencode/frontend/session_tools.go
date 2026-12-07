@@ -305,8 +305,8 @@ func (s *session) renderUnifiedPatchDiffLocked(hunks []diffHunk, lang string, nu
 	rendered := 0
 	omitted := 0
 
-	for _, h := range hunks {
-		if h.header != "" {
+	for hi, h := range hunks {
+		if h.header != "" && hi > 0 {
 			if rendered >= maxLines {
 				omitted++
 			} else {
@@ -776,24 +776,23 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 		return out
 	}
 
-	// BlockTool helper matching OpenCode v2.4.3 BlockTool (left ┃ border, BackgroundPanel).
+	// BlockTool helper matching OpenCode v2.4.3 BlockTool (left ┃ border, BackgroundPanel, paddingLeft=2, paddingTop/Bottom=1).
 	bg := s.theme.BackgroundPanel
 	borderColor := s.theme.Border
 	if isError {
 		borderColor = s.theme.Error
 	}
-	innerW := width - 2
+	innerW := width - 3
 	if innerW < 8 {
 		innerW = 8
 	}
 	bar := fgHex(borderColor) + bgHex(bg) + "┃" + ansiReset
 	row := func(content string) string {
-		return bar + bgHex(bg) + " " + ansiReset + padRightBg(content, bg, innerW)
+		return bar + bgHex(bg) + "  " + ansiReset + padRightBg(content, bg, innerW)
 	}
 	rowWithBg := func(lineBg string) string {
-		return fgHex(borderColor) + bgHex(lineBg) + "┃" + ansiReset + bgHex(lineBg) + " " + ansiReset
+		return fgHex(borderColor) + bgHex(bg) + "┃" + ansiReset + bgHex(bg) + "  " + ansiReset
 	}
-
 	switch name {
 	case "read":
 		p := argStr("filePath", "path", "file_path")
@@ -1061,11 +1060,18 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 			out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+hdr+ansiReset))
 			return out
 		}
+		displayPath := p
+		if footer, ok := s.findFooterLocked(); ok && footer.Cwd != "" {
+			if rel, err := filepath.Rel(footer.Cwd, p); err == nil && !strings.HasPrefix(rel, "..") {
+				displayPath = rel
+			}
+		}
 		hdrPrefix := "← Edit "
 		if isRunning {
 			hdrPrefix = spinGlyph + " Edit "
 		}
-		out = append(out, row(fgHex(s.theme.Secondary)+bgHex(bg)+hdrPrefix+fgHex(s.theme.Text)+sanitizeSingleRow(p)+ansiReset))
+		out = append(out, row(""))
+		out = append(out, row(fgHex(s.theme.Secondary)+bgHex(bg)+hdrPrefix+fgHex(s.theme.Text)+sanitizeSingleRow(displayPath)+ansiReset))
 		diffText := ""
 		if card.Diff != nil {
 			diffText = card.Diff.Text
@@ -1073,11 +1079,13 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 			diffText = card.Output
 		}
 		if diffText != "" {
+			out = append(out, row(""))
 			// OpenCode auto split diff when terminal width > 120 (or user configured split).
 			useSplit := s.diffViewMode == "split" || (s.diffViewMode != "unified" && s.cols > 120)
 			out = append(out, s.renderPatchDiffLocked(diffText, p, innerW, useSplit, expanded, rowWithBg)...)
 		}
 		out = append(out, s.renderToolDiagnosticsLocked(card, innerW, row)...)
+		out = append(out, row(""))
 		return out
 
 	case "patch", "apply_patch":
@@ -1097,7 +1105,7 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 				if fi > 0 {
 					out = append(out, "")
 				}
-				label := "← Patched "
+				label := "← Edit "
 				labelColor := s.theme.Secondary
 				switch pf.kind {
 				case "add":
@@ -1107,8 +1115,16 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 					label = "# Deleted "
 					labelColor = s.theme.Error
 				}
-				out = append(out, row(fgHex(labelColor)+bgHex(bg)+label+fgHex(s.theme.Text)+sanitizeSingleRow(pf.path)+ansiReset))
+				displayPath := pf.path
+				if footer, ok := s.findFooterLocked(); ok && footer.Cwd != "" {
+					if rel, err := filepath.Rel(footer.Cwd, pf.path); err == nil && !strings.HasPrefix(rel, "..") {
+						displayPath = rel
+					}
+				}
+				out = append(out, row(""))
+				out = append(out, row(fgHex(labelColor)+bgHex(bg)+label+fgHex(s.theme.Text)+sanitizeSingleRow(displayPath)+ansiReset))
 				if pf.kind != "delete" && strings.Contains(pf.patch, "@@") {
+					out = append(out, row(""))
 					out = append(out, s.renderPatchDiffLocked(pf.patch, pf.path, innerW, useSplit, expanded, rowWithBg)...)
 				} else if pf.additions > 0 || pf.deletions > 0 {
 					var parts []string
@@ -1124,6 +1140,7 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 					}
 					out = append(out, row(strings.Join(parts, bgHex(bg)+" ")+fgHex(s.theme.TextMuted)+bgHex(bg)+unit+ansiReset))
 				}
+				out = append(out, row(""))
 			}
 			return out
 		}

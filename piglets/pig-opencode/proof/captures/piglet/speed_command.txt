@@ -1,5 +1,5 @@
    New session           +
-
+                                                                        ┃ Model speed tier set to fast               ┃
   ┃ ℹ Model speed tier set to fast
 
 

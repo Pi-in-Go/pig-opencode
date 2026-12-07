@@ -9,24 +9,24 @@
 
 
 
-                                Select model                                         esc
+                                  Search models                                    esc
 
-                            ┃    github-copilot/claude-fable-5
-                                 github-copilot/claude-fable-5.1
-                                 github-copilot/claude-fable-5.2
-                                 github-copilot/claude-haiku-4.5
-                                 github-copilot/claude-haiku-5.5
-                                 github-copilot/claude-opus-4.8
-                                 github-copilot/claude-opus-5.5
-                                 github-copilot/claude-sonnet-4.6
-                                 github-copilot/claude-sonnet-5
-                                 github-copilot/claude-sonnet-5.5
-                                ↓ 23 more
+                                  gpt-5.3-codex
+                                  gpt-5.4-nano
+                                  gpt-5.6-luna
+                                  gpt-5.6-sol
+                                  gpt-6-astra
+                                  gpt-6-luna
+                                  gpt-6-sol
+                              ┃ ▪ gpt-6.1-sol
+                       ┃          gpt-6.1-terra
+                       ┃  Ask     gpt-6.2-astra
+                       ┃          gpt-6.2-sol
+                       ┃  Buil    grok-4.5
+                       ╹▀▀▀▀▀▀    grok-4.6                                                ▀▀▀▀▀▀▀▀
+                       …vate/t    grok-4.7                                                commands
 
-                                enter select · esc close
-
-
-
+                                  connect provider ctrl+a              favorite ctrl+f
 
 
 

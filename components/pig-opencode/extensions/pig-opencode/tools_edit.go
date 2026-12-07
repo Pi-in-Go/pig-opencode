@@ -578,9 +578,8 @@ func trimmedBoundaryReplacer(_, find string) []string {
 
 // buildUnifiedDiff constructs a compact unified diff between oldText and newText.
 func buildUnifiedDiff(filePath, oldText, newText string) string {
-	oldLines := strings.Split(oldText, "\n")
-	newLines := strings.Split(newText, "\n")
-
+	oldLines := strings.Split(strings.TrimSuffix(oldText, "\n"), "\n")
+	newLines := strings.Split(strings.TrimSuffix(newText, "\n"), "\n")
 	var b strings.Builder
 	fmt.Fprintf(&b, "--- a/%s\n+++ b/%s\n", filepath.Base(filePath), filepath.Base(filePath))
 
@@ -620,7 +619,7 @@ func buildUnifiedDiff(filePath, oldText, newText string) string {
 // whose extension list matches absPath. Failures are best-effort and non-fatal.
 func (s *runtimeState) runFormattersForFile(absPath string) {
 	cfg := s.getConfig()
-	if cfg == nil || len(cfg.Formatter) == 0 || absPath == "" {
+	if cfg == nil || cfg.FormatterDisabled || len(cfg.Formatter) == 0 || absPath == "" {
 		return
 	}
 	ext := strings.ToLower(filepath.Ext(absPath))

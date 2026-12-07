@@ -1,4 +1,4 @@
-   Exact Reply Request          +
+   Exact Response Request          +
 
   ┃
   ┃  Reply with exactly: FORK_OK
@@ -6,7 +6,7 @@
 
      FORK_OK
 
-     Build · gpt-6.1-sol · 2.5s · 2.8 tok/s
+     Build · gpt-6.1-sol · 3.7s · 1.9 tok/s
 
 
                                 Fork from Message                                    esc

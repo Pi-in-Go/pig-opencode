@@ -1,4 +1,4 @@
-   Exact Parity Response          +
+   Exact Response Request          +
 
   ┃
   ┃  Reply with exactly: PARITY_OK
@@ -6,7 +6,7 @@
 
      PARITY_OK
 
-     Build · gpt-6.1-sol · 1.5s · 4.5 tok/s
+     Build · gpt-6.1-sol · 2.3s · 3.0 tok/s
 
 
 

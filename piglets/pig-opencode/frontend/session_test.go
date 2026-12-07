@@ -119,7 +119,7 @@ func TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics(t *testing.T) {
 		`✱ Glob "*.go" in src (3 matches)`,
 		`✱ Grep "TODO" in pkg (1 match)`,
 		"# Created added.go",
-		"← Patched main.go",
+		"← Edit main.go",
 		"# Deleted dead.go",
 		"⚙ Cleared todos",
 	} {
@@ -300,6 +300,7 @@ func TestSessionFindBarHighlightingAndNavigation(t *testing.T) {
 			{Kind: fe.Insert, Region: fe.RegionMain, ID: "u1", Index: 0, Node: fe.MarkdownText{Role: fe.RoleUser, Text: "Find alpha here"}},
 			{Kind: fe.Insert, Region: fe.RegionMain, ID: "a1", Index: 1, Node: fe.MarkdownText{Role: fe.RoleAssistant, Text: "Alpha appears again and ALPHA once more."}},
 			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Text: "my unsent draft", Sendable: true}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 1, Node: fe.Footer{ExtensionStatuses: []string{"opencode:session_find=true"}}},
 		},
 	}); err != nil {
 		t.Fatalf("Apply failed: %v", err)
@@ -379,8 +380,8 @@ func TestSessionTimelineMessageActionsAndExecuteDetailModals(t *testing.T) {
 	s.HandleInput("\x18")
 	s.HandleInput("g")
 	tlPlain := stripANSI(out.String())
-	if !strings.Contains(tlPlain, "Timeline") || !strings.Contains(tlPlain, "Second question") || !strings.Contains(tlPlain, "First question") {
-		t.Fatalf("expected Timeline modal with user messages, got:\n%s", tlPlain)
+	if !strings.Contains(tlPlain, "Search timeline") || !strings.Contains(tlPlain, "Second question") || !strings.Contains(tlPlain, "First question") {
+		t.Fatalf("expected Timeline modal with Search timeline and user messages, got:\n%s", tlPlain)
 	}
 
 	// Press Enter on newest message to chain into DialogMessage ("Message Actions").
@@ -418,5 +419,122 @@ func TestSessionTimelineMessageActionsAndExecuteDetailModals(t *testing.T) {
 	copiedPlain := stripANSI(out.String())
 	if !strings.Contains(copiedPlain, "✓ copied") {
 		t.Fatalf("expected '✓ copied' feedback after pressing 'c', got:\n%s", copiedPlain)
+	}
+}
+
+func TestSessionSwitchInstructionsTokensAndLocationMissing(t *testing.T) {
+	s, out := openTestSession(t, 120, 40)
+	defer func() { _ = s.Close() }()
+	s.mu.Lock()
+	s.ToggleTurnTokensLocked()
+	s.mu.Unlock()
+
+	if err := s.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "u1", Index: 0, Node: fe.MarkdownText{Role: fe.RoleUser, Text: "Hello"}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "a1", Index: 1, Node: fe.AssistantTurn{
+				Parts:         []fe.AssistantPart{{Markdown: &fe.MarkdownText{Text: "Hi there"}}},
+				TerminalError: []string{"provider.free-limit exceeded"},
+				TurnUsage:     &fe.TurnUsage{Input: 1000, Output: 250, CacheRead: 500},
+			}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Sendable: true}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 1, Node: fe.Footer{
+				Model: "gpt-6.1-sol",
+				ExtensionStatuses: []string{
+					"opencode:instructions=AGENTS.md|CLAUDE.md",
+					"opencode:switch=1|agent|Build|Plan",
+					"opencode:location_missing=/tmp/gone-dir",
+				},
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+	plain := stripANSI(out.String())
+	for _, want := range []string{
+		"◈ Instructions: 2 files",
+		"Session location unavailable",
+		"/tmp/gone-dir",
+		"You've used today's free messages.",
+		"Tokens: 1 step",
+		"Switched agent from Build to Plan",
+	} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("expected %q in rendered session, got:\n%s", want, plain)
+		}
+	}
+}
+
+func TestSessionBtwModalDiffViewerDrawerAndSidebar(t *testing.T) {
+	s, out := openTestSession(t, 160, 30)
+	defer func() { _ = s.Close() }()
+
+	if err := s.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "u1", Index: 0, Node: fe.MarkdownText{Role: fe.RoleUser, Text: "Edit file"}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "e1", Index: 1, Node: fe.ToolCard{
+				Name:   "edit",
+				Status: fe.ToolDone,
+				Diff:   &fe.Diff{Path: "notes.txt", Text: "@@ -1,3 +1,3 @@\n alpha\n-beta\n+BETA\n gamma\n"},
+			}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Sendable: true}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 1, Node: fe.Footer{
+				Model: "gpt-6.1-sol",
+				Cwd:   "/tmp/work",
+				ExtensionStatuses: []string{
+					"opencode:todos=[ ] t1|[ ] t2|[ ] t3",
+					"opencode:mcp=3 configured (fs, git, web)",
+					"opencode:btw=pending|what is this?",
+				},
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+	plain := stripANSI(out.String())
+	for _, want := range []string{"/btw", "▶ Todo (3 remaining)", "▶ MCP (3 active)"} {
+		if !strings.Contains(plain, want) {
+			t.Fatalf("expected %q in sidebar/footer, got:\n%s", want, plain)
+		}
+	}
+
+	// Trigger /btw answer modal.
+	out.Reset()
+	if err := s.Apply(fe.Frame{
+		Ops: []fe.Op{
+			{Kind: fe.Update, Region: fe.RegionDock, ID: "footer", Node: fe.Footer{
+				Model: "gpt-6.1-sol",
+				ExtensionStatuses: []string{
+					"opencode:btw=answer|what is this?|It is a test answer.",
+				},
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("Apply btw answer failed: %v", err)
+	}
+	btwPlain := stripANSI(out.String())
+	if !strings.Contains(btwPlain, "Answer") || !strings.Contains(btwPlain, "It is a test answer.") {
+		t.Fatalf("expected /btw Answer modal, got:\n%s", btwPlain)
+	}
+	s.mu.Lock()
+	s.handleBtwModalInputLocked("\x1b")
+	s.OpenDiffViewerLocked()
+	out.Reset()
+	_ = s.paintLocked()
+	s.mu.Unlock()
+	diffPlain := stripANSI(out.String())
+	if !strings.Contains(diffPlain, "Diffs") || !strings.Contains(diffPlain, "notes.txt") {
+		t.Fatalf("expected DiffViewer with notes.txt, got:\n%s", diffPlain)
+	}
+
+	s.mu.Lock()
+	s.handleDiffViewerInputLocked("\x1b")
+	s.OpenComposerDrawerLocked("subagents")
+	out.Reset()
+	_ = s.paintLocked()
+	s.mu.Unlock()
+	drawerPlain := stripANSI(out.String())
+	if !strings.Contains(drawerPlain, "Subagents") || !strings.Contains(drawerPlain, "Shell") || !strings.Contains(drawerPlain, "Scripts") {
+		t.Fatalf("expected ComposerDrawer tabs, got:\n%s", drawerPlain)
 	}
 }

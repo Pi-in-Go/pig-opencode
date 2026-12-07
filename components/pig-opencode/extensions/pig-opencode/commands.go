@@ -149,12 +149,20 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 	ext.Command("agent", "Switch agent", s.cmdAgents)
 
 	ext.Command("build", "Switch to build mode", func(ctx sdk.Context, _ string) error {
+		if !s.isKnownAgent("build") {
+			ctx.Notify("Agent \"build\" is disabled by configuration.", "warning")
+			return nil
+		}
 		s.setAgent(ctx, "build")
 		ctx.Notify("Switched to build mode", "info")
 		return nil
 	})
 
 	ext.Command("plan", "Switch to plan mode", func(ctx sdk.Context, _ string) error {
+		if !s.isKnownAgent("plan") {
+			ctx.Notify("Agent \"plan\" is disabled by configuration.", "warning")
+			return nil
+		}
 		s.setAgent(ctx, "plan")
 		ctx.Notify("Switched to plan mode (read-only)", "info")
 		return nil
@@ -426,11 +434,15 @@ func (s *runtimeState) cmdModels(ctx sdk.Context, args string) error {
 		return nil
 	}
 
+	disableFree := envTruthy("OPENCODE_DISABLE_FREE_MODELS")
 	byLabel := make(map[string]map[string]any, len(avail))
 	labels := make([]string, 0, len(avail))
 	for _, m := range avail {
 		prov, _ := m["provider"].(string)
 		id, _ := m["id"].(string)
+		if disableFree && isFreeTierModel(m, id) {
+			continue
+		}
 		label := id
 		if prov != "" && id != "" {
 			label = prov + "/" + id
@@ -1233,8 +1245,46 @@ func (s *runtimeState) registerCustomCommands(ext *sdk.Extension, cfg *OpenCodeC
 		}
 		ext.Command(cmdDef.Name, desc, func(ctx sdk.Context, args string) error {
 			rendered := expandCommandTemplate(cmdDef.Template, args)
+			if cmdDef.Subagent || cmdDef.Subtask {
+				agentName := cmdDef.Agent
+				if agentName == "" {
+					agentName = "general"
+				}
+				params := map[string]any{
+					"agent":       agentName,
+					"description": fmt.Sprintf("/%s", cmdDef.Name),
+					"prompt":      rendered,
+				}
+				if cmdDef.Model != "" {
+					params["model"] = cmdDef.Model
+				}
+				res, err := s.handleSubagent(ctx, params)
+				if err != nil {
+					safeNotify(ctx, fmt.Sprintf("/%s subagent failed: %v", cmdDef.Name, err), "warning")
+					return nil
+				}
+				if tr, ok := res.(sdk.ToolResult); ok && strings.TrimSpace(tr.Content) != "" {
+					if sendErr := ctx.SendMessage("opencode-command", tr.Content, true, sdk.SendMessageOptions{}); sendErr != nil {
+						safeNotify(ctx, tr.Content, "info")
+					}
+				}
+				return nil
+			}
 			if cmdDef.Agent != "" && s.isKnownAgent(cmdDef.Agent) {
 				s.setAgent(ctx, cmdDef.Agent)
+			}
+			if cmdDef.Model != "" {
+				ms := ParseModelSelectionString(cmdDef.Model)
+				spec := ms.Model
+				if ms.ProviderID != "" && ms.Model != "" {
+					spec = ms.ProviderID + "/" + ms.Model
+				}
+				if spec != "" {
+					_, _ = safeSetModelNamed(ctx, spec)
+				}
+				if ms.Variant != "" {
+					ctx.SetThinkingLevel(ms.Variant)
+				}
 			}
 			return ctx.SendUserMessage(rendered, "")
 		})

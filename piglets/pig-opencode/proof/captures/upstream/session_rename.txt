@@ -1,0 +1,40 @@
+   TIMELINE_OK reply check       + New session
+
+
+
+
+
+
+
+
+
+
+                    /rename                                                                      esc
+
+                    No sessions found
+
+
+                    all projects ctrl+a                                delete ctrl+d   rename ctrl+r
+
+
+                                                /update to install v2.4.5
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · Big Pickle OpenCode
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/fle…/pig-opencode/cap-OcDialogs2/work  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+

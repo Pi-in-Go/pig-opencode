@@ -9,25 +9,25 @@
 
 
 
-                                Configured / Available Providers (use /login <provider>
+                                  Connect an integration                           esc
 
-                            ┃    github-copilot (33 model(s))
+                                  Search
 
-                                enter select · esc close
-
-                                █▀▀▀ ▀▀▀ ▀▀▀▀   ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
-
-                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
-
-                       ┃
-                       ┃  Ask anything… "Fix a TODO in the codebase"
-                       ┃
-                       ┃  Build · gpt-6.1-sol · medium
-                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       …vate/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
-
-
-
+                                  Popular
+                              ┃   OpenCode
+                                  OpenAI
+                                  Anthropic
+                                  Claude Agent
+                                  GitHub Copilot
+                       ┃          Google
+                       ┃  Ask
+                       ┃          Services
+                       ┃  Buil    Amazon Bedrock
+                       ╹▀▀▀▀▀▀    Azure OpenAI                                            ▀▀▀▀▀▀▀▀
+                       …vate/t    Cerebras                                                commands
+                                  DeepSeek
+                                  Fireworks AI
+                                  Google Vertex
 
 
 

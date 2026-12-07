@@ -390,3 +390,192 @@ func TestThemesSystemLightDarkCustomDiscovery(t *testing.T) {
 		t.Fatalf("custom theme lookup mismatch: %+v", cust)
 	}
 }
+
+func TestDialogWiringProductionCallersAndIntegrationForms(t *testing.T) {
+	out := &syncBuffer{}
+	var sent []string
+	var edited []fe.Edit
+	var acted []fe.Action
+	rawSess, err := Frontend().Open(fe.Env{
+		Out:     out,
+		Columns: 120,
+		Getenv:  func(string) string { return "" },
+		Send:    func(text string) { sent = append(sent, text) },
+		Edit:    func(e fe.Edit) { edited = append(edited, e) },
+		Act:     func(a fe.Action) { acted = append(acted, a) },
+	})
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer func() { _ = rawSess.Close() }()
+	s := rawSess.(*session)
+
+	// 1. Apply a host fe.Selector for /models -> automatically upgrades to DialogModel on s.dialogs.
+	_ = s.Apply(fe.Frame{Ops: []fe.Op{
+		{Kind: fe.Insert, Region: fe.RegionDock, ID: "ed", Index: 0, Node: fe.Editor{Text: "", Sendable: true}},
+		{Kind: fe.Insert, Region: fe.RegionDock, ID: "sel-models", Index: 1, Node: fe.Selector{
+			Title: "Select model",
+			Items: []fe.SelectorItem{
+				{ID: "m1", Label: "github-copilot/gpt-5"},
+				{ID: "m2", Label: "anthropic/claude-sonnet"},
+			},
+			Selected: "m1",
+		}},
+	}})
+	if s.dialogs == nil || s.dialogs.Active() == nil || s.dialogs.Active().ID != "dialog-model:sel-models" {
+		t.Fatalf("expected /models selector to upgrade to dialog-model, got %+v", s.dialogs)
+	}
+	// Press Enter -> sends fe.Action Choose and closes dialog.
+	if !s.HandleInput("\r") {
+		t.Fatalf("expected Enter to be handled by upgraded model dialog")
+	}
+	if len(acted) != 1 || acted[0].Kind != fe.Choose || acted[0].Node != "sel-models" {
+		t.Fatalf("expected fe.Action Choose on sel-models, got %+v", acted)
+	}
+	// Remove selector node.
+	_ = s.Apply(fe.Frame{Ops: []fe.Op{{Kind: fe.Remove, Region: fe.RegionDock, ID: "sel-models"}}})
+
+	// 2. Host fe.Toast mirrors into floating top-right toast queue.
+	_ = s.Apply(fe.Frame{Ops: []fe.Op{
+		{Kind: fe.Insert, Region: fe.RegionMain, ID: "toast-1", Index: 0, Node: fe.Toast{
+			Level: fe.ToastWarning,
+			Text:  "Rate limit warning\nApproaching quota",
+		}},
+	}})
+	if cur, _ := s.dialogs.toasts.Current(time.Now()); cur == nil || cur.Title != "Rate limit warning" || cur.Variant != ToastWarning {
+		t.Fatalf("expected host toast in floating queue, got %+v", cur)
+	}
+
+	// 3. /mcps, /export, /rename, /connect, /stash via Enter interception.
+	for _, tc := range []struct {
+		cmd      string
+		expectID string
+	}{
+		{"/mcps", "dialog-mcp"},
+		{"/export", "dialog-export-options"},
+		{"/rename", "dialog-session-rename"},
+		{"/connect", "dialog-integration"},
+		{"/stash list", "dialog-stash"},
+	} {
+		_ = s.Apply(fe.Frame{Ops: []fe.Op{
+			{Kind: fe.Update, Region: fe.RegionDock, ID: "ed", Node: fe.Editor{Text: tc.cmd, Sendable: true}},
+		}})
+		if !s.HandleInput("\r") {
+			t.Fatalf("expected Enter on %s to be intercepted", tc.cmd)
+		}
+		if top := s.dialogs.Active(); top == nil || top.ID != tc.expectID {
+			t.Fatalf("%s opened %+v, want ID %q", tc.cmd, top, tc.expectID)
+		}
+		// Close modal with Escape.
+		s.HandleInput("\x1b")
+	}
+
+	// 4. Export options -> Enter transitions to DialogExportResult and sends /export <path>.
+	_ = s.Apply(fe.Frame{Ops: []fe.Op{
+		{Kind: fe.Update, Region: fe.RegionDock, ID: "ed", Node: fe.Editor{Text: "/export", Sendable: true}},
+	}})
+	s.HandleInput("\r")
+	s.HandleInput("\r") // save to file
+	if top := s.dialogs.Active(); top == nil || top.ID != "dialog-export-result" {
+		t.Fatalf("expected DialogExportResult after export confirm, got %+v", top)
+	}
+	s.HandleInput("c")
+	if !s.dialogs.Active().ExportResult.Copied {
+		t.Fatalf("expected 'c' in DialogExportResult to mark Copied=true")
+	}
+	s.HandleInput("\x1b")
+
+	// 5. IntegrationFormEngine sequential form: boolean, string_choice, number, multiselect, external_link.
+	dm := newDialogManager()
+	var gotAnswers map[string]string
+	eng := &IntegrationFormEngine{
+		DM:    dm,
+		Title: "Configure Provider",
+		Fields: []IntegrationFormField{
+			{Key: "ver", Kind: "hidden", Default: "2"},
+			{Key: "use_cloud", Label: "Use cloud?", Kind: "boolean", Required: true},
+			{Key: "region", Label: "Region", Kind: "string_choice", Options: []string{"us-east", "eu-west"}, Required: true, WhenKey: "use_cloud", WhenOp: "eq", WhenValue: "true"},
+			{Key: "port", Label: "Port", Kind: "integer", Default: "8080", Required: true},
+			{Key: "scopes", Label: "Scopes", Kind: "multiselect", Options: []string{"read", "write"}, MaxItems: 2, Required: true},
+			{Key: "docs", Label: "Authorize", Kind: "external_link", Default: "https://example.com/auth"},
+		},
+		OnComplete: func(ans map[string]string, dm *dialogManager) DialogActionResult {
+			gotAnswers = ans
+			return CompleteIntegrationConnect(dm, "custom", "Custom", nil)
+		},
+	}
+	eng.Start()
+	// Step 1: boolean -> select "Yes"
+	dm.Active().Select.Submit(dm)
+	// Step 2: string_choice -> select "us-east"
+	dm.Active().Select.Submit(dm)
+	// Step 3: integer -> validate invalid then submit valid
+	if errMsg := dm.Active().Prompt.Validate("abc"); errMsg == "" {
+		t.Fatalf("expected integer validation error for 'abc'")
+	}
+	dm.Active().Prompt.OnSubmit("9090", dm)
+	// Step 4: multiselect -> toggle first item then Continue
+	dm.Active().Select.Submit(dm) // toggles "read"
+	dm.Active().Select.MoveTo("__continue__")
+	dm.Active().Select.Submit(dm)
+	// Step 5: external_link -> Open link then I finished
+	dm.Active().Select.Submit(dm) // Open link
+	dm.Active().Select.MoveTo("__done__")
+	res := dm.Active().Select.Submit(dm)
+	if gotAnswers["ver"] != "2" || gotAnswers["use_cloud"] != "true" || gotAnswers["region"] != "us-east" || gotAnswers["port"] != "9090" || gotAnswers["scopes"] != "read" || gotAnswers["docs"] != "opened" {
+		t.Fatalf("unexpected form answers: %+v", gotAnswers)
+	}
+	if res.Toast == nil || res.Toast.Title != "Connected Custom" {
+		t.Fatalf("expected post-connect toast, got %+v", res.Toast)
+	}
+}
+
+func TestPromptHistoryDirectoryCompletionAndV2ThemeTokens(t *testing.T) {
+	// PromptHistory Up/Down + draft restoration.
+	var h PromptHistory
+	h.Append("first prompt", "normal", nil)
+	h.Append("second prompt", "normal", nil)
+	prev, ok := h.Previous("unsent draft")
+	if !ok || prev.Text != "second prompt" {
+		t.Fatalf("Previous(1) = %+v, ok=%v", prev, ok)
+	}
+	prev, ok = h.Previous("")
+	if !ok || prev.Text != "first prompt" {
+		t.Fatalf("Previous(2) = %+v, ok=%v", prev, ok)
+	}
+	nxt, ok := h.Next()
+	if !ok || nxt.Text != "second prompt" {
+		t.Fatalf("Next(1) = %+v, ok=%v", nxt, ok)
+	}
+	nxt, ok = h.Next()
+	if !ok || nxt.Text != "unsent draft" {
+		t.Fatalf("Next(2) should restore draft, got %+v, ok=%v", nxt, ok)
+	}
+
+	// CompleteDirectoryArg combines recents and filesystem dirs without duplicates.
+	tmp := t.TempDir()
+	subA := filepath.Join(tmp, "alpha")
+	subB := filepath.Join(tmp, "beta")
+	_ = os.MkdirAll(subA, 0o755)
+	_ = os.MkdirAll(subB, 0o755)
+	items := CompleteDirectoryArg(tmp, "", []string{subA})
+	if len(items) != 2 || !items[0].IsRecent || items[0].Description != "recent" || items[1].Path != subB {
+		t.Fatalf("CompleteDirectoryArg mismatch: %+v", items)
+	}
+
+	// V2 theme tokens + StatefulColor precedence (disabled > pressed > focused > selected > hovered > base).
+	v2 := ResolveTheme("opencode").ExpandV2Tokens()
+	if v2.TextFaint == "" || v2.BgRaisedMax == "" || v2.FindBgCurrent == "" || len(v2.Categorical) < 6 {
+		t.Fatalf("V2ThemeTokens incomplete: %+v", v2)
+	}
+	sc := v2.BgActionPrimary
+	if got := sc.Resolve(StateFlags{Disabled: true, Pressed: true}); got != sc.Disabled {
+		t.Fatalf("disabled must beat pressed: got %q, want %q", got, sc.Disabled)
+	}
+	if got := sc.Resolve(StateFlags{Pressed: true, Hovered: true}); got != sc.Pressed {
+		t.Fatalf("pressed must beat hovered: got %q, want %q", got, sc.Pressed)
+	}
+	if got := sc.Resolve(StateFlags{}); got != sc.Base {
+		t.Fatalf("empty flags should return base: got %q, want %q", got, sc.Base)
+	}
+}

@@ -5078,3 +5078,182 @@ func wrapPlain(text string, maxCols int) []string {
 	}
 	return out
 }
+
+// StatefulColor models upstream V2 StatefulColor (`packages/theme/src/tui/resolve.ts:182`)
+// with precedence: disabled > pressed > focused > selected > hovered > base.
+type StatefulColor struct {
+	Base     string
+	Hovered  string
+	Selected string
+	Focused  string
+	Pressed  string
+	Disabled string
+}
+
+// StateFlags represents interactive widget state flags for StatefulColor resolution.
+type StateFlags struct {
+	Disabled bool
+	Pressed  bool
+	Focused  bool
+	Selected bool
+	Hovered  bool
+}
+
+// Resolve returns the color matching upstream precedence (disabled > pressed > focused > selected > hovered > base).
+func (c StatefulColor) Resolve(f StateFlags) string {
+	if f.Disabled && c.Disabled != "" {
+		return c.Disabled
+	}
+	if f.Pressed && c.Pressed != "" {
+		return c.Pressed
+	}
+	if f.Focused && c.Focused != "" {
+		return c.Focused
+	}
+	if f.Selected && c.Selected != "" {
+		return c.Selected
+	}
+	if f.Hovered && c.Hovered != "" {
+		return c.Hovered
+	}
+	return c.Base
+}
+
+// V2ThemeTokens provides the expanded OpenCode V2 semantic token tree derived from a
+// ThemePalette (matching packages/theme/src/tui/expand.ts & types.ts).
+type V2ThemeTokens struct {
+	TextFaint       string
+	TextSelection   string
+	BgSelection     string
+	BgRaisedBase    string
+	BgRaisedHigh    string
+	BgRaisedMax     string
+	ScrollbarBase   string
+	FindTextCurrent string
+	FindBgMatch     string
+	FindBgCurrent   string
+
+	TextActionPrimary     StatefulColor
+	TextActionSecondary   StatefulColor
+	TextActionDestructive StatefulColor
+	TextFormfield         StatefulColor
+
+	BgActionPrimary     StatefulColor
+	BgActionSecondary   StatefulColor
+	BgActionDestructive StatefulColor
+	BgFormfield         StatefulColor
+
+	TextFeedbackErrorMuted   string
+	TextFeedbackWarningMuted string
+	TextFeedbackSuccessMuted string
+	TextFeedbackInfoMuted    string
+
+	BgFeedbackError   string
+	BgFeedbackWarning string
+	BgFeedbackSuccess string
+	BgFeedbackInfo    string
+
+	Categorical []string
+}
+
+// ExpandV2Tokens derives the full V2 token set from a resolved ThemePalette.
+func (t ThemePalette) ExpandV2Tokens() V2ThemeTokens {
+	textFaint := tint(t.Background, t.TextMuted, 0.6)
+	selBg := t.selectionBg()
+	raisedBase := t.BackgroundPanel
+	raisedHigh := t.BackgroundElement
+	raisedMax := tint(t.BackgroundElement, t.Text, 0.08)
+
+	return V2ThemeTokens{
+		TextFaint:       textFaint,
+		TextSelection:   t.Text,
+		BgSelection:     selBg,
+		BgRaisedBase:    raisedBase,
+		BgRaisedHigh:    raisedHigh,
+		BgRaisedMax:     raisedMax,
+		ScrollbarBase:   t.BorderSubtle,
+		FindTextCurrent: t.Background,
+		FindBgMatch:     tint(t.Background, t.Warning, 0.25),
+		FindBgCurrent:   t.Warning,
+
+		TextActionPrimary: StatefulColor{
+			Base:     t.Background,
+			Hovered:  t.Background,
+			Selected: t.Background,
+			Focused:  t.Background,
+			Pressed:  t.Background,
+			Disabled: t.TextMuted,
+		},
+		TextActionSecondary: StatefulColor{
+			Base:     t.Text,
+			Hovered:  t.Text,
+			Selected: t.Text,
+			Focused:  t.Text,
+			Pressed:  t.Text,
+			Disabled: textFaint,
+		},
+		TextActionDestructive: StatefulColor{
+			Base:     t.Error,
+			Hovered:  t.Text,
+			Selected: t.Text,
+			Focused:  t.Text,
+			Pressed:  t.Text,
+			Disabled: tint(t.Background, t.Error, 0.45),
+		},
+		TextFormfield: StatefulColor{
+			Base:     t.Text,
+			Hovered:  t.Text,
+			Selected: t.Text,
+			Focused:  t.Text,
+			Pressed:  t.Text,
+			Disabled: textFaint,
+		},
+
+		BgActionPrimary: StatefulColor{
+			Base:     t.Primary,
+			Hovered:  tint(t.Primary, t.Text, 0.12),
+			Selected: t.Primary,
+			Focused:  t.Primary,
+			Pressed:  tint(t.Primary, t.Background, 0.15),
+			Disabled: t.BackgroundElement,
+		},
+		BgActionSecondary: StatefulColor{
+			Base:     t.BackgroundElement,
+			Hovered:  raisedMax,
+			Selected: selBg,
+			Focused:  selBg,
+			Pressed:  t.BackgroundPanel,
+			Disabled: t.BackgroundPanel,
+		},
+		BgActionDestructive: StatefulColor{
+			Base:     tint(t.Background, t.Error, 0.18),
+			Hovered:  t.Error,
+			Selected: t.Error,
+			Focused:  t.Error,
+			Pressed:  tint(t.Error, t.Background, 0.2),
+			Disabled: t.BackgroundPanel,
+		},
+		BgFormfield: StatefulColor{
+			Base:     t.BackgroundElement,
+			Hovered:  raisedMax,
+			Selected: selBg,
+			Focused:  t.BackgroundElement,
+			Pressed:  t.BackgroundPanel,
+			Disabled: t.BackgroundPanel,
+		},
+
+		TextFeedbackErrorMuted:   tint(t.Background, t.Error, 0.65),
+		TextFeedbackWarningMuted: tint(t.Background, t.Warning, 0.65),
+		TextFeedbackSuccessMuted: tint(t.Background, t.Success, 0.65),
+		TextFeedbackInfoMuted:    tint(t.Background, t.Info, 0.65),
+
+		BgFeedbackError:   tint(t.Background, t.Error, 0.15),
+		BgFeedbackWarning: tint(t.Background, t.Warning, 0.15),
+		BgFeedbackSuccess: tint(t.Background, t.Success, 0.15),
+		BgFeedbackInfo:    tint(t.Background, t.Info, 0.15),
+
+		Categorical: []string{
+			t.Primary, t.Secondary, t.Accent, t.Info, t.Success, t.Warning, t.Error,
+		},
+	}
+}

@@ -1,0 +1,40 @@
+
+                                                          ┃                                                          ┃
+                                                          ┃  2 plugins failed                        › Open plugins  ┃
+                                                          ┃                                                          ┃
+                                                          ┃  /Users/kinsy/.config/opencode/plugins/axi-chrome-       ┃
+                                                          ┃  devtools-axi.js, /Users/kinsy/.config/opencode/         ┃
+                                                          ┃  plugins/axi-gh-axi.js                                   ┃
+                                                          ┃  Run /plugins to view details.                           ┃
+                                                          ┃                                                          ┃
+
+
+                    Search sessions                                                              esc
+
+                    Today
+                ┃   TIMELINE_OK reply check
+                    Exact FIND_TARGET_ALPHA reply
+                    Replace beta in notes.txt
+                    notes.txt beta replacement
+                    notes.txt line count
+
+                    Tue Dec 01 2026
+                    Greeting
+                    Greeting
+
+                    Mon Nov 30 2026
+                    Greeting
+
+
+
+                    current directory ctrl+a                           delete ctrl+d   rename ctrl+r
+
+
+
+
+
+
+
+
+  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+

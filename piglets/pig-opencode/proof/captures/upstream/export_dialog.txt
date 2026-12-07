@@ -1,0 +1,40 @@
+   TIMELINE_OK reply check       +
+
+  ┃
+  ┃  Reply with exactly: TIMELINE_OK
+  ┃
+
+     + 1 thought
+
+     TIMELINE_OK
+
+     Build · Big Pickle · 2.4s
+                                  Export session                                   esc
+
+                              ┃   Format                                    ‹ markdown ›
+                                  Location                                     project
+
+                                  Options
+                                  Thinking                                     include
+                                  Tools                                        include
+
+
+                                                           copy c   save to file enter
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · Big Pickle OpenCode
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /private/tmp/fleet-parity/pig-opencode/work                                              12.9K (6%)  ctrl+p commands
+

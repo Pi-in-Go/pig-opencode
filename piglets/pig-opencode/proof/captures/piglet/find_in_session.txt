@@ -6,7 +6,7 @@
 
      FIND_TARGET_ALPHA and FIND_TARGET_ALPHA
 
-     Build · gpt-6.1-sol · 2.0s · 6.0 tok/s
+     Build · gpt-6.1-sol · 1.9s · 6.3 tok/s
 
 
 
@@ -34,7 +34,7 @@
   ┃
   ┃  FIND_TARGET
   ┃
-  ┃  Find · 1 of 4
+  ┃  Build · gpt-6.1-sol · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                                                                           enter next  shift+enter previous  esc close
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
 

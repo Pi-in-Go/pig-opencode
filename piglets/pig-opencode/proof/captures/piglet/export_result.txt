@@ -1,0 +1,40 @@
+   New session           +
+                                                                        ┃ Exported session transcript to             ┃
+  ┃ ℹ Exported session transcript to /private/tmp/fleet-parity/pig-openc┃ /private/tmp/fleet-parity/pig-opencode/wor ┃
+                                                                        ┃ k/opencode-session-session.md              ┃
+
+
+
+
+
+
+
+                                  Session exported                                 esc
+
+                                  Saved to
+                                  /private/tmp/fleet-parity/pig-opencode/work/opencode
+                                  -session-session.md
+
+
+                                                                           copy path c
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Ask anything… "Fix a TODO in the codebase"
+  ┃
+  ┃  Build · gpt-6.1-sol · medium
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /private/tmp/fleet-parity/pig-opencode/work                                        shift+tab agents  ctrl+p commands
+

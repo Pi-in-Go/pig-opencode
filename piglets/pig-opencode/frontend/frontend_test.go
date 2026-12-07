@@ -182,11 +182,16 @@ func TestTranscriptAndToolCards(t *testing.T) {
 	if !strings.Contains(collapsedPlain, "Build · claude-sonnet-4") {
 		t.Fatalf("expected assistant badge in transcript output, got:\n%s", collapsedPlain)
 	}
-	// Pressing Ctrl+E expands all tool cards.
-	out.Reset()
-	if !s.HandleInput("\x05") {
-		t.Fatalf("expected Ctrl+E to toggle tool group expansion")
+	// Ctrl+E is input.line.end upstream, not expand; it must pass through to the host editor.
+	if s.HandleInput("\x05") {
+		t.Fatalf("expected Ctrl+E to pass through to editor (input.line.end), not toggle expansion")
 	}
+	// Cycling verbosity via <leader>v twice (low -> medium -> high) expands all tool cards.
+	out.Reset()
+	s.HandleInput("\x18")
+	s.HandleInput("v")
+	s.HandleInput("\x18")
+	s.HandleInput("v")
 	plain := stripANSI(out.String())
 	for _, want := range []string{
 		"→ Read main.go",
@@ -946,13 +951,23 @@ func TestNewLeaderChordsCtrlOAndF2(t *testing.T) {
 	}
 	defer func() { _ = s.Close() }()
 
+	// Ctrl+X l opens the native Sessions modal directly; Escape closes it before the next chord.
+	if !s.HandleInput("\x18") || !s.HandleInput("l") {
+		t.Fatalf("expected Ctrl+X l to open native sessions dialog")
+	}
+	if !strings.Contains(stripANSI(out.String()), "Search sessions") {
+		t.Fatalf("expected Ctrl+X l to render native sessions dialog, got:\n%s", stripANSI(out.String()))
+	}
+	if !s.HandleInput("\x1b") {
+		t.Fatalf("expected Escape to close sessions dialog")
+	}
+
 	chords := []struct {
 		key  string
 		want string
 	}{
 		{"e", "/editor"},
 		{"g", "/timeline"},
-		{"l", "/sessions"},
 		{"m", "/models"},
 		{"t", "/themes"},
 	}
@@ -968,7 +983,7 @@ func TestNewLeaderChordsCtrlOAndF2(t *testing.T) {
 		t.Fatalf("expected F2 to be handled")
 	}
 
-	want := []string{"/editor", "/timeline", "/sessions", "/models", "/themes", "/open", "/models --recent"}
+	want := []string{"/editor", "/timeline", "/models", "/themes", "/open", "/models --recent"}
 	if len(sent) != len(want) {
 		t.Fatalf("sent commands mismatch: got %v, want %v", sent, want)
 	}

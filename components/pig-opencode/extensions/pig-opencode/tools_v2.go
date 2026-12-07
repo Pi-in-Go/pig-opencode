@@ -440,6 +440,20 @@ func (s *runtimeState) handleWebSearch(ctx sdk.Context, params map[string]any) (
 		}
 		return nil
 	}
+	if cfg != nil && cfg.Websearch.Disabled {
+		return nil, sdk.NewToolError("websearch is disabled in configuration")
+	}
+	if cfgProvider == "random" {
+		candidates := []string{}
+		for _, cand := range []string{"exa", "firecrawl", "tavily", "brave", "parallel", "tinyfish", "duckduckgo"} {
+			if checkWSProvider(cand) == nil {
+				candidates = append(candidates, cand)
+			}
+		}
+		if len(candidates) > 0 {
+			cfgProvider = candidates[int(time.Now().UnixNano())%len(candidates)]
+		}
+	}
 	if cfgProvider != "" {
 		if err := checkWSProvider(cfgProvider); err != nil {
 			return nil, sdk.NewToolError(err.Error())
@@ -454,6 +468,12 @@ func (s *runtimeState) handleWebSearch(ctx sdk.Context, params map[string]any) (
 				key = strings.TrimSpace(os.Getenv("EXA_API_KEY"))
 			}
 			results, err = searchExa(reqCtx, client, query, key, cfgBaseURL)
+		case "firecrawl":
+			key := cfgKey
+			if key == "" {
+				key = strings.TrimSpace(os.Getenv("FIRECRAWL_API_KEY"))
+			}
+			results, err = searchFirecrawl(reqCtx, client, query, key, cfgBaseURL)
 		case "tavily":
 			key := cfgKey
 			if key == "" {
@@ -472,6 +492,12 @@ func (s *runtimeState) handleWebSearch(ctx sdk.Context, params map[string]any) (
 				key = strings.TrimSpace(os.Getenv("PARALLEL_API_KEY"))
 			}
 			results, err = searchParallel(reqCtx, client, query, key, cfgBaseURL)
+		case "tinyfish":
+			key := cfgKey
+			if key == "" {
+				key = strings.TrimSpace(os.Getenv("TINYFISH_API_KEY"))
+			}
+			results, err = searchTinyFish(reqCtx, client, query, key, cfgBaseURL)
 		case "ddg", "duckduckgo":
 			provider = "duckduckgo"
 			results, err = searchDuckDuckGo(reqCtx, client, query, cfgBaseURL)
@@ -483,6 +509,9 @@ func (s *runtimeState) handleWebSearch(ctx sdk.Context, params map[string]any) (
 		case strings.TrimSpace(os.Getenv("EXA_API_KEY")) != "":
 			provider = "exa"
 			results, err = searchExa(reqCtx, client, query, strings.TrimSpace(os.Getenv("EXA_API_KEY")), cfgBaseURL)
+		case strings.TrimSpace(os.Getenv("FIRECRAWL_API_KEY")) != "":
+			provider = "firecrawl"
+			results, err = searchFirecrawl(reqCtx, client, query, strings.TrimSpace(os.Getenv("FIRECRAWL_API_KEY")), cfgBaseURL)
 		case strings.TrimSpace(os.Getenv("TAVILY_API_KEY")) != "":
 			provider = "tavily"
 			results, err = searchTavily(reqCtx, client, query, strings.TrimSpace(os.Getenv("TAVILY_API_KEY")), cfgBaseURL)
@@ -492,6 +521,9 @@ func (s *runtimeState) handleWebSearch(ctx sdk.Context, params map[string]any) (
 		case strings.TrimSpace(os.Getenv("PARALLEL_API_KEY")) != "":
 			provider = "parallel"
 			results, err = searchParallel(reqCtx, client, query, strings.TrimSpace(os.Getenv("PARALLEL_API_KEY")), cfgBaseURL)
+		case strings.TrimSpace(os.Getenv("TINYFISH_API_KEY")) != "":
+			provider = "tinyfish"
+			results, err = searchTinyFish(reqCtx, client, query, strings.TrimSpace(os.Getenv("TINYFISH_API_KEY")), cfgBaseURL)
 		default:
 			results, err = searchDuckDuckGo(reqCtx, client, query, cfgBaseURL)
 		}
@@ -566,11 +598,14 @@ func searchExa(ctx context.Context, client *http.Client, query, apiKey, baseURL 
 }
 
 func searchTavily(ctx context.Context, client *http.Client, query, apiKey, baseURL string) ([]webSearchResult, error) {
-	payload, _ := json.Marshal(map[string]any{
-		"api_key":     apiKey,
+	body := map[string]any{
 		"query":       query,
 		"max_results": 8,
-	})
+	}
+	if apiKey != "" {
+		body["api_key"] = apiKey
+	}
+	payload, _ := json.Marshal(body)
 	endpoint := "https://api.tavily.com/search"
 	if baseURL != "" {
 		endpoint = baseURL + "/search"
@@ -580,6 +615,9 @@ func searchTavily(ctx context.Context, client *http.Client, query, apiKey, baseU
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if apiKey == "" {
+		req.Header.Set("X-Tavily-Access-Mode", "keyless")
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, err
@@ -684,6 +722,148 @@ func searchParallel(ctx context.Context, client *http.Client, query, apiKey, bas
 		out = append(out, webSearchResult{Title: r.Title, URL: r.URL, Snippet: strings.Join(r.Excerpts, " ")})
 	}
 	return out, nil
+}
+
+// searchFirecrawl queries Firecrawl's v2 MCP/search endpoint (plugin.builtin:opencode.websearch.firecrawl).
+func searchFirecrawl(ctx context.Context, client *http.Client, query, apiKey, baseURL string) ([]webSearchResult, error) {
+	endpoint := "https://mcp.firecrawl.dev/v2/mcp"
+	if baseURL != "" {
+		endpoint = baseURL
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "firecrawl_search",
+			"arguments": map[string]any{
+				"query": query,
+				"limit": 8,
+			},
+		},
+	})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	if apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return parseMCPWebSearchResponse(resp.Body)
+}
+
+// searchTinyFish queries TinyFish's MCP endpoint with keyless header fallback
+// (plugin.builtin:opencode.websearch.tinyfish).
+func searchTinyFish(ctx context.Context, client *http.Client, query, apiKey, baseURL string) ([]webSearchResult, error) {
+	endpoint := "https://agent.tinyfish.ai/mcp"
+	if baseURL != "" {
+		endpoint = baseURL
+	}
+	payload, _ := json.Marshal(map[string]any{
+		"jsonrpc": "2.0",
+		"id":      1,
+		"method":  "tools/call",
+		"params": map[string]any{
+			"name": "web_search",
+			"arguments": map[string]any{
+				"query": query,
+			},
+		},
+	})
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	if apiKey != "" {
+		req.Header.Set("Authorization", "Bearer "+apiKey)
+	} else {
+		req.Header.Set("X-TinyFish-Access-Mode", "keyless")
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	return parseMCPWebSearchResponse(resp.Body)
+}
+
+func parseMCPWebSearchResponse(r io.Reader) ([]webSearchResult, error) {
+	raw, err := io.ReadAll(io.LimitReader(r, 512*1024))
+	if err != nil {
+		return nil, err
+	}
+	// Handle JSON-RPC response or direct results JSON.
+	var rpc struct {
+		Result struct {
+			Content []struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"result"`
+		Results []struct {
+			Title   string `json:"title"`
+			URL     string `json:"url"`
+			Snippet string `json:"snippet"`
+			Content string `json:"content"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(raw, &rpc); err == nil {
+		if len(rpc.Results) > 0 {
+			out := make([]webSearchResult, 0, len(rpc.Results))
+			for _, item := range rpc.Results {
+				snip := item.Snippet
+				if snip == "" {
+					snip = item.Content
+				}
+				out = append(out, webSearchResult{Title: item.Title, URL: item.URL, Snippet: strings.TrimSpace(snip)})
+			}
+			return out, nil
+		}
+		var out []webSearchResult
+		for _, c := range rpc.Result.Content {
+			if strings.TrimSpace(c.Text) == "" {
+				continue
+			}
+			var nested struct {
+				Results []struct {
+					Title       string `json:"title"`
+					URL         string `json:"url"`
+					Description string `json:"description"`
+					Content     string `json:"content"`
+				} `json:"results"`
+			}
+			if json.Unmarshal([]byte(c.Text), &nested) == nil && len(nested.Results) > 0 {
+				for _, item := range nested.Results {
+					snip := item.Description
+					if snip == "" {
+						snip = item.Content
+					}
+					out = append(out, webSearchResult{Title: item.Title, URL: item.URL, Snippet: strings.TrimSpace(snip)})
+				}
+			} else {
+				out = append(out, webSearchResult{Title: "Search result", Snippet: strings.TrimSpace(c.Text)})
+			}
+		}
+		if len(out) > 0 {
+			return out, nil
+		}
+	}
+	return nil, nil
 }
 
 var reDDGLink = regexp.MustCompile(`(?is)<a[^>]+class="[^"]*result__a[^"]*"[^>]+href="([^"]+)"[^>]*>(.*?)</a>`)
@@ -1765,9 +1945,11 @@ func (s *runtimeState) handlePatch(ctx sdk.Context, params map[string]any) (any,
 
 	type preparedWrite struct {
 		absPath  string
+		relPath  string
 		deleteAt string
 		data     []byte
 		summary  string
+		patch    string
 	}
 	var plan []preparedWrite
 
@@ -1790,14 +1972,17 @@ func (s *runtimeState) handlePatch(ctx sdk.Context, params map[string]any) (any,
 			}
 			plan = append(plan, preparedWrite{
 				absPath: absPath,
+				relPath: relPath,
 				data:    []byte(content),
 				summary: fmt.Sprintf("A %s", relPath),
+				patch:   buildUnifiedDiff(relPath, "", content),
 			})
 		case patchOpDelete:
 			if _, err := os.Stat(absPath); err != nil {
 				return nil, sdk.NewToolError(fmt.Sprintf("cannot delete %s: %v", op.path, err))
 			}
 			plan = append(plan, preparedWrite{
+				relPath:  relPath,
 				deleteAt: absPath,
 				summary:  fmt.Sprintf("D %s", relPath),
 			})
@@ -1837,15 +2022,18 @@ func (s *runtimeState) handlePatch(ctx sdk.Context, params map[string]any) (any,
 			}
 			plan = append(plan, preparedWrite{
 				absPath:  targetPath,
+				relPath:  relPath,
 				deleteAt: deleteAt,
 				data:     outBytes,
 				summary:  summary,
+				patch:    buildUnifiedDiff(relPath, norm, strings.ReplaceAll(updated, "\r\n", "\n")),
 			})
 		}
 	}
 
 	// Phase 2: Snapshot and commit all changes.
 	var summaries []string
+	var unifiedPatches []string
 	for _, p := range plan {
 		if p.deleteAt != "" {
 			s.snapshotBeforeEdit(p.deleteAt)
@@ -1868,12 +2056,19 @@ func (s *runtimeState) handlePatch(ctx sdk.Context, params map[string]any) (any,
 			s.recordModifiedFile(ctx, p.deleteAt)
 		}
 		summaries = append(summaries, p.summary)
+		if p.patch != "" {
+			unifiedPatches = append(unifiedPatches, p.patch)
+		}
 	}
 
+	details := map[string]any{"files": summaries}
+	if len(unifiedPatches) > 0 {
+		details["patch"] = strings.Join(unifiedPatches, "\n")
+	}
 	return sdk.ToolResult{
 		Content: "Patch applied successfully:\n" + strings.Join(summaries, "\n"),
 		Preview: fmt.Sprintf("patched %d file(s)", len(summaries)),
-		Details: map[string]any{"files": summaries},
+		Details: details,
 	}, nil
 }
 

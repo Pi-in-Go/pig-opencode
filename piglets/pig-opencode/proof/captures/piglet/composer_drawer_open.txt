@@ -1,0 +1,40 @@
+   Exact Response Request          +
+
+  ┃
+  ┃  Reply with exactly: DRAWER_OK
+  ┃
+
+     DRAWER_OK
+
+     Build · gpt-6.1-sol · 2.5s · 2.7 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃   Subagents   Shell   Scripts
+  ┃
+  ┃  No subagents (all)
+  ┃
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                                                                                    ←/→ tabs  ctrl+a filter  esc close
+

@@ -1,0 +1,40 @@
+   Exact Response Request          +
+
+  ┃
+  ┃  Reply with exactly: QUEUE_BASE
+  ┃
+
+     QUEUE_BASE
+
+     Build · gpt-6.1-sol · 1.8s · 3.2 tok/s
+
+
+                                Queued Prompts                                       esc
+
+                                No queued prompts
+
+                                enter steer  ctrl+d delete  ctrl+u undo  esc close
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Ask anything… "Fix a TODO in the codebase"
+  ┃
+  ┃  Build · gpt-6.1-sol · medium
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+

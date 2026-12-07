@@ -1,0 +1,40 @@
+
+                                                          ┃                                                          ┃
+                                                          ┃  2 plugins failed                        › Open plugins  ┃
+                                                          ┃                                                          ┃
+                                                          ┃  /Users/kinsy/.config/opencode/plugins/axi-chrome-       ┃
+                                                          ┃  devtools-axi.js, /Users/kinsy/.config/opencode/         ┃
+                                                          ┃  plugins/axi-gh-axi.js                                   ┃
+                                                          ┃  Run /plugins to view details.                           ┃
+                                                          ┃                                                          ┃
+
+
+                    Search sessions in work                                                      esc
+
+                    No sessions available
+
+
+                    all projects ctrl+a                                delete ctrl+d   rename ctrl+r
+
+
+                                                /update to install v2.4.5
+
+                       ┃
+                       ┃  Ask anything… "Fix broken tests"
+                       ┃
+                       ┃  Build · Big Pickle OpenCode
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/fle…/pig-opencode/cap-OcDialogs2/work  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+
