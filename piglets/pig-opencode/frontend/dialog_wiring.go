@@ -579,7 +579,15 @@ func buildDefaultIntegrations(connected map[string]int, extraServices ...service
 			Connected: isConn,
 			Accounts:  accs,
 			Methods: []IntegrationMethod{
-				{ID: "api_key", Label: "API key", Kind: "api_key", Description: "Enter an API key"},
+				{
+					ID:          "api_key",
+					Label:       "API key",
+					Kind:        "api_key",
+					Description: "Enter an API key",
+					Fields: []IntegrationFormField{
+						{Key: "api_key", Label: "API key", Kind: "text", Required: true},
+					},
+				},
 			},
 		})
 	}
@@ -1537,7 +1545,26 @@ func (s *session) openSettingsDialogLocked() {
 			}
 			return DialogActionResult{Handled: true}
 		}},
-		{Value: "session.image_preview", Title: "Transcript images", Category: "Session", SearchText: "attachments images tool output", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether images are shown in the chat"},
+		{Value: "session.image_preview", Title: "Transcript images", Category: "Session", SearchText: "attachments images tool output", Choice: &DialogSelectChoiceSpec{Value: func() string {
+			if s.showTranscriptImages {
+				return "on"
+			}
+			return "off"
+		}()}, FooterOverhang: 2, Detail: "Whether images are shown in the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
+			s.showTranscriptImages = !s.showTranscriptImages
+			if top := dm.Active(); top != nil && top.Select != nil {
+				next := "off"
+				if s.showTranscriptImages {
+					next = "on"
+				}
+				for i := range top.Select.Cfg.Options {
+					if top.Select.Cfg.Options[i].Value == "session.image_preview" && top.Select.Cfg.Options[i].Choice != nil {
+						top.Select.Cfg.Options[i].Choice.Value = next
+					}
+				}
+			}
+			return DialogActionResult{Handled: true}
+		}},
 		{Value: "session.tps", Title: "TPS", Category: "Session", SearchText: "tokens per second throughput", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether tokens per second are shown for responses"},
 		{Value: "session.new_location", Title: "New session location", Category: "Session", SearchText: "directory cwd inherit", Choice: &DialogSelectChoiceSpec{Value: "launch directory"}, FooterOverhang: 2, Detail: "Directory new sessions start in"},
 		{Value: "session.permissions", Title: "Permissions", Category: "Session", SearchText: "approve accept permission requests", Choice: &DialogSelectChoiceSpec{Value: "prompt"}, FooterOverhang: 2, Detail: "Whether permission requests ask you or auto accept"},

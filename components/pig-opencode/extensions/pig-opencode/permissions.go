@@ -337,6 +337,8 @@ type SavedPermissionStore struct {
 	rules []PermissionRule
 }
 
+// opencodeDataDir returns OpenCode's read-only data directory ($XDG_DATA_HOME/opencode
+// or ~/.local/share/opencode). Used only for read-only inspection (never written to).
 func opencodeDataDir() string {
 	if xdg := strings.TrimSpace(os.Getenv("XDG_DATA_HOME")); xdg != "" {
 		return filepath.Join(xdg, "opencode")
@@ -349,7 +351,7 @@ func opencodeDataDir() string {
 }
 
 func savedPermissionsFile(cwd string) string {
-	base := opencodeDataDir()
+	base := pigAgentDir()
 	if base == "" {
 		return ""
 	}
@@ -360,9 +362,8 @@ func savedPermissionsFile(cwd string) string {
 			key = key[len(key)-96:]
 		}
 	}
-	return filepath.Join(base, "permissions", key+".json")
+	return filepath.Join(base, "opencode-permissions", key+".json")
 }
-
 func loadSavedPermissions(cwd string) *SavedPermissionStore {
 	s := &SavedPermissionStore{path: savedPermissionsFile(cwd)}
 	if s.path == "" {
@@ -561,16 +562,7 @@ func matchRulePattern(normPerm, rulePat, resource string) bool {
 		normRes = filepath.ToSlash(expandHomePath(resource))
 		normRule = filepath.ToSlash(expandHomePath(rulePat))
 	}
-	if WildcardMatch(normRes, normRule, ignoreCase) {
-		return true
-	}
-	if IsPathPermissionAction(normPerm) {
-		base := filepath.Base(normRes)
-		if base != "" && base != normRes && WildcardMatch(base, normRule, ignoreCase) {
-			return true
-		}
-	}
-	return false
+	return WildcardMatch(normRes, normRule, ignoreCase)
 }
 
 func matchLastRule(rules []PermissionRule, normPerm, resource string) (PermissionRule, bool) {
@@ -612,13 +604,11 @@ func (pe *PermissionEngine) Evaluate(permission, pattern string) PermissionActio
 	return act
 }
 
-// EvaluateWithReason evaluates a single resource and returns any policy denial message.
 func (pe *PermissionEngine) EvaluateWithReason(permission, pattern string) (PermissionAction, string) {
 	if pe == nil {
-		return ActionAllow, ""
+		return ActionAsk, ""
 	}
 	normPerm := normalizePermissionKey(permission)
-
 	// 1. Managed policies (`tool.use` with `<tool>:<input>` resource).
 	if len(pe.managedPolicies) > 0 {
 		res := normPerm + ":" + pattern
@@ -699,10 +689,9 @@ func foldReachableEffects(initial map[PermissionAction]bool, rules []PermissionR
 // return for any resource of permission (matching PermissionPolicy.reachableEffects).
 func (pe *PermissionEngine) ReachableEffects(permission string) map[PermissionAction]bool {
 	if pe == nil {
-		return map[PermissionAction]bool{ActionAllow: true}
+		return map[PermissionAction]bool{ActionAsk: true}
 	}
 	normPerm := normalizePermissionKey(permission)
-	// Start from base rules with default `ask`.
 	reachable := foldReachableEffects(map[PermissionAction]bool{ActionAsk: true}, pe.rules, normPerm)
 
 	// Fallback settles `ask` if reachable.

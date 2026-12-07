@@ -1239,8 +1239,10 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		promptLines[i] = mPad + pl
 	}
 
-	// Layout: [tabBar (1 row)] + [1 top padding row] + [transcript] + [optional jump row] + [optional queued dock] + [promptLines] + [1-row bottom margin]
-	headerRows := 2
+	// Upstream routes/session/index.tsx:1675-1727: scrollbox starts directly below tabBar (row 1)
+	// with 1-row top padding inside the scroll content (only visible when not scrolled past top).
+	// When content fits without scrolling, a leading blank row separates tabBar from row 0.
+	headerRows := 1
 	bottomMargin := 1
 	if rows < headerRows+len(promptLines)+len(queuedDockLines)+2 {
 		bottomMargin = 0
@@ -1252,6 +1254,11 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	transcriptBudget := viewRows - headerRows - len(promptLines) - len(queuedDockLines)
 	if transcriptBudget < 0 {
 		transcriptBudget = 0
+	}
+	// Prepend 1-row top spacer to transcriptLines so it scrolls off when content overflows
+	// (matching upstream scrollbox starting at row 1).
+	if len(transcriptLines) > 0 {
+		transcriptLines = append([]string{""}, transcriptLines...)
 	}
 	s.maxScroll = len(transcriptLines) - transcriptBudget
 	if s.maxScroll < 0 {
@@ -1321,7 +1328,7 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	}
 
 	mainLines := make([]string, 0, viewRows)
-	mainLines = append(mainLines, tabBar, "")
+	mainLines = append(mainLines, tabBar)
 	mainLines = append(mainLines, visibleTranscript...)
 	for len(mainLines) < headerRows+effectiveBudget {
 		mainLines = append(mainLines, "")
@@ -2248,6 +2255,9 @@ func (s *session) renderMarkdownNodeLocked(node fe.MarkdownText, width int, st o
 		// Match OpenCode v2.4.3 UserMessage (routes/session/index.tsx:2564-2612):
 		// left ┃ accent bar, BackgroundPanel fill, paddingTop=1, paddingBottom=1, paddingLeft/Right=2.
 		bg := s.theme.BackgroundPanel
+		// Upstream routes/session/index.tsx:2564-2612: left border (1) + paddingLeft(2) + paddingRight(2),
+		// and `width` is mainCols - 4; wrap at innerW = width - 4 (border + left pad 2 + right pad 1)
+		// matching OpenTUI's UserMessage text width.
 		hPad := 2
 		if width < 44 {
 			hPad = 1
@@ -2261,11 +2271,11 @@ func (s *session) renderMarkdownNodeLocked(node fe.MarkdownText, width int, st o
 			}
 		}
 		sidePad := strings.Repeat(" ", hPad)
-		wrapped := wrapPlain(node.Text, innerW)
+		wrapped := wrapPlain(node.Text, innerW+1)
 		out := make([]string, 0, len(wrapped)+2)
 		bar := fgHex(accent) + bgHex(bg) + "┃" + ansiReset
 		padRow := func(content string) string {
-			return bar + bgHex(bg) + sidePad + ansiReset + padRightBg(content, bg, innerW) + bgHex(bg) + sidePad + ansiReset
+			return bar + bgHex(bg) + sidePad + ansiReset + padRightBg(content, bg, innerW+1) + bgHex(bg) + strings.Repeat(" ", max(0, hPad-1)) + ansiReset
 		}
 		out = append(out, padRow(""))
 		for _, wl := range wrapped {

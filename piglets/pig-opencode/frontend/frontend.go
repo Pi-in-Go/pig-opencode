@@ -332,6 +332,7 @@ type session struct {
 	expandedToolIDs      map[string]bool
 	diffViewMode         string // "" (auto) | "unified" | "split"
 	showScrollbar        bool
+	showTranscriptImages bool
 	permCard             permissionCardState
 	find                 findState
 	findNeedsCenter      bool
@@ -917,9 +918,9 @@ func (s *session) HandleInput(data string) bool {
 				return true
 			}
 		}
-		// Close sidebar on Escape when open in narrow-ish viewport (<= 160 cols),
-		// unless a turn is currently running (in which case Escape must reach PiG's host interrupt).
-		if _, working := s.findWorkingLocked(); !working && !s.sidebarHidden && s.cols >= sidebarMinCols && s.cols <= 160 && s.hasConversationLocked() {
+		// Upstream routes/session/index.tsx: Escape only closes the sidebar overlay when
+		// viewport is narrow (< sidebarMinCols = 120), never hiding the docked wide sidebar.
+		if _, working := s.findWorkingLocked(); !working && !s.sidebarHidden && s.cols < sidebarMinCols && s.hasConversationLocked() {
 			s.sidebarHidden = true
 			_ = s.paintLocked()
 			s.mu.Unlock()
