@@ -923,7 +923,11 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 		}
 		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+msg+ansiReset, inset, innerW))
 	} else {
-		// Visible height limit: floor(rows/2) - 6, clamped to [5, 16].
+		// Upstream dialog-select.tsx:270-285:
+		//   limit = floor(rows/2) - 6
+		//   visible scrollbox height is capped at `limit` terminal rows, where each
+		//   non-first category header takes 2 rows (1 blank spacer + 1 header) and
+		//   each first header or option takes 1 row (plus any option.Details rows).
 		limit := rows/2 - 6
 		if limit < 5 {
 			limit = 5
@@ -939,9 +943,36 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 				break
 			}
 		}
-		start, end := modalWindowBounds(len(entries), selEntryIdx, limit)
-		for i := start; i < end; i++ {
+		entryHeight := func(idx int, isFirstVisible bool) int {
+			e := entries[idx]
+			if e.IsHeader {
+				if !e.First && !isFirstVisible {
+					return 2
+				}
+				return 1
+			}
+			return 1 + len(e.Option.Details)
+		}
+		start := 0
+		// Advance start until selEntryIdx fits within `limit` rendered rows.
+		for start < selEntryIdx {
+			h := 0
+			for j := start; j <= selEntryIdx; j++ {
+				h += entryHeight(j, j == start)
+			}
+			if h <= limit {
+				break
+			}
+			start++
+		}
+		usedRows := 0
+		for i := start; i < len(entries); i++ {
 			e := entries[i]
+			need := entryHeight(i, i == start)
+			if usedRows > 0 && usedRows+need > limit {
+				break
+			}
+			usedRows += need
 			if e.IsHeader {
 				if !e.First && i > start {
 					out = append(out, s.dialogRow("", inset, innerW))
@@ -1098,12 +1129,13 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 	// Action bar / footer hints (upstream layout: secondary left-aligned, primary right-aligned,
 	// each formatted as `<title> <key>` with key in TextMuted and title in Text).
 	sel := d.SelectedOption()
+	footerBg := s.theme.popupBg()
 	var leftHints, rightHints []string
 	formatHint := func(title, key string, disabled bool) string {
 		if disabled {
-			return fgHex(s.theme.TextMuted) + bgHex(bg) + title + " " + key + ansiReset
+			return fgHex(s.theme.TextMuted) + bgHex(footerBg) + title + " " + key + ansiReset
 		}
-		return fgHex(s.theme.Text) + bgHex(bg) + title + ansiReset + bgHex(bg) + " " + ansiReset + fgHex(s.theme.TextMuted) + bgHex(bg) + key + ansiReset
+		return fgHex(s.theme.Text) + bgHex(footerBg) + title + ansiReset + bgHex(footerBg) + " " + ansiReset + fgHex(s.theme.TextMuted) + bgHex(footerBg) + key + ansiReset
 	}
 	for _, act := range d.Cfg.Actions {
 		if act.Hidden || act.Key == "" {
@@ -1129,9 +1161,13 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 		}
 	}
 	if len(leftHints) > 0 || len(rightHints) > 0 {
+		dialogFooterRow := func(content string) string {
+			pad := bgHex(footerBg) + strings.Repeat(" ", inset) + ansiReset
+			return pad + padRightBg(content, footerBg, innerW) + pad
+		}
 		out = append(out, s.dialogRow("", inset, innerW))
-		out = append(out, s.dialogRow("", inset, innerW))
-		sep := bgHex(bg) + "   " + ansiReset
+		out = append(out, dialogFooterRow(""))
+		sep := bgHex(footerBg) + "   " + ansiReset
 		leftStr := strings.Join(leftHints, sep)
 		rightStr := strings.Join(rightHints, sep)
 		var footerLine string
@@ -1141,20 +1177,21 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 			if gap < 2 {
 				gap = 2
 			}
-			footerLine = leftStr + bgHex(bg) + strings.Repeat(" ", gap) + ansiReset + rightStr
+			footerLine = leftStr + bgHex(footerBg) + strings.Repeat(" ", gap) + ansiReset + rightStr
 		case rightStr != "":
 			pad := innerW - visibleWidth(rightStr)
 			if pad < 0 {
 				pad = 0
 			}
-			footerLine = bgHex(bg) + strings.Repeat(" ", pad) + ansiReset + rightStr
+			footerLine = bgHex(footerBg) + strings.Repeat(" ", pad) + ansiReset + rightStr
 		default:
 			footerLine = leftStr
 		}
-		out = append(out, s.dialogRow(clipANSI(footerLine, innerW), inset, innerW))
+		out = append(out, dialogFooterRow(clipANSI(footerLine, innerW)))
+		out = append(out, dialogFooterRow(""))
+	} else {
+		out = append(out, s.dialogRow("", inset, innerW))
 	}
-	// Bottom padding row.
-	out = append(out, s.dialogRow("", inset, innerW))
 
 	// Record geometry for mouse hit-testing (translated to screen coordinates by caller).
 	d.LastWidth = w

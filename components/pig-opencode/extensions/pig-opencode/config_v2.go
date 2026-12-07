@@ -369,11 +369,13 @@ func ResolveFeatureFlags(cfg *OpenCodeConfig) map[string]bool {
 	}
 	if cfg != nil && cfg.Experimental != nil {
 		for k, v := range cfg.Experimental {
-			if k == "all_flags" || k == "policies" || k == "part_rows" {
+			norm := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(k)), "-", "_")
+			if norm == "all_flags" || norm == "policies" || norm == "part_rows" {
 				continue
 			}
 			if b, ok := v.(bool); ok {
 				out[k] = b
+				out[norm] = b
 			}
 		}
 	}

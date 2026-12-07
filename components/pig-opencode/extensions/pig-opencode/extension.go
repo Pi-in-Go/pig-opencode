@@ -126,7 +126,7 @@ func Extension() *sdk.Extension {
 			ctx.SetTitle("OpenCode")
 			_ = ctx.RegisterSprite(OpenCodeSpriteDefinition())
 			_ = ctx.SetLogin(OpenCodeLoginDefinition())
-			_ = ctx.AddAutocompleteProvider(alphabeticalSlashAutocompleteFactory)
+			_ = ctx.AddAutocompleteProvider(state.autocompleteFactory)
 			_, _ = ctx.OnThemeChange(func(tctx sdk.Context, theme sdk.UITheme) {
 				mapped := mapHostThemeToOpenCode(theme)
 				if mapped != "" && !strings.EqualFold(mapped, state.getTheme()) {
@@ -269,6 +269,8 @@ func Extension() *sdk.Extension {
 		state.reconcileQueuedPrompts(ctx)
 		return nil, nil
 	})
+
+	ext.OnEvent(sdk.EventAgentBeforeSettle, state.handleGoalBeforeSettle)
 
 	ext.OnEvent(sdk.EventInput, func(ctx sdk.Context, data map[string]any) (any, error) {
 		text, _ := data["text"].(string)
@@ -639,10 +641,14 @@ func (s *runtimeState) publishStatus(ctx sdk.Context) {
 	regMCP := append([]string(nil), s.registeredMCPs...)
 	s.mu.RUnlock()
 	s.safeSetStatus(ctx, "opencode:mcp", formatMCPStatus(s.getConfig(), regMCP))
-	if failedPlugins := countFailedPlugins(s.getConfig()); failedPlugins > 0 {
-		s.safeSetStatus(ctx, "opencode:plugins_failed", strconv.Itoa(failedPlugins))
+	if failedPaths := failedPluginPaths(s.getConfig()); len(failedPaths) > 0 {
+		s.safeSetStatus(ctx, "opencode:plugins_failed", strconv.Itoa(len(failedPaths)))
+		if raw, err := json.Marshal(failedPaths); err == nil {
+			s.safeSetStatus(ctx, "opencode:plugins_failed_paths", string(raw))
+		}
 	} else {
 		s.safeSetStatus(ctx, "opencode:plugins_failed", "")
+		s.safeSetStatus(ctx, "opencode:plugins_failed_paths", "")
 	}
 	if lvl, err := safeGetThinkingLevel(ctx); err == nil && lvl != "" {
 		s.safeSetStatus(ctx, "opencode:thinking", lvl)
@@ -978,21 +984,33 @@ var sessionOnlySlashCommands = map[string]bool{
 	"undo":     true,
 }
 
-func countFailedPlugins(cfg *OpenCodeConfig) int {
+func failedPluginPaths(cfg *OpenCodeConfig) []string {
 	if cfg == nil {
-		return 0
+		return nil
 	}
-	failed := 0
+	var out []string
 	for _, p := range cfg.DiscoveredPlugins {
 		// JS/TS plugins or unbridged scripts cannot execute in the Go runtime
 		// (or failed manifest parsing), mirroring upstream's failed plugin count.
 		if p.Kind == "script" && len(p.Bridged) == 0 {
-			failed++
+			path := p.SourcePath
+			if path == "" {
+				path = p.Name
+			}
+			out = append(out, path)
 		} else if p.Kind == "manifest" && strings.HasPrefix(p.Notes, "invalid manifest JSON") {
-			failed++
+			path := p.SourcePath
+			if path == "" {
+				path = p.Name
+			}
+			out = append(out, path)
 		}
 	}
-	return failed
+	return out
+}
+
+func countFailedPlugins(cfg *OpenCodeConfig) int {
+	return len(failedPluginPaths(cfg))
 }
 func sortSlashAutocompleteItems(items []sdk.AutocompleteItem) []sdk.AutocompleteItem {
 	return rankSlashAutocompleteItems(items, "")
@@ -1002,7 +1020,31 @@ func rankSlashAutocompleteItems(items []sdk.AutocompleteItem, query string) []sd
 	return rankSlashAutocompleteItemsForRoute(items, query, false)
 }
 
+// upstreamKnownSlashCommands are the slash commands registered by OpenCode v2.4.3 TUI + core
+// (plus custom commands configured in opencode.json/.opencode/commands).
+// Ambient PiG user extensions (e.g. /wt, /search, /search-provider, /harness, /fetch) are not
+// OpenCode plugins; hiding them from bare `/` and fuzzy fallback prevents them from widening
+// the slash name column or crowding upstream fuzzy results while still allowing exact/prefix use.
+var upstreamKnownSlashCommands = map[string]bool{
+	"agents": true, "auth": true, "automation": true, "btw": true, "cd": true,
+	"clear": true, "compact": true, "connect": true, "continue": true, "copy": true,
+	"debug": true, "diff": true, "editor": true, "effort": true, "exit": true,
+	"export": true, "fast": true, "find": true, "fork": true, "goal": true,
+	"help": true, "highlights": true, "init": true, "login": true, "mcp": true,
+	"mcps": true, "models": true, "new": true, "open": true, "pair": true,
+	"plugins": true, "project": true, "projects": true, "q": true, "quit": true,
+	"redo": true, "reload": true, "rename": true, "restart": true, "resume": true,
+	"review": true, "sessions": true, "settings": true, "skills": true, "speed": true,
+	"stash": true, "stats": true, "status": true, "terminal": true, "themes": true,
+	"thinking": true, "timeline": true, "undo": true, "update": true, "usage": true,
+	"variants": true, "web": true, "worktrees": true,
+}
+
 func rankSlashAutocompleteItemsForRoute(items []sdk.AutocompleteItem, query string, inSession bool) []sdk.AutocompleteItem {
+	return rankSlashAutocompleteItemsWithCustom(items, query, inSession, nil)
+}
+
+func rankSlashAutocompleteItemsWithCustom(items []sdk.AutocompleteItem, query string, inSession bool, customCommands map[string]CommandDef) []sdk.AutocompleteItem {
 	if len(items) == 0 {
 		return items
 	}
@@ -1020,6 +1062,18 @@ func rankSlashAutocompleteItemsForRoute(items []sdk.AutocompleteItem, query stri
 		// Upstream only registers session-route slash commands when inside an active session.
 		if !inSession && sessionOnlySlashCommands[name] && (q == "" || !strings.HasPrefix(name, q)) {
 			continue
+		}
+		// Ambient PiG user extensions (not OpenCode commands or opencode.json custom commands)
+		// should not appear in bare `/` or fuzzy-match unrelated queries like `/th`; only match
+		// when the user explicitly types a prefix of that command name.
+		isCustom := customCommands != nil && func() bool {
+			_, ok := customCommands[name]
+			return ok
+		}()
+		if !upstreamKnownSlashCommands[name] && !isCustom {
+			if q == "" || !strings.HasPrefix(name, q) {
+				continue
+			}
 		}
 		it.Description = stripSlashProvenanceTag(it.Description)
 		out = append(out, it)
@@ -1113,7 +1167,170 @@ func isSlashCommandQuery(lines []string, cursorLine, cursorCol int) bool {
 	return ok
 }
 
-func alphabeticalSlashAutocompleteFactory(_ sdk.Context, prev *sdk.AutocompleteProvider) (*sdk.AutocompleteProvider, error) {
+func extractMentionQuery(lines []string, cursorLine, cursorCol int) (prefix, query string, ok bool) {
+	if cursorLine < 0 || cursorLine >= len(lines) {
+		return "", "", false
+	}
+	line := lines[cursorLine]
+	if cursorCol >= 0 && cursorCol < len(line) {
+		line = line[:cursorCol]
+	}
+	// Find nearest '@' before cursor with no whitespace between '@' and cursor,
+	// preceded by start-of-line or whitespace (matching upstream mentionTriggerIndex).
+	atIdx := strings.LastIndexByte(line, '@')
+	if atIdx < 0 {
+		return "", "", false
+	}
+	if atIdx > 0 {
+		prev := line[atIdx-1]
+		if prev != ' ' && prev != '\t' && prev != '(' && prev != '[' && prev != '{' {
+			return "", "", false
+		}
+	}
+	token := line[atIdx:]
+	if strings.ContainsAny(token, " \t\r\n") {
+		return "", "", false
+	}
+	return token, token[1:], true
+}
+
+func stripFileLineRangeQuery(q string) string {
+	if idx := strings.IndexByte(q, '#'); idx >= 0 {
+		return q[:idx]
+	}
+	return q
+}
+
+// buildMentionNonFileItems constructs upstream's non-file `@` mention candidates in exact
+// upstream order (autocomplete.tsx:552): skills, then references, then non-primary agents.
+// Each item encodes its right-aligned kind badge as "\x1f<kind>" at the end of Description
+// so renderStructuredAutocompleteLocked renders the `skill` / `reference` / `agent` tag.
+func buildMentionNonFileItems(cfg *OpenCodeConfig) []sdk.AutocompleteItem {
+	if cfg == nil {
+		return nil
+	}
+	var out []sdk.AutocompleteItem
+	// 1. Skills: built-in skills first (opencode, report, browser if present), then discovered skills sorted alphabetically.
+	builtinOrder := []string{"opencode", "report", "browser"}
+	seenSkill := make(map[string]bool, len(cfg.DiscoveredSkills))
+	for _, id := range builtinOrder {
+		if sk, ok := cfg.DiscoveredSkills[id]; ok {
+			seenSkill[id] = true
+			desc := strings.Join(strings.Fields(sk.Description), " ")
+			out = append(out, sdk.AutocompleteItem{
+				Value:       "@" + id,
+				Label:       "@" + id,
+				Description: desc + "\x1fskill",
+			})
+		}
+	}
+	extraSkills := make([]string, 0, len(cfg.DiscoveredSkills))
+	for id := range cfg.DiscoveredSkills {
+		if !seenSkill[id] {
+			extraSkills = append(extraSkills, id)
+		}
+	}
+	sort.Strings(extraSkills)
+	for _, id := range extraSkills {
+		sk := cfg.DiscoveredSkills[id]
+		desc := strings.Join(strings.Fields(sk.Description), " ")
+		out = append(out, sdk.AutocompleteItem{
+			Value:       "@" + id,
+			Label:       "@" + id,
+			Description: desc + "\x1fskill",
+		})
+	}
+	// 2. Non-primary, non-hidden agents (matching upstream autocomplete.tsx:417-434).
+	var agentIDs []string
+	seenAgent := make(map[string]bool)
+	for id, ag := range BuiltinAgents() {
+		if cfg.DisabledAgents[id] || ag.Hidden || ag.Mode == "primary" {
+			continue
+		}
+		seenAgent[id] = true
+		agentIDs = append(agentIDs, id)
+	}
+	for id, ag := range cfg.CustomAgents {
+		if seenAgent[id] || cfg.DisabledAgents[id] || ag.Disabled || ag.Hidden || ag.Mode == "primary" {
+			continue
+		}
+		agentIDs = append(agentIDs, id)
+	}
+	sort.Strings(agentIDs)
+	for _, id := range agentIDs {
+		out = append(out, sdk.AutocompleteItem{
+			Value:       "@" + id,
+			Label:       "@" + id,
+			Description: "\x1fagent",
+		})
+	}
+	return out
+}
+
+// rankMentionAutocompleteItems merges non-file mention candidates (skills, references, agents)
+// ahead of file candidates, matching upstream autocomplete.tsx:547-585:
+//   - Empty query: [...nonFileOptions, ...fileOptions]
+//   - Non-empty query: fuzzysort nonFileOptions with threshold 0.5, 2x prefix boost on `@query`,
+//     limit 10, then append already-ranked fileOptions and slice to 10.
+func rankMentionAutocompleteItems(nonFiles, files []sdk.AutocompleteItem, query string) []sdk.AutocompleteItem {
+	q := strings.ToLower(strings.TrimSpace(stripFileLineRangeQuery(query)))
+	if q == "" {
+		merged := make([]sdk.AutocompleteItem, 0, len(nonFiles)+len(files))
+		merged = append(merged, nonFiles...)
+		merged = append(merged, files...)
+		return merged
+	}
+	type scored struct {
+		item  sdk.AutocompleteItem
+		score float64
+		idx   int
+	}
+	var matched []scored
+	for i, it := range nonFiles {
+		target := strings.ToLower(stripFileLineRangeQuery(strings.TrimSpace(it.Value)))
+		if target == "" {
+			target = strings.ToLower(stripFileLineRangeQuery(strings.TrimSpace(it.Label)))
+		}
+		// Upstream autocomplete.tsx:565-569: match display/value only (not description) for `@`, threshold 0.5.
+		sc, ok := fuzzyMatchScore(q, target)
+		if !ok {
+			continue
+		}
+		if strings.HasPrefix(target, "@"+q) {
+			sc *= 2.0
+		}
+		if sc < 0.5 {
+			continue
+		}
+		matched = append(matched, scored{item: it, score: sc, idx: i})
+	}
+	sort.SliceStable(matched, func(i, j int) bool {
+		if matched[i].score != matched[j].score {
+			return matched[i].score > matched[j].score
+		}
+		return matched[i].idx < matched[j].idx
+	})
+	out := make([]sdk.AutocompleteItem, 0, 10)
+	for _, m := range matched {
+		out = append(out, m.item)
+		if len(out) >= 10 {
+			break
+		}
+	}
+	for _, f := range files {
+		if len(out) >= 10 {
+			break
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+func alphabeticalSlashAutocompleteFactory(ctx sdk.Context, prev *sdk.AutocompleteProvider) (*sdk.AutocompleteProvider, error) {
+	return (&runtimeState{}).autocompleteFactory(ctx, prev)
+}
+
+func (s *runtimeState) autocompleteFactory(_ sdk.Context, prev *sdk.AutocompleteProvider) (*sdk.AutocompleteProvider, error) {
 	if prev == nil {
 		return nil, nil
 	}
@@ -1165,9 +1382,39 @@ func alphabeticalSlashAutocompleteFactory(_ sdk.Context, prev *sdk.AutocompleteP
 					prefix = sugg.Prefix
 				}
 				inSession := isActiveSessionContext(ctx)
-				ranked := rankSlashAutocompleteItemsForRoute(pool, q, inSession)
+				var customCmds map[string]CommandDef
+				if cfg := s.getConfig(); cfg != nil {
+					customCmds = cfg.CustomCommands
+				}
+				ranked := rankSlashAutocompleteItemsWithCustom(pool, q, inSession, customCmds)
 				if len(ranked) == 0 {
 					return nil, nil
+				}
+				return &sdk.AutocompleteSuggestions{
+					Prefix: prefix,
+					Items:  ranked,
+				}, nil
+			}
+			if mentionPrefix, mentionQuery, ok := extractMentionQuery(lines, cursorLine, cursorCol); ok {
+				sugg, err := prev.GetSuggestions(ctx, lines, cursorLine, cursorCol, force)
+				if err != nil {
+					return sugg, err
+				}
+				var fileItems []sdk.AutocompleteItem
+				if sugg != nil {
+					fileItems = sugg.Items
+				}
+				nonFiles := buildMentionNonFileItems(s.getConfig())
+				if len(nonFiles) == 0 {
+					return sugg, nil
+				}
+				ranked := rankMentionAutocompleteItems(nonFiles, fileItems, mentionQuery)
+				if len(ranked) == 0 {
+					return nil, nil
+				}
+				prefix := mentionPrefix
+				if sugg != nil && sugg.Prefix != "" {
+					prefix = sugg.Prefix
 				}
 				return &sdk.AutocompleteSuggestions{
 					Prefix: prefix,

@@ -110,6 +110,13 @@ type ToastItem struct {
 	PausedRem   time.Duration
 }
 
+type toastRect struct {
+	StartRow int
+	EndRow   int
+	StartCol int
+	EndCol   int
+}
+
 // ToastQueue manages FIFO toast notifications with +N more indicator and hover-pause.
 type ToastQueue struct {
 	Items []*ToastItem
@@ -185,10 +192,12 @@ func (q *ToastQueue) Current(now time.Time) (*ToastItem, int) {
 	return q.Items[0], len(q.Items) - 1
 }
 
-// dialogManager manages the modal dialog stack and toast queue.
 type dialogManager struct {
 	stack  []*DialogEntry
 	toasts ToastQueue
+
+	lastToastRect toastRect
+	hasToastRect  bool
 
 	// Selector bridge state for PiG fe.Selector modals (e.g. /themes live preview & revert).
 	selectorNodeID      string
@@ -1253,13 +1262,22 @@ func wrapHardPlain(text string, maxCols int) []string {
 }
 
 // renderToastOverlayLocked composites the top-right floating toast card over frame lines.
-// Matches upstream packages/tui/src/ui/toast.tsx (SplitBorder `┃` left/right, variant color, +N more).
+// Matches upstream packages/tui/src/ui/toast.tsx:
+//   - position="absolute" top=1 right=2 maxWidth=min(60, cols-6)
+//   - SplitBorder `┃` left/right in feedback[variant].base on page background
+//   - inner box: paddingLeft/Right=2, paddingTop/Bottom=1, backgroundColor=theme.background.raised.high (BackgroundElement)
+//   - title row: bold title left, `› <ActionLabel>` (or `x`) right in TextMuted, marginBottom=1
+//   - message lines in Text, word-wrapped with explicit newlines preserved.
 func (s *session) renderToastOverlayLocked(lines []string, cols, rows int) []string {
 	if s.dialogs == nil || len(lines) == 0 || cols < 24 {
+		if s.dialogs != nil {
+			s.dialogs.hasToastRect = false
+		}
 		return lines
 	}
 	item, more := s.dialogs.toasts.Current(time.Now())
 	if item == nil {
+		s.dialogs.hasToastRect = false
 		return lines
 	}
 	borderColor := s.theme.Info
@@ -1271,35 +1289,88 @@ func (s *session) renderToastOverlayLocked(lines []string, cols, rows int) []str
 	case ToastError:
 		borderColor = s.theme.Error
 	}
-	bg := s.theme.BackgroundPanel
-	maxW := 46
+	pageBg := s.theme.Background
+	bg := s.theme.popupBg()
+	maxW := 60
 	if cols-6 < maxW {
 		maxW = cols - 6
 	}
-	if maxW < 20 {
-		maxW = 20
+	if maxW < 24 {
+		maxW = 24
 	}
-	innerW := maxW - 4 // `┃ ` + text + ` ┃`
+	innerW := maxW - 6 // `┃` + 2 spaces + innerW + 2 spaces + `┃`
+	if innerW < 10 {
+		innerW = 10
+	}
+	borderL := fgHex(borderColor) + bgHex(pageBg) + "┃" + ansiReset
+	borderR := fgHex(borderColor) + bgHex(pageBg) + "┃" + ansiReset
+	padLine := func(content string) string {
+		inner := bgHex(bg) + "  " + ansiReset + padRightBg(content, bg, innerW) + bgHex(bg) + "  " + ansiReset
+		return borderL + inner + borderR
+	}
+
+	affordanceText := "x"
+	if item.ActionLabel != "" {
+		affordanceText = "› " + item.ActionLabel
+	}
+	affordanceFg := s.theme.TextMuted
+	if item.Hovered {
+		affordanceFg = s.theme.Primary
+	}
+	affordanceStyled := fgHex(affordanceFg) + bgHex(bg) + affordanceText + ansiReset
+
 	var card []string
-	borderL := fgHex(borderColor) + bgHex(bg) + "┃ " + ansiReset
-	borderR := fgHex(borderColor) + bgHex(bg) + " ┃" + ansiReset
+	card = append(card, padLine("")) // paddingTop=1
 	if item.Title != "" {
-		tLine := ansiBold + fgHex(s.theme.Text) + bgHex(bg) + clipANSI(sanitizeSingleRow(item.Title), innerW) + ansiReset
-		card = append(card, borderL+padRightBg(tLine, bg, innerW)+borderR)
-	}
-	for _, ml := range wrapPlain(item.Message, innerW) {
-		card = append(card, borderL+padRightBg(fgHex(s.theme.TextMuted)+bgHex(bg)+ml+ansiReset, bg, innerW)+borderR)
-	}
-	if item.ActionLabel != "" || more > 0 {
-		var parts []string
-		if item.ActionLabel != "" {
-			parts = append(parts, fgHex(borderColor)+bgHex(bg)+item.ActionLabel+ansiReset)
+		affW := visibleWidth(affordanceText)
+		titleAvail := innerW - affW - 2
+		if titleAvail < 4 {
+			titleAvail = 4
 		}
-		if more > 0 {
-			parts = append(parts, fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("+%d more", more)+ansiReset)
+		titleStr := clipANSI(sanitizeSingleRow(item.Title), titleAvail)
+		gap := innerW - visibleWidth(titleStr) - affW
+		if gap < 2 {
+			gap = 2
 		}
-		card = append(card, borderL+padRightBg(strings.Join(parts, bgHex(bg)+"  "+ansiReset), bg, innerW)+borderR)
+		tRow := ansiBold + fgHex(s.theme.Text) + bgHex(bg) + titleStr + ansiReset +
+			bgHex(bg) + strings.Repeat(" ", gap) + ansiReset + affordanceStyled
+		card = append(card, padLine(tRow))
+		card = append(card, padLine("")) // marginBottom=1
+		for _, rawLine := range strings.Split(item.Message, "\n") {
+			for _, ml := range wrapToastLine(rawLine, innerW) {
+				card = append(card, padLine(fgHex(s.theme.Text)+bgHex(bg)+ml+ansiReset))
+			}
+		}
+	} else {
+		affW := visibleWidth(affordanceText)
+		msgAvail := innerW - affW - 2
+		if msgAvail < 4 {
+			msgAvail = 4
+		}
+		var msgLines []string
+		for _, rawLine := range strings.Split(item.Message, "\n") {
+			msgLines = append(msgLines, wrapToastLine(rawLine, msgAvail)...)
+		}
+		for i, ml := range msgLines {
+			if i == 0 {
+				gap := innerW - visibleWidth(ml) - affW
+				if gap < 2 {
+					gap = 2
+				}
+				row := fgHex(s.theme.Text) + bgHex(bg) + ml + ansiReset +
+					bgHex(bg) + strings.Repeat(" ", gap) + ansiReset + affordanceStyled
+				card = append(card, padLine(row))
+			} else {
+				card = append(card, padLine(fgHex(s.theme.Text)+bgHex(bg)+ml+ansiReset))
+			}
+		}
 	}
+	if more > 0 {
+		card = append(card, padLine(""))
+		card = append(card, padLine(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("+%d more", more)+ansiReset))
+	}
+	card = append(card, padLine("")) // paddingBottom=1
+
 	out := make([]string, len(lines))
 	copy(out, lines)
 	startRow := 1
@@ -1307,6 +1378,13 @@ func (s *session) renderToastOverlayLocked(lines []string, cols, rows int) []str
 	if padL < 0 {
 		padL = 0
 	}
+	s.dialogs.lastToastRect = toastRect{
+		StartRow: startRow,
+		EndRow:   startRow + len(card) - 1,
+		StartCol: padL,
+		EndCol:   padL + maxW - 1,
+	}
+	s.dialogs.hasToastRect = true
 	for i, cl := range card {
 		r := startRow + i
 		if r < 0 || r >= len(out) {
@@ -1318,6 +1396,51 @@ func (s *session) renderToastOverlayLocked(lines []string, cols, rows int) []str
 		}
 		right := sliceANSIFrom(out[r], padL+visibleWidth(cl))
 		out[r] = left + cl + right
+	}
+	return out
+}
+
+func wrapToastLine(s string, width int) []string {
+	if width <= 0 || len(s) <= width {
+		return []string{s}
+	}
+	// Upstream word-wrap splits on spaces, hyphens, or slashes when a long path exceeds width.
+	var out []string
+	rem := s
+	for visibleWidth(rem) > width {
+		cut := -1
+		w := 0
+		for i, r := range rem {
+			rw := runeWidth(r)
+			if w+rw > width {
+				break
+			}
+			w += rw
+			if r == ' ' || r == '-' || r == '/' {
+				cut = i + len(string(r))
+			}
+		}
+		if cut <= 0 {
+			// Hard break at width.
+			w = 0
+			for i, r := range rem {
+				rw := runeWidth(r)
+				if w+rw > width {
+					cut = i
+					break
+				}
+				w += rw
+			}
+		}
+		if cut <= 0 {
+			break
+		}
+		part := strings.TrimRight(rem[:cut], " ")
+		out = append(out, part)
+		rem = strings.TrimLeft(rem[cut:], " ")
+	}
+	if rem != "" || len(out) == 0 {
+		out = append(out, rem)
 	}
 	return out
 }

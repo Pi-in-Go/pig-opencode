@@ -2392,8 +2392,10 @@ func parseFrontmatter(content string) (map[string]string, string) {
 	if strings.HasPrefix(body, "\n") {
 		body = body[1:]
 	}
-	for _, line := range strings.Split(header, "\n") {
-		line = strings.TrimSpace(line)
+	lines := strings.Split(header, "\n")
+	for i := 0; i < len(lines); i++ {
+		rawLine := lines[i]
+		line := strings.TrimSpace(rawLine)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
@@ -2403,7 +2405,30 @@ func parseFrontmatter(content string) (map[string]string, string) {
 		}
 		k := strings.TrimSpace(line[:colon])
 		v := strings.TrimSpace(line[colon+1:])
-		v = strings.Trim(v, `"'`)
+		if v == ">" || v == ">-" || v == ">+" || v == "|" || v == "|-" || v == "|+" {
+			folded := strings.HasPrefix(v, ">")
+			var block []string
+			for i+1 < len(lines) {
+				next := lines[i+1]
+				if next == "" {
+					block = append(block, "")
+					i++
+					continue
+				}
+				if next[0] != ' ' && next[0] != '\t' {
+					break
+				}
+				block = append(block, strings.TrimSpace(next))
+				i++
+			}
+			if folded {
+				v = strings.TrimSpace(strings.Join(block, " "))
+			} else {
+				v = strings.TrimSpace(strings.Join(block, "\n"))
+			}
+		} else {
+			v = strings.Trim(v, `"'`)
+		}
 		fm[k] = v
 	}
 	return fm, body

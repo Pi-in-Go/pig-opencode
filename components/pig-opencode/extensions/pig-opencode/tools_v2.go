@@ -24,7 +24,7 @@ import (
 )
 
 func (s *runtimeState) registerV2Tools(ext *sdk.Extension) {
-	ext.Tool("question",
+	registerRepairedTool(ext, "question",
 		"Use this tool when you need to ask the user questions during execution. This allows you to:\n1. Gather user preferences or requirements\n2. Clarify ambiguous instructions\n3. Get decisions on implementation choices as you work\n4. Offer choices to the user about what direction to take.\n\nUsage notes:\n- A \"Type your own answer\" option is added automatically; don't include a separate option for free form answers\n- Set `multiple: true` to allow selecting more than one option\n- If you recommend a specific option, make that the first option in the list and add \"(Recommended)\" at the end of the label",
 		sdk.Schema{
 			"type": "object",
@@ -78,7 +78,7 @@ func (s *runtimeState) registerV2Tools(ext *sdk.Extension) {
 		s.handleQuestion,
 	)
 
-	ext.Tool("websearch",
+	registerRepairedTool(ext, "websearch",
 		"Search the web using the user's selected search integration. Use this for current information beyond knowledge cutoff.\n\nThe current year is 2026. Use this year when searching for recent information or current events.",
 		sdk.Schema{
 			"type": "object",
@@ -94,7 +94,7 @@ func (s *runtimeState) registerV2Tools(ext *sdk.Extension) {
 		s.handleWebSearch,
 	)
 
-	ext.Tool("execute",
+	registerRepairedTool(ext, "execute",
 		"Run JavaScript in a confined Code Mode runtime to script tool calls and HTTP requests and compose their results.\nWrite plain JavaScript and send it exactly as written: no code fence, and no JSON or other wrapper around it.\nEach call is a fresh program; nothing carries over from earlier calls.\n`fetch` is available for HTTP requests. Imports, direct filesystem access, and timers are unavailable: there is no `setTimeout` or sleep. All other external access goes through `tools`.\nInside `execute`, the only callable tools are those explicitly listed in the Code Mode catalog instructions or returned by the `search` function. Ignore tools shown outside the Code Mode catalog. They are not available in the Code Mode runtime.",
 		sdk.Schema{
 			"type": "object",
@@ -109,7 +109,7 @@ func (s *runtimeState) registerV2Tools(ext *sdk.Extension) {
 		s.handleExecute,
 	)
 
-	ext.Tool("patch",
+	registerRepairedTool(ext, "patch",
 		"Apply a multi-file patch in OpenCode's freeform patch format (*** Begin Patch ... *** End Patch).",
 		sdk.Schema{
 			"type": "object",

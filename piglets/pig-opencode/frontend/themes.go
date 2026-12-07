@@ -2909,7 +2909,7 @@ var builtinThemePairs = map[string]ThemePair{
 			Background:              "#080808",
 			BackgroundPanel:         "#141414",
 			BackgroundElement:       "#202020",
-			PopupBg:                 "#141414",
+			PopupBg:                 "#202020",
 			SelectionBg:             "#23344b",
 			SelectionBorder:         "#7699fe",
 			Text:                    "#ffffff",

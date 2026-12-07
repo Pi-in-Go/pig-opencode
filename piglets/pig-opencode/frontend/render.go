@@ -122,20 +122,21 @@ func renderKnightRiderSpinner(frameIdx int, accent, bg string) string {
 }
 
 type opencodeStatus struct {
-	agent         string // "Build", "Plan", or "Shell"
-	theme         string
-	todos         []string
-	modified      []string
-	mcp           string
-	pluginsFailed int
-	goal          string
-	queued        []string
-	autoAccept    bool
-	switchEvent   string   // "<seq>|<kind>|<from>|<to>"
-	instructions  []string // loaded instruction file paths
-	btwState      string   // "pending|<q>" or "answer|<q>|<a>"
-	locationLost  string   // non-empty directory path when session location is missing
-	sessionFind   bool     // true when experimental["session-find"] is enabled
+	agent              string // "Build", "Plan", or "Shell"
+	theme              string
+	todos              []string
+	modified           []string
+	mcp                string
+	pluginsFailed      int
+	pluginsFailedPaths []string
+	goal               string
+	queued             []string
+	autoAccept         bool
+	switchEvent        string   // "<seq>|<kind>|<from>|<to>"
+	instructions       []string // loaded instruction file paths
+	btwState           string   // "pending|<q>" or "answer|<q>|<a>"
+	locationLost       string   // non-empty directory path when session location is missing
+	sessionFind        bool     // true when experimental["session-find"] is enabled
 }
 
 func (s *session) parseStatusesLocked() opencodeStatus {
@@ -203,6 +204,9 @@ func (s *session) parseStatusesLocked() opencodeStatus {
 			if n, err := strconv.Atoi(strings.TrimSpace(line[len("opencode:plugins_failed="):])); err == nil && n > 0 {
 				st.pluginsFailed = n
 			}
+		case strings.HasPrefix(lower, "opencode:plugins_failed_paths="):
+			rest := strings.TrimSpace(line[len("opencode:plugins_failed_paths="):])
+			st.pluginsFailedPaths = parseStatusList(rest)
 		}
 	}
 	return st
@@ -470,7 +474,11 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 	} else if selID, sel, ok := s.findSelectorWithIDLocked(); ok {
 		modal := s.renderSelectorModalLocked(selID, sel, cols)
 		startR, padL := overlayCenteredPos(len(lines), modal, cols)
-		lines = overlayCentered(lines, modal, cols)
+		if sel.Backdrop == fe.OverlayBackdropNone || sel.Backdrop == fe.OverlayBackdropDim {
+			lines = overlayDialogDimmed(lines, modal, cols, false)
+		} else {
+			lines = overlayCentered(lines, modal, cols)
+		}
 		if isThemeSelector(sel) {
 			q := sel.Query
 			if !sel.Searchable && s.themeFilterNodeID == selID {
@@ -484,12 +492,16 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 		}
 	} else if set, ok := s.findSettingsLocked(); ok {
 		modal := s.renderSettingsModalLocked(set, cols)
-		lines = overlayCentered(lines, modal, cols)
+		lines = overlayDialogDimmed(lines, modal, cols, false)
 		s.hwCursorOK = false
 	} else if len(s.overlays) > 0 {
 		if ov, ok := s.overlays[len(s.overlays)-1].node.(fe.Overlay); ok {
 			modal := s.renderOverlayModalLocked(ov, cols)
-			lines = overlayCentered(lines, modal, cols)
+			if ov.Backdrop == fe.OverlayBackdropDim {
+				lines = overlayDialogDimmed(lines, modal, cols, false)
+			} else {
+				lines = overlayCentered(lines, modal, cols)
+			}
 			s.hwCursorOK = false
 		}
 	}
@@ -1796,7 +1808,17 @@ func (s *session) renderStructuredAutocompleteLocked(ac *fe.Autocomplete, width 
 	type acRow struct {
 		name     string
 		desc     string
+		tag      string
 		selected bool
+	}
+	extractMentionTag := func(desc string) (cleanDesc, tag string) {
+		// Extension encodes mention kind as trailing "\x1fskill", "\x1fagent", or "\x1freference".
+		if idx := strings.LastIndexByte(desc, '\x1f'); idx >= 0 {
+			tag = strings.TrimSpace(desc[idx+1:])
+			cleanDesc = strings.TrimSpace(desc[:idx])
+			return cleanDesc, tag
+		}
+		return desc, ""
 	}
 	rows := make([]acRow, 0, end-start)
 	for i := start; i < end; i++ {
@@ -1808,13 +1830,15 @@ func (s *session) renderStructuredAutocompleteLocked(ac *fe.Autocomplete, width 
 		if ac.IsSlash && name != "" && !strings.HasPrefix(name, "/") {
 			name = "/" + name
 		}
-		desc := stripProvenanceTag(strings.TrimSpace(item.Description))
+		desc, tag := extractMentionTag(item.Description)
+		desc = stripProvenanceTag(strings.TrimSpace(desc))
 		if !ac.IsSlash && desc == name {
 			desc = ""
 		}
 		rows = append(rows, acRow{
 			name:     name,
 			desc:     desc,
+			tag:      tag,
 			selected: i == ac.Selected,
 		})
 	}
@@ -1850,18 +1874,49 @@ func (s *session) renderStructuredAutocompleteLocked(ac *fe.Autocomplete, width 
 			descFg = s.theme.Text
 		}
 		leftRail := fgHex(leftColor) + pageBg + "┃" + ansiReset
-		nameDisp := clipANSI(r.name, cmdColW)
-		padCols := cmdColW - visibleWidth(nameDisp)
-		if padCols < 0 {
-			padCols = 0
-		}
 		var body string
-		if r.desc != "" && bodyAvail > cmdColW+1 {
-			desc := clipANSI(r.desc, bodyAvail-cmdColW-1)
-			body = fgHex(nameFg) + bgHex(rowBg) + " " + nameDisp + strings.Repeat(" ", padCols+1) + ansiReset +
-				fgHex(descFg) + bgHex(rowBg) + desc + ansiReset
+		if !ac.IsSlash && (ac.IsMention || r.tag != "") {
+			// Upstream autocomplete.tsx:907-980: `@mention` rows do not pad the name column;
+			// layout is ` <name> <desc>  <tag> ` where <tag> is right-aligned with minWidth=2 gap.
+			tagW := visibleWidth(r.tag)
+			contentW := bodyAvail
+			if tagW > 0 {
+				contentW = bodyAvail - tagW - 2
+				if contentW < 4 {
+					contentW = 4
+				}
+			}
+			nameDisp := clipANSI(r.name, contentW)
+			nameW := visibleWidth(nameDisp)
+			leftSeg := fgHex(nameFg) + bgHex(rowBg) + " " + nameDisp + ansiReset
+			usedW := nameW
+			if r.desc != "" && contentW > nameW+1 {
+				desc := clipANSI(strings.Join(strings.Fields(r.desc), " "), contentW-nameW-1)
+				leftSeg += fgHex(descFg) + bgHex(rowBg) + " " + desc + ansiReset
+				usedW += 1 + visibleWidth(desc)
+			}
+			if tagW > 0 {
+				gap := bodyAvail - usedW - tagW
+				if gap < 2 {
+					gap = 2
+				}
+				body = leftSeg + bgHex(rowBg) + strings.Repeat(" ", gap) + fgHex(descFg) + r.tag + ansiReset
+			} else {
+				body = leftSeg
+			}
 		} else {
-			body = fgHex(nameFg) + bgHex(rowBg) + " " + nameDisp + ansiReset
+			nameDisp := clipANSI(r.name, cmdColW)
+			padCols := cmdColW - visibleWidth(nameDisp)
+			if padCols < 0 {
+				padCols = 0
+			}
+			if r.desc != "" && bodyAvail > cmdColW+1 {
+				desc := clipANSI(r.desc, bodyAvail-cmdColW-1)
+				body = fgHex(nameFg) + bgHex(rowBg) + " " + nameDisp + strings.Repeat(" ", padCols) + ansiReset +
+					fgHex(descFg) + bgHex(rowBg) + " " + desc + ansiReset
+			} else {
+				body = fgHex(nameFg) + bgHex(rowBg) + " " + nameDisp + ansiReset
+			}
 		}
 		out = append(out, leftRail+padRightBg(body, rowBg, innerW)+rightRail)
 	}

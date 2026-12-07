@@ -1,6 +1,7 @@
 package pigopencode
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -193,4 +194,175 @@ func (s *runtimeState) cmdGoal(ctx sdk.Context, args string) error {
 	s.setGoal(ctx, created)
 	safeNotify(ctx, "Goal set: "+truncateSingleLine(text, 80), "info")
 	return ctx.SendUserMessage(formatGoalKickoff(text), "")
+}
+
+// goalReviewVerdict represents the structured verdict returned by the goal reviewer.
+type goalReviewVerdict struct {
+	Verdict  string `json:"verdict"` // "done" | "continue" | "pause" | "wait"
+	Reason   string `json:"reason"`
+	NextStep string `json:"next_step"`
+}
+
+// parseGoalReviewVerdict extracts a verdict from the reviewer model's response text.
+func parseGoalReviewVerdict(raw string) *goalReviewVerdict {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return nil
+	}
+	// Strip markdown code fences if present.
+	if strings.HasPrefix(trimmed, "```") {
+		if idx := strings.IndexByte(trimmed, '\n'); idx >= 0 {
+			trimmed = trimmed[idx+1:]
+		}
+		trimmed = strings.TrimSuffix(strings.TrimSpace(trimmed), "```")
+		trimmed = strings.TrimSpace(trimmed)
+	}
+	start := strings.IndexByte(trimmed, '{')
+	end := strings.LastIndexByte(trimmed, '}')
+	if start >= 0 && end > start {
+		var v goalReviewVerdict
+		if err := json.Unmarshal([]byte(trimmed[start:end+1]), &v); err == nil {
+			v.Verdict = strings.ToLower(strings.TrimSpace(v.Verdict))
+			if v.Verdict == "done" || v.Verdict == "continue" || v.Verdict == "pause" || v.Verdict == "wait" {
+				return &v
+			}
+		}
+	}
+	lower := strings.ToLower(trimmed)
+	switch {
+	case strings.Contains(lower, `"done"`) || strings.HasPrefix(lower, "done"):
+		return &goalReviewVerdict{Verdict: "done", Reason: trimmed}
+	case strings.Contains(lower, `"pause"`) || strings.HasPrefix(lower, "pause"):
+		return &goalReviewVerdict{Verdict: "pause", Reason: trimmed}
+	default:
+		return &goalReviewVerdict{Verdict: "continue", Reason: trimmed}
+	}
+}
+
+// handleGoalBeforeSettle implements the upstream opencode.goal idle reviewer loop
+// using PiG's EventAgentBeforeSettle boundary hook (returning {entries, continue: true}
+// when the reviewer decides more work is needed).
+func (s *runtimeState) handleGoalBeforeSettle(ctx sdk.Context, _ map[string]any) (any, error) {
+	g := s.getGoal()
+	if g == nil || g.Status != "active" {
+		return nil, nil
+	}
+	if g.MaxRounds <= 0 {
+		g.MaxRounds = goalMaxRounds
+	}
+	if g.Rounds >= g.MaxRounds {
+		g.Status = "paused"
+		g.Reason = fmt.Sprintf("Reached the limit of %d rounds", g.MaxRounds)
+		g.UpdatedAt = time.Now().UnixMilli()
+		s.setGoal(ctx, g)
+		safeNotify(ctx, fmt.Sprintf("Goal paused: %s", g.Reason), "warning")
+		return nil, nil
+	}
+	var providerID, modelID string
+	if info, err := safeGetModelInfo(ctx); err == nil && info != nil && strings.TrimSpace(info.ID) != "" {
+		providerID = strings.TrimSpace(info.Provider)
+		modelID = strings.TrimSpace(info.ID)
+	}
+	if modelID == "" {
+		providerID = safeModelProvider(ctx)
+		modelID = safeModelID(ctx)
+	}
+	if modelID == "" {
+		return nil, nil
+	}
+	resolvedModel := map[string]any{"provider": providerID, "id": modelID}
+	if providerID != "" {
+		if m, err := safeFindModel(ctx, providerID, modelID); err == nil && m != nil {
+			resolvedModel = m
+		}
+	}
+	var auth map[string]any
+	if rawAuth, err := safeGetModelAuthRaw(ctx, providerID, modelID); err == nil && len(rawAuth) > 0 {
+		_ = json.Unmarshal(rawAuth, &auth)
+	}
+	if len(auth) == 0 {
+		auth, _ = safeGetModelAuth(ctx, resolvedModel)
+	}
+	// Gather recent conversation excerpt for the reviewer.
+	var excerpt strings.Builder
+	if branch, berr := ctx.GetBranch(); berr == nil {
+		start := len(branch) - 6
+		if start < 0 {
+			start = 0
+		}
+		for _, e := range branch[start:] {
+			if e.Type == "message" && (e.Role == "user" || e.Role == "assistant") {
+				fmt.Fprintf(&excerpt, "[%s] %s\n", e.Role, truncateSingleLine(e.Content, 800))
+			}
+		}
+	}
+	reviewPrompt := fmt.Sprintf(
+		"Review whether the active goal is complete based only on observed evidence.\n\n<untrusted_objective>\n%s\n</untrusted_objective>\n\nRecent conversation:\n%s\nReply with JSON only: {\"verdict\":\"done\"|\"continue\"|\"pause\",\"reason\":\"...\",\"next_step\":\"...\"}",
+		g.Objective,
+		excerpt.String(),
+	)
+	req := map[string]any{
+		"systemPrompt": "You are a strict goal reviewer. Only return verdict \"done\" when concrete evidence proves the objective is satisfied.",
+		"messages": []map[string]any{
+			{"role": "user", "content": []map[string]any{{"type": "text", "text": reviewPrompt}}},
+		},
+		"tools":     nil,
+		"maxTokens": 256,
+	}
+	raw, cerr := safeComplete(ctx, resolvedModel, req, auth)
+	if cerr != nil {
+		return nil, nil
+	}
+	// Re-check goal state in case user paused/cleared while reviewer ran.
+	latest := s.getGoal()
+	if latest == nil || latest.ID != g.ID || latest.Status != "active" {
+		return nil, nil
+	}
+	text, _ := extractCompletionResult(raw)
+	verdict := parseGoalReviewVerdict(text)
+	if verdict == nil {
+		latest.Status = "paused"
+		latest.Reason = "The goal reviewer gave no usable verdict"
+		latest.UpdatedAt = time.Now().UnixMilli()
+		s.setGoal(ctx, latest)
+		return nil, nil
+	}
+	switch verdict.Verdict {
+	case "wait":
+		return nil, nil
+	case "done":
+		latest.Status = "complete"
+		latest.Reason = verdict.Reason
+		latest.UpdatedAt = time.Now().UnixMilli()
+		s.setGoal(ctx, latest)
+		safeNotify(ctx, fmt.Sprintf("Goal complete: %s", verdict.Reason), "info")
+		return nil, nil
+	case "continue":
+		latest.Rounds++
+		latest.Reason = verdict.Reason
+		latest.UpdatedAt = time.Now().UnixMilli()
+		s.setGoal(ctx, latest)
+		feedback := verdict.Reason
+		if verdict.NextStep != "" {
+			feedback = strings.TrimSpace(feedback + "\nNext step: " + verdict.NextStep)
+		}
+		return map[string]any{
+			"continue": true,
+			"entries": []map[string]any{
+				{
+					"type":       "custom_message",
+					"customType": "opencode-goal-continuation",
+					"content":    formatGoalContinuation(latest.Objective, feedback),
+					"display":    false,
+				},
+			},
+		}, nil
+	default:
+		latest.Status = "paused"
+		latest.Reason = verdict.Reason
+		latest.UpdatedAt = time.Now().UnixMilli()
+		s.setGoal(ctx, latest)
+		safeNotify(ctx, fmt.Sprintf("Goal paused: %s", verdict.Reason), "warning")
+		return nil, nil
+	}
 }

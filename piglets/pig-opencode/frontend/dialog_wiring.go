@@ -68,7 +68,7 @@ func (s *session) maybeInterceptSlashCommandLocked(rawText string) (handled bool
 			s.openSessionRenameDialogLocked()
 			return true, ""
 		}
-	case "/sessions", "/resume":
+	case "/sessions", "/resume", "/continue":
 		if arg == "" {
 			s.openSessionsDialogLocked()
 			return true, ""
@@ -76,6 +76,16 @@ func (s *session) maybeInterceptSlashCommandLocked(rawText string) (handled bool
 	case "/connect", "/auth", "/login":
 		if arg == "" {
 			s.openIntegrationsDialogLocked("")
+			return true, ""
+		}
+	case "/plugins":
+		if arg == "" {
+			s.openPluginsDialogLocked()
+			return true, ""
+		}
+	case "/models":
+		if arg == "" && !s.hasConnectedModelLocked() {
+			s.openFreeModelsDialogLocked()
 			return true, ""
 		}
 	case "/stash":
@@ -666,21 +676,34 @@ func (s *session) openSessionsDialogLocked() {
 }
 
 func (s *session) discoverLocalSessionsLocked(cwd, projectName string) []SessionDialogItem {
-	home := ""
+	getenv := os.Getenv
 	if s.env.Getenv != nil {
-		home = strings.TrimSpace(s.env.Getenv("HOME"))
+		getenv = s.env.Getenv
 	}
+	home := strings.TrimSpace(getenv("HOME"))
 	if home == "" {
 		home, _ = os.UserHomeDir()
 	}
-	var dirs []string
-	if home != "" {
-		dirs = append(dirs,
-			filepath.Join(home, ".pig", "agent", "sessions"),
-			filepath.Join(home, ".local", "share", "opencode", "sessions"),
-		)
+	agentDir := strings.TrimSpace(getenv("PIG_CODING_AGENT_DIR"))
+	if agentDir == "" {
+		agentDir = strings.TrimSpace(getenv("PI_CODING_AGENT_DIR"))
 	}
-	var out []SessionDialogItem
+	if agentDir == "" && home != "" {
+		agentDir = filepath.Join(home, ".pig", "agent")
+	}
+	var dirs []string
+	if agentDir != "" {
+		dirs = append(dirs, filepath.Join(agentDir, "sessions"))
+	}
+	if home != "" {
+		dirs = append(dirs, filepath.Join(home, ".local", "share", "opencode", "sessions"))
+	}
+	type candidate struct {
+		id   string
+		path string
+		mt   time.Time
+	}
+	var cands []candidate
 	seen := make(map[string]bool)
 	for _, root := range dirs {
 		_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
@@ -700,33 +723,47 @@ func (s *session) discoverLocalSessionsLocked(cwd, projectName string) []Session
 			if info != nil {
 				mt = info.ModTime()
 			}
-			title, sessCwd := readSessionHeaderMeta(p, id)
-			sessProj := projectName
-			if sessCwd != "" {
-				sessProj = filepath.Base(sessCwd)
-			}
-			out = append(out, SessionDialogItem{
-				ID:        id,
-				Title:     title,
-				Project:   sessProj,
-				Directory: sessCwd,
-				UpdatedAt: mt,
-			})
+			cands = append(cands, candidate{id: id, path: p, mt: mt})
 			return nil
 		})
 	}
-	sort.Slice(out, func(i, j int) bool {
-		return out[i].UpdatedAt.After(out[j].UpdatedAt)
+	sort.Slice(cands, func(i, j int) bool {
+		return cands[i].mt.After(cands[j].mt)
 	})
+	// Cap metadata reads to the 100 newest sessions so opening /sessions is always instant.
+	if len(cands) > 100 {
+		cands = cands[:100]
+	}
+	out := make([]SessionDialogItem, 0, len(cands))
+	for _, c := range cands {
+		title, sessCwd := readSessionHeaderMeta(c.path, c.id)
+		sessProj := projectName
+		if sessCwd != "" {
+			sessProj = filepath.Base(sessCwd)
+		}
+		out = append(out, SessionDialogItem{
+			ID:        c.id,
+			Title:     title,
+			Project:   sessProj,
+			Directory: sessCwd,
+			UpdatedAt: c.mt,
+		})
+	}
 	return out
 }
 
 func readSessionHeaderMeta(path, fallbackID string) (title, cwd string) {
-	raw, err := os.ReadFile(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return fallbackID, ""
 	}
-	lines := strings.Split(string(raw), "\n")
+	defer func() { _ = f.Close() }()
+	buf := make([]byte, 8192)
+	n, _ := f.Read(buf)
+	if n <= 0 {
+		return fallbackID, ""
+	}
+	lines := strings.Split(string(buf[:n]), "\n")
 	title = fallbackID
 	for i, line := range lines {
 		if i > 12 {
@@ -1152,5 +1189,159 @@ func (s *session) openStatusDialogLocked() {
 		RenderFilter: new(false),
 		EmptyMessage: "No MCP servers configured",
 		Options:      opts,
+	})
+}
+
+// hasConnectedModelLocked reports whether PiG currently has a connected provider/model.
+// When no provider credentials are configured, footer.Model is empty or "unknown".
+func (s *session) hasConnectedModelLocked() bool {
+	footer, ok := s.findFooterLocked()
+	if !ok {
+		return false
+	}
+	m := strings.TrimSpace(footer.Model)
+	return m != "" && !strings.EqualFold(m, "unknown")
+}
+
+// freeModelsCatalog lists upstream OpenCode's default free models shown in DialogFreeModels
+// when no provider is connected (packages/tui/src/component/dialog-model-free.tsx).
+var freeModelsCatalog = []struct {
+	ID     string
+	Name   string
+	Detail string
+}{
+	{ID: "opencode/big-pickle", Name: "Big Pickle", Detail: "Text · 200K"},
+	{ID: "opencode/deepseek-v4.1-flash-free", Name: "DeepSeek V4.1 Flash Free", Detail: "Text · 128K · Reasoning"},
+	{ID: "opencode/subq-savant-1.4-free", Name: "SubQ Savant 1.4 Free", Detail: "Text · 128K"},
+	{ID: "opencode/tinsel-alpha-free", Name: "Tinsel Alpha Free", Detail: "Text · 128K"},
+	{ID: "opencode/seaglass-alpha-free", Name: "Seaglass Alpha Free", Detail: "Text · 128K"},
+	{ID: "opencode/tidepool-alpha-free", Name: "Tidepool Alpha Free", Detail: "Text · 128K"},
+	{ID: "opencode/hy4-flash-free", Name: "Hy4 flash Free", Detail: "Text · 128K"},
+	{ID: "opencode/iceman-free", Name: "Iceman Free", Detail: "Text · 128K"},
+	{ID: "opencode/flint-40b-free", Name: "Flint 40B Free", Detail: "Text · 128K"},
+	{ID: "opencode/nemotron-3.5-super-vl-free", Name: "Nemotron 3.5 Super VL Free", Detail: "Text, Image · 128K"},
+	{ID: "opencode/mimo-v2.6-flash-free", Name: "MiMo-V2.6-Flash Free", Detail: "Text · 128K"},
+	{ID: "opencode/nemotron-3.5-lightning-free", Name: "Nemotron 3.5 Lightning Free", Detail: "Text · 128K"},
+}
+
+// openFreeModelsDialogLocked opens upstream DialogFreeModels when no provider is connected.
+// Matches packages/tui/src/component/dialog-model-free.tsx:
+//
+//	title="Free models", description="Connect a provider for access to more models",
+//	placeholder="Search", Detail footer ("Text · 200K"), actions ctrl+a connect provider & ctrl+f favorite.
+func (s *session) openFreeModelsDialogLocked() {
+	dm := s.ensureDialogsLocked()
+	favSet := make(map[string]bool)
+	opts := make([]DialogSelectOption, 0, len(freeModelsCatalog))
+	for _, m := range freeModelsCatalog {
+		mCopy := m
+		opts = append(opts, DialogSelectOption{
+			Value:  mCopy.ID,
+			Title:  mCopy.Name,
+			Detail: mCopy.Detail,
+			OnSelect: func(_ *dialogManager) DialogActionResult {
+				return DialogActionResult{
+					Handled: true,
+					Close:   true,
+					SendCmd: "/connect",
+				}
+			},
+		})
+	}
+	var selState *DialogSelectState
+	selState = NewDialogSelect(DialogSelectConfig{
+		ID:                "dialog-model-free",
+		Title:             "Free models",
+		Description:       "Connect a provider for access to more models",
+		Placeholder:       "Search",
+		Size:              DialogSizeMedium,
+		SearchInTitle:     false,
+		Flat:              true,
+		Current:           freeModelsCatalog[0].ID,
+		PreserveSelection: true,
+		Options:           opts,
+		Actions: []DialogSelectAction{
+			{
+				Command:  "model.dialog.provider",
+				Key:      "ctrl+a",
+				MatchKey: "ctrl+a",
+				Title:    "connect provider",
+				Group:    "secondary",
+				OnTrigger: func(_ *DialogSelectOption, _ *dialogManager) DialogActionResult {
+					s.openIntegrationsDialogLocked("")
+					return DialogActionResult{Handled: true}
+				},
+			},
+			{
+				Command:    "model.dialog.favorite",
+				Key:        "ctrl+f",
+				MatchKey:   "ctrl+f",
+				RequireSel: true,
+				Group:      "primary",
+				TitleFn: func(opt *DialogSelectOption) string {
+					if opt != nil && favSet[opt.Value] {
+						return "unfavorite"
+					}
+					return "favorite"
+				},
+				OnTrigger: func(opt *DialogSelectOption, _ *dialogManager) DialogActionResult {
+					if opt == nil || selState == nil {
+						return DialogActionResult{Handled: true}
+					}
+					favSet[opt.Value] = !favSet[opt.Value]
+					for i := range selState.Cfg.Options {
+						if selState.Cfg.Options[i].Value == opt.Value {
+							if favSet[opt.Value] {
+								selState.Cfg.Options[i].Footer = "*"
+							} else {
+								selState.Cfg.Options[i].Footer = ""
+							}
+						}
+					}
+					return DialogActionResult{Handled: true}
+				},
+			},
+		},
+	})
+	dm.Push(&DialogEntry{
+		ID:     "dialog-model-free",
+		Kind:   DialogKindSelect,
+		Size:   DialogSizeMedium,
+		Select: selState,
+	})
+}
+
+// openPluginsDialogLocked opens upstream PluginsDialog ("Plugins") showing failed and discovered
+// plugins, matching packages/tui/src/feature-plugins/system/plugins.tsx.
+func (s *session) openPluginsDialogLocked() {
+	dm := s.ensureDialogsLocked()
+	st := s.parseStatusesLocked()
+	opts := make([]DialogSelectOption, 0, len(st.pluginsFailedPaths)+1)
+	for _, p := range st.pluginsFailedPaths {
+		pCopy := p
+		opts = append(opts, DialogSelectOption{
+			Value:       pCopy,
+			Title:       pCopy,
+			Gutter:      "●",
+			GutterColor: s.theme.Error,
+			Footer:      "failed, local",
+			FooterColor: s.theme.Error,
+			Detail:      "Script plugin requires JS/TS runtime; not loadable in Go piglet",
+			OnSelect: func(_ *dialogManager) DialogActionResult {
+				s.showAlertDialogLocked("Server plugin error", "Source: "+pCopy+"\nStatus: failed\nRuntime: server\nError: Script plugin requires JS/TS runtime; not loadable in Go piglet")
+				return DialogActionResult{Handled: true}
+			},
+		})
+	}
+	dm.PushSelect(DialogSelectConfig{
+		ID:           "dialog-plugins",
+		Title:        "Plugins",
+		Size:         DialogSizeLarge,
+		EmptyMessage: "No user plugins installed",
+		Options:      opts,
+		FooterHints: []DialogFooterHint{
+			{Title: "view error", Label: "enter", Group: "primary"},
+			{Title: "show internal", Label: "ctrl+a", Group: "secondary"},
+		},
 	})
 }

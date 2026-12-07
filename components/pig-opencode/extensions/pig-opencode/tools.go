@@ -33,8 +33,28 @@ type TodoItem struct {
 	Priority string `json:"priority,omitempty"`
 }
 
+// registerRepairedTool registers an OpenCode tool with PrepareArguments wired to
+// RepairToolInput (plugin.builtin:opencode.tool.input.repair) so stringified objects/arrays,
+// coerced scalars, and unknown keys on closed schemas are repaired before schema validation.
+func registerRepairedTool(ext *sdk.Extension, name, desc string, schema sdk.Schema, fn sdk.ToolFunc) {
+	schemaMap := map[string]any(schema)
+	ext.RegisterTool(sdk.ToolDefinition{
+		Name:        name,
+		Label:       name,
+		Description: desc,
+		Parameters:  schema,
+		PrepareArguments: func(params map[string]any) (map[string]any, error) {
+			if repaired, ok := RepairToolInput(params, schemaMap).(map[string]any); ok {
+				return repaired, nil
+			}
+			return params, nil
+		},
+		Execute: fn,
+	})
+}
+
 func (s *runtimeState) registerTools(ext *sdk.Extension) {
-	ext.Tool("read",
+	registerRepairedTool(ext, "read",
 		"Read the contents of a file or directory. Supports text files, images, and PDFs. Each text line is prefixed by its 1-based line number as <line>: <content>. The prefix is for reference and is not part of the file content. Directory entries are returned one per line. Use offset and limit to read large files or directories in sections. Prefer one larger read over many small slices, and use grep to find specific content in large files.",
 		sdk.Schema{
 			"type": "object",
@@ -59,7 +79,7 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 		s.handleRead,
 	)
 
-	ext.Tool("edit",
+	registerRepairedTool(ext, "edit",
 		"Edit the contents of a file by finding and replacing exact text. When editing text from Read output, preserve the exact indentation (tabs or spaces) and omit the line-number prefix, such as `1: `. Never include the prefix in oldString or newString. Write line breaks as \\n; the file's existing CRLF or LF line endings are matched and preserved. If there is no exact match, the edit retries while ignoring typographic quote, dash, and space variants, then trailing whitespace on each line. The edit fails if oldString is not found. By default, oldString must identify a UNIQUE location. Multiple matches FAIL unless replaceAll is true.",
 		sdk.Schema{
 			"type": "object",
@@ -87,7 +107,7 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 		s.handleEdit,
 	)
 
-	ext.Tool("write",
+	registerRepairedTool(ext, "write",
 		"Writes a file to the local filesystem, overwriting if one exists.\n\nMissing parent directories are created automatically.\n\nUse this tool to create new files or overwrite existing files. For partial changes, use the edit tool instead.",
 		sdk.Schema{
 			"type": "object",
@@ -107,7 +127,7 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 		s.handleWrite,
 	)
 
-	ext.Tool("shell",
+	registerRepairedTool(ext, "shell",
 		"Execute a shell command and return its output. Quote file paths containing spaces or special characters. Prefer dedicated tools over shell commands when possible. When output is large, the full result is saved to a file and a truncated preview is returned. Commands still running after their timeout move to the background. Background commands return immediately, and you will be notified when they complete. The current session ID is available in the OPENCODE_SESSION_ID environment variable.",
 		sdk.Schema{
 			"type": "object",
@@ -136,7 +156,7 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 		s.handleShell,
 	)
 
-	ext.Tool("glob",
+	registerRepairedTool(ext, "glob",
 		"Search file paths using a glob pattern (examples: \"**/*.ts\", \"src/**/*.tsx\").",
 		sdk.Schema{
 			"type": "object",
@@ -165,7 +185,7 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 		s.handleGlob,
 	)
 
-	ext.Tool("grep",
+	registerRepairedTool(ext, "grep",
 		"Search file contents using ripgrep's regular expression syntax or literal text matching. Use it to locate specific code, symbols, or text patterns, and narrow searches with `path` or `include`. Returns matching file paths, line numbers, and line previews.",
 		sdk.Schema{
 			"type": "object",
@@ -203,7 +223,7 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 		s.handleGrep,
 	)
 
-	ext.Tool("webfetch",
+	registerRepairedTool(ext, "webfetch",
 		"Fetch content from an HTTP or HTTPS URL and return it as text, markdown, or HTML. Markdown is the default.\n\nUse a more targeted tool when one is available. This tool is read-only. Large text results may be replaced with a preview while the complete output is retained in managed storage.",
 		sdk.Schema{
 			"type": "object",
@@ -230,7 +250,7 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 		s.handleWebFetch,
 	)
 
-	ext.Tool("skill",
+	registerRepairedTool(ext, "skill",
 		"Load a specialized skill's instructions and resources into the current conversation when the task at hand matches its description.\n\nThe skill ID must match an available skill or a skill explicitly referenced by the user.",
 		sdk.Schema{
 			"type": "object",
@@ -246,7 +266,7 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 		s.handleSkill,
 	)
 
-	ext.Tool("subagent",
+	registerRepairedTool(ext, "subagent",
 		"Spawns an agent in a child session to work on the specified task.\nSubagents always run in the background: the call returns immediately with a sessionID, and you receive a `<background-result kind=\"subagent\">` message each time the child goes idle, including after later work.\nKeep working on non-overlapping tasks, or briefly tell the user what you launched and end your response. Do not sleep, poll, or proactively check on the child's progress.\nNew child sessions start with fresh context, so include all relevant context and instructions when you don't pass a sessionID.\nPass the returned sessionID to continue that specific child conversation. A follow-up to a running child joins its current run.",
 		sdk.Schema{
 			"type": "object",
@@ -279,7 +299,7 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 		s.handleSubagent,
 	)
 
-	ext.Tool("todowrite",
+	registerRepairedTool(ext, "todowrite",
 		"Use this tool to create and manage a structured task list for your current coding session.",
 		sdk.Schema{
 			"type": "object",

@@ -26,6 +26,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -156,7 +157,9 @@ type paletteItem struct {
 	Description string
 }
 
-var defaultPaletteItems = []paletteItem{
+// homePaletteItems matches upstream OpenCode v2.4.3 CommandPaletteDialog on the Home route
+// (packages/tui/src/app.tsx + feature-plugins/system/{diff-viewer,stats,plugins}.tsx).
+var homePaletteItems = []paletteItem{
 	// Suggested
 	{Category: "Suggested", Title: "Switch model", Command: "/models", Shortcut: "ctrl+x m", Description: "Switch model"},
 	{Category: "Suggested", Title: "Connect an integration", Command: "/connect", Description: "Connect an integration"},
@@ -167,48 +170,105 @@ var defaultPaletteItems = []paletteItem{
 	{Category: "System", Title: "Usage statistics", Command: "/stats", Description: "Usage statistics"},
 	{Category: "System", Title: "Plugins", Command: "/plugins", Description: "Plugins"},
 	{Category: "System", Title: "Show release highlights", Command: "/highlights", Description: "Show release highlights"},
+	{Category: "System", Title: "Open settings", Command: "/settings", Description: "Open settings"},
 	{Category: "System", Title: "View status", Command: "/status", Shortcut: "ctrl+x s", Description: "View status"},
-	{Category: "System", Title: "Switch theme", Command: "/themes", Shortcut: "ctrl+x t", Description: "Switch theme"},
+	{Category: "System", Title: "Pair device", Command: "/pair", Description: "Pair device"},
+	{Category: "System", Title: "Reload configuration", Command: "/reload", Description: "Reload configuration"},
 	{Category: "System", Title: "View debug info", Command: "/debug", Description: "View debug info"},
+	{Category: "System", Title: "Switch theme", Command: "/themes", Shortcut: "ctrl+x t", Description: "Switch theme"},
 	{Category: "System", Title: "Help", Command: "/help", Shortcut: "ctrl+x h", Description: "Help"},
 	{Category: "System", Title: "Exit the app", Command: "/exit", Description: "Exit the app"},
+	// Session
+	{Category: "Session", Title: "Switch session", Command: "/sessions", Shortcut: "ctrl+x l", Description: "Switch session"},
+	{Category: "Session", Title: "New session", Command: "/new", Shortcut: "ctrl+x n", Description: "New session"},
+	{Category: "Session", Title: "Clear session", Command: "/clear", Description: "Clear session"},
+	{Category: "Session", Title: "Open session or project", Command: "/open", Description: "Open session or project"},
+	{Category: "Session", Title: "Change working directory", Command: "/cd", Description: "Change working directory"},
+	{Category: "Session", Title: "Manage workspaces", Command: "/worktrees", Description: "Manage workspaces"},
 	// Agent
+	{Category: "Agent", Title: "Switch model", Command: "/models", Shortcut: "ctrl+x m", Description: "Switch model"},
 	{Category: "Agent", Title: "Switch agent", Command: "/agents", Shortcut: "ctrl+x a", Description: "Switch agent"},
 	{Category: "Agent", Title: "View usage", Command: "/usage", Description: "View usage"},
 	{Category: "Agent", Title: "MCP servers", Command: "/mcps", Description: "MCP servers"},
 	{Category: "Agent", Title: "Switch model variant", Command: "/thinking", Shortcut: "ctrl+t", Description: "Switch model variant"},
 	{Category: "Agent", Title: "Switch model speed", Command: "/speed", Description: "Switch model speed"},
 	{Category: "Agent", Title: "Skills", Command: "/skills", Description: "Skills"},
+	// Integration
+	{Category: "Integration", Title: "Connect an integration", Command: "/connect", Description: "Connect an integration"},
 	// Prompt
+	{Category: "Prompt", Title: "Open editor", Command: "/editor", Shortcut: "ctrl+x e", Description: "Open editor"},
+	{Category: "Prompt", Title: "Ask a side question", Command: "__btw_prefill__", Description: "Ask a one-shot side question (/btw)"},
 	{Category: "Prompt", Title: "Stash prompt", Command: "/stash", Description: "Stash current prompt"},
 	{Category: "Prompt", Title: "Pop stash", Command: "/stash pop", Description: "Pop most recent stashed prompt"},
 	{Category: "Prompt", Title: "List stash", Command: "/stash list", Description: "Browse stashed prompts"},
+}
+
+// sessionPaletteItems matches upstream OpenCode v2.4.3 CommandPaletteDialog inside an active Session
+// (app.tsx + routes/session/index.tsx).
+var sessionPaletteItems = []paletteItem{
+	// Suggested
+	{Category: "Suggested", Title: "New session", Command: "/new", Shortcut: "ctrl+x n", Description: "New session"},
+	{Category: "Suggested", Title: "Switch model", Command: "/models", Shortcut: "ctrl+x m", Description: "Switch model"},
+	{Category: "Suggested", Title: "Connect an integration", Command: "/connect", Description: "Connect an integration"},
+	{Category: "Suggested", Title: "Open settings", Command: "/settings", Description: "Open settings"},
 	// Session
-	{Category: "Session", Title: "New session", Command: "/new", Shortcut: "ctrl+x n", Description: "New session"},
-	{Category: "Session", Title: "Switch session", Command: "/sessions", Shortcut: "ctrl+x l", Description: "Switch session"},
+	{Category: "Session", Title: "Rename session", Command: "/rename", Description: "Rename session"},
+	{Category: "Session", Title: "Jump to message", Command: "/timeline", Shortcut: "ctrl+x g", Description: "Jump to message"},
+	{Category: "Session", Title: "Find in session", Command: "/find", Shortcut: "ctrl+x f", Description: "Find in session"},
+	{Category: "Session", Title: "Fork session", Command: "/fork", Description: "Fork session"},
 	{Category: "Session", Title: "Compact session", Command: "/compact", Shortcut: "ctrl+x c", Description: "Compact session"},
 	{Category: "Session", Title: "Undo previous message", Command: "/undo", Shortcut: "ctrl+x u", Description: "Undo previous message"},
 	{Category: "Session", Title: "Redo", Command: "/redo", Shortcut: "ctrl+x r", Description: "Redo"},
+	{Category: "Session", Title: "Cycle verbosity", Command: "__verbosity_cycle__", Shortcut: "ctrl+x v", Description: "Cycle transcript verbosity (low / medium / high)"},
 	{Category: "Session", Title: "Copy last assistant message", Command: "/copy", Shortcut: "ctrl+x y", Description: "Copy last assistant message"},
 	{Category: "Session", Title: "Export session transcript", Command: "/export", Shortcut: "ctrl+x x", Description: "Export session transcript"},
 	{Category: "Session", Title: "View queued prompts", Command: "__queued_prompts__", Shortcut: "ctrl+x q", Description: "View queued prompts"},
-	{Category: "Session", Title: "Find in session", Command: "/find", Shortcut: "ctrl+x f", Description: "Find in session"},
-	{Category: "Session", Title: "Jump to message", Command: "/timeline", Shortcut: "ctrl+x g", Description: "Jump to message"},
 	{Category: "Session", Title: "Jump to next user message", Command: "__jump_next_user__", Description: "Jump to next user message"},
 	{Category: "Session", Title: "Jump to previous user message", Command: "__jump_prev_user__", Description: "Jump to previous user message"},
 	{Category: "Session", Title: "Jump to last user message", Command: "__jump_last_user__", Shortcut: "alt+end", Description: "Jump to last user message"},
 	{Category: "Session", Title: "Toggle scrollbar", Command: "__toggle_scrollbar__", Description: "Toggle transcript scrollbar"},
 	{Category: "Session", Title: "Toggle turn tokens", Command: "__toggle_turn_tokens__", Description: "Toggle per-turn token display"},
 	{Category: "Session", Title: "Toggle subagent picker", Command: "__toggle_composer_drawer__", Description: "Toggle subagent picker"},
-	{Category: "Session", Title: "Ask a side question", Command: "__btw_prefill__", Description: "Ask a one-shot side question (/btw)"},
-	{Category: "Session", Title: "Cycle verbosity", Command: "__verbosity_cycle__", Description: "Cycle transcript verbosity (low / medium / high)"},
-	{Category: "Session", Title: "Open editor", Command: "/editor", Shortcut: "ctrl+x e", Description: "Open editor"},
-	{Category: "Session", Title: "Rename session", Command: "/rename", Description: "Rename session"},
-	{Category: "Session", Title: "Change working directory", Command: "/cd", Description: "Change working directory"},
-	{Category: "Session", Title: "Open session or project", Command: "/open", Description: "Open session or project"},
-	{Category: "Session", Title: "Manage workspaces", Command: "/worktrees", Description: "Manage workspaces"},
+	{Category: "Session", Title: "Switch session", Command: "/sessions", Shortcut: "ctrl+x l", Description: "Switch session"},
+	{Category: "Session", Title: "New session", Command: "/new", Shortcut: "ctrl+x n", Description: "New session"},
 	{Category: "Session", Title: "Clear session", Command: "/clear", Description: "Clear session"},
+	{Category: "Session", Title: "Open session or project", Command: "/open", Description: "Open session or project"},
+	{Category: "Session", Title: "Change working directory", Command: "/cd", Description: "Change working directory"},
+	{Category: "Session", Title: "Manage workspaces", Command: "/worktrees", Description: "Manage workspaces"},
+	// VCS
+	{Category: "VCS", Title: "Open diff viewer", Command: "__diff_viewer__", Description: "Open diff viewer"},
+	// System
+	{Category: "System", Title: "Usage statistics", Command: "/stats", Description: "Usage statistics"},
+	{Category: "System", Title: "Plugins", Command: "/plugins", Description: "Plugins"},
+	{Category: "System", Title: "Show release highlights", Command: "/highlights", Description: "Show release highlights"},
+	{Category: "System", Title: "Open settings", Command: "/settings", Description: "Open settings"},
+	{Category: "System", Title: "View status", Command: "/status", Shortcut: "ctrl+x s", Description: "View status"},
+	{Category: "System", Title: "Pair device", Command: "/pair", Description: "Pair device"},
+	{Category: "System", Title: "Reload configuration", Command: "/reload", Description: "Reload configuration"},
+	{Category: "System", Title: "View debug info", Command: "/debug", Description: "View debug info"},
+	{Category: "System", Title: "Switch theme", Command: "/themes", Shortcut: "ctrl+x t", Description: "Switch theme"},
+	{Category: "System", Title: "Help", Command: "/help", Shortcut: "ctrl+x h", Description: "Help"},
+	{Category: "System", Title: "Exit the app", Command: "/exit", Description: "Exit the app"},
+	// Agent
+	{Category: "Agent", Title: "Switch model", Command: "/models", Shortcut: "ctrl+x m", Description: "Switch model"},
+	{Category: "Agent", Title: "Switch agent", Command: "/agents", Shortcut: "ctrl+x a", Description: "Switch agent"},
+	{Category: "Agent", Title: "View usage", Command: "/usage", Description: "View usage"},
+	{Category: "Agent", Title: "MCP servers", Command: "/mcps", Description: "MCP servers"},
+	{Category: "Agent", Title: "Switch model variant", Command: "/thinking", Shortcut: "ctrl+t", Description: "Switch model variant"},
+	{Category: "Agent", Title: "Switch model speed", Command: "/speed", Description: "Switch model speed"},
+	{Category: "Agent", Title: "Skills", Command: "/skills", Description: "Skills"},
+	// Integration
+	{Category: "Integration", Title: "Connect an integration", Command: "/connect", Description: "Connect an integration"},
+	// Prompt
+	{Category: "Prompt", Title: "Open editor", Command: "/editor", Shortcut: "ctrl+x e", Description: "Open editor"},
+	{Category: "Prompt", Title: "Ask a side question", Command: "__btw_prefill__", Description: "Ask a one-shot side question (/btw)"},
+	{Category: "Prompt", Title: "Stash prompt", Command: "/stash", Description: "Stash current prompt"},
+	{Category: "Prompt", Title: "Pop stash", Command: "/stash pop", Description: "Pop most recent stashed prompt"},
+	{Category: "Prompt", Title: "List stash", Command: "/stash list", Description: "Browse stashed prompts"},
 }
+
+// defaultPaletteItems is kept as an alias to homePaletteItems for existing callers/tests.
+var defaultPaletteItems = homePaletteItems
 
 type formState struct {
 	formID     string
@@ -293,9 +353,11 @@ type session struct {
 	hwCursorRow int
 	hwCursorCol int
 	hwCursorOK  bool
-
 	// Last terminal title written via OSC 0 (matching upstream app.tsx:657-681).
 	lastTerminalTitle string
+
+	// Tracks whether startup failed-plugins toast has already been surfaced for the current set.
+	failedPluginsToastKey string
 }
 
 // Compile-time checks for D91 StructuredTranscriptSession, ScreenSession, and HardwareCursorSession.
@@ -719,10 +781,23 @@ func (s *session) HandleInput(data string) bool {
 		return false
 	}
 
+	// 4c0. Floating toast mouse click (dismiss or activate action such as `› Open plugins`).
+	if s.dialogs != nil && s.dialogs.hasToastRect {
+		if handled, toastCmd := s.handleToastMouseLocked(data); handled {
+			_ = s.paintLocked()
+			s.mu.Unlock()
+			if toastCmd != "" {
+				if s.env.Send != nil {
+					s.env.Send(toastCmd)
+				}
+			}
+			return true
+		}
+	}
+
 	// 4c1. Tab strip mouse clicks/wheel on row 0 (tabs_strip.go).
 	if s.tabs != nil {
 		if handled, tabCmd := s.handleTabMouseLocked(data); handled {
-			_ = s.paintLocked()
 			s.mu.Unlock()
 			if tabCmd != "" && s.env.Send != nil {
 				s.env.Send(tabCmd)
@@ -831,25 +906,75 @@ func (s *session) HandleInput(data string) bool {
 		}
 	}
 
-	// 8. Enter on native modal slash commands (`/help`, `/mcps`, `/export`, `/rename`,
-	// `/sessions`, `/connect`, `/stash`) opens the corresponding OpenCode dialog directly.
-	if tui.MatchesKey(data, tui.Key.Enter) || data == "\n" {
-		if ed, hasEd := s.findEditorLocked(); hasEd && strings.HasPrefix(strings.TrimSpace(ed.Text), "/") {
-			if intercepted, nextCmd := s.maybeInterceptSlashCommandLocked(ed.Text); intercepted {
+	// 8. Enter / Tab when slash autocomplete popup is open, or Enter on native modal slash commands:
+	// Matches upstream autocomplete.tsx:483-504, 624-635, 710-730:
+	//   - Both Enter (`prompt.autocomplete.select`) and Tab (`prompt.autocomplete.complete`) invoke
+	//     the highlighted option's `onSelect`: commands without required arguments run immediately
+	//     (clearing the `/...` token), while commands that take arguments insert `/<name> `.
+	//   - When no popup is open (or exact command typed), Enter on native modal commands opens
+	//     the corresponding OpenCode dialog directly.
+	if isEnter := tui.MatchesKey(data, tui.Key.Enter) || data == "\n"; isEnter || tui.MatchesKey(data, tui.Key.Tab) {
+		if ed, hasEd := s.findEditorLocked(); hasEd {
+			ac := ed.Autocomplete
+			if ac != nil && ac.IsSlash && len(ac.Items) > 0 {
+				idx := ac.Selected
+				if idx < 0 || idx >= len(ac.Items) {
+					idx = 0
+				}
+				item := ac.Items[idx]
+				cmdName := strings.TrimSpace(item.Value)
+				if cmdName == "" {
+					cmdName = strings.TrimSpace(item.Label)
+				}
+				if cmdName != "" && !strings.HasPrefix(cmdName, "/") {
+					cmdName = "/" + cmdName
+				}
 				edLen := utf16Len(ed.Text)
-				_ = s.paintLocked()
+				if slashCommandRequiresArgs(cmdName) {
+					nextText := cmdName + " "
+					s.mu.Unlock()
+					if s.env.Edit != nil {
+						s.env.Edit(fe.Edit{From: 0, To: edLen, Text: nextText, Cursor: utf16Len(nextText), Len: edLen})
+					}
+					return true
+				}
+				if intercepted, nextCmd := s.maybeInterceptSlashCommandLocked(cmdName); intercepted {
+					_ = s.paintLocked()
+					s.mu.Unlock()
+					if s.env.Edit != nil {
+						s.env.Edit(fe.Edit{From: 0, To: edLen, Text: "", Cursor: 0, Len: edLen})
+					}
+					if nextCmd != "" && s.env.Send != nil {
+						s.env.Send(nextCmd)
+					}
+					return true
+				}
+				// Non-modal slash command without required arguments: clear editor and run immediately.
 				s.mu.Unlock()
 				if s.env.Edit != nil {
 					s.env.Edit(fe.Edit{From: 0, To: edLen, Text: "", Cursor: 0, Len: edLen})
 				}
-				if nextCmd != "" && s.env.Send != nil {
-					s.env.Send(nextCmd)
+				if s.env.Send != nil {
+					s.env.Send(cmdName)
 				}
 				return true
 			}
+			if isEnter && strings.HasPrefix(strings.TrimSpace(ed.Text), "/") {
+				if intercepted, nextCmd := s.maybeInterceptSlashCommandLocked(ed.Text); intercepted {
+					edLen := utf16Len(ed.Text)
+					_ = s.paintLocked()
+					s.mu.Unlock()
+					if s.env.Edit != nil {
+						s.env.Edit(fe.Edit{From: 0, To: edLen, Text: "", Cursor: 0, Len: edLen})
+					}
+					if nextCmd != "" && s.env.Send != nil {
+						s.env.Send(nextCmd)
+					}
+					return true
+				}
+			}
 		}
 	}
-
 	// 9. Shift+Tab (always) or bare Tab (ONLY when editor is empty and no autocomplete dock is visible).
 	isShiftTab := tui.MatchesKey(data, tui.Key.Shift(tui.Key.Tab))
 	isBareTab := tui.MatchesKey(data, tui.Key.Tab)
@@ -1110,13 +1235,21 @@ func isHexDigit(r rune) bool {
 	return (r >= '0' && r <= '9') || (r >= 'a' && r <= 'f') || (r >= 'A' && r <= 'F')
 }
 
+func (s *session) paletteCatalogLocked() []paletteItem {
+	if s.hasConversationLocked() {
+		return sessionPaletteItems
+	}
+	return homePaletteItems
+}
+
 func (s *session) filteredPaletteItemsLocked() []paletteItem {
+	catalog := s.paletteCatalogLocked()
 	raw := strings.TrimSpace(s.paletteQuery)
 	q := strings.ToLower(raw)
 	if q == "" {
-		return defaultPaletteItems
+		return catalog
 	}
-	out := make([]paletteItem, 0, len(defaultPaletteItems)+1)
+	out := make([]paletteItem, 0, len(catalog)+1)
 	if sessID, ok := extractSessionJumpID(raw); ok {
 		out = append(out, paletteItem{
 			Category:    "Session",
@@ -1125,11 +1258,21 @@ func (s *session) filteredPaletteItemsLocked() []paletteItem {
 			Description: "Jump to session " + sessID,
 		})
 	}
-	for _, it := range defaultPaletteItems {
+	seen := make(map[string]bool)
+	for _, it := range catalog {
+		// Avoid duplicate matches when searching across Suggested + category sections.
+		if it.Category == "Suggested" {
+			continue
+		}
+		key := it.Title + "|" + it.Command
+		if seen[key] {
+			continue
+		}
 		if strings.Contains(strings.ToLower(it.Title), q) ||
 			strings.Contains(strings.ToLower(it.Command), q) ||
 			strings.Contains(strings.ToLower(it.Category), q) ||
 			strings.Contains(strings.ToLower(it.Description), q) {
+			seen[key] = true
 			out = append(out, it)
 		}
 	}
@@ -1587,6 +1730,38 @@ func (s *session) Apply(frame fe.Frame) error {
 	} else if frameThemeChanged {
 		s.theme = frameThemePalette
 	}
+	// Surface failed-plugins startup toast once per distinct failure set
+	// (matching upstream packages/tui/src/plugin/context.tsx:554-560).
+	if st.pluginsFailed > 0 {
+		key := fmt.Sprintf("%d:%s", st.pluginsFailed, strings.Join(st.pluginsFailedPaths, ","))
+		if key != s.failedPluginsToastKey {
+			s.failedPluginsToastKey = key
+			var title, msg string
+			if st.pluginsFailed == 1 {
+				first := "plugin"
+				if len(st.pluginsFailedPaths) > 0 {
+					first = st.pluginsFailedPaths[0]
+				}
+				title = "Plugin failed: " + first
+				msg = "Run /plugins to view details."
+			} else {
+				title = fmt.Sprintf("%d plugins failed", st.pluginsFailed)
+				if len(st.pluginsFailedPaths) > 0 {
+					msg = strings.Join(st.pluginsFailedPaths, ", ") + "\nRun /plugins to view details."
+				} else {
+					msg = "Run /plugins to view details."
+				}
+			}
+			s.ensureDialogsLocked().PushToast(ToastItem{
+				Title:       title,
+				Message:     msg,
+				Variant:     ToastError,
+				Duration:    15 * time.Second,
+				ActionLabel: "Open plugins",
+				ActionCmd:   "/plugins",
+			})
+		}
+	}
 	// Sync Knight Rider sliding-bar spinner ticker with Working node presence
 	// (matching OpenCode v2.4.4 prompt/index.tsx interval={40}ms).
 	if _, ok := s.findWorkingLocked(); ok {
@@ -1599,6 +1774,77 @@ func (s *session) Apply(frame fe.Frame) error {
 		return nil
 	}
 	return s.paintLocked()
+}
+
+// slashCommandRequiresArgs reports whether a slash command takes arguments and therefore
+// inserts `/<name> ` instead of executing immediately on autocomplete accept
+// (matching upstream packages/tui/src/component/prompt/autocomplete.tsx:490).
+func slashCommandRequiresArgs(cmd string) bool {
+	switch strings.ToLower(strings.TrimSpace(cmd)) {
+	case "/cd", "/btw", "/rename", "/automation", "/goal", "/init", "/review":
+		return true
+	default:
+		return false
+	}
+}
+
+// handleToastMouseLocked handles mouse hover and click activation on the floating top-right toast
+// (matching upstream packages/tui/src/ui/toast.tsx:65-70).
+func (s *session) handleToastMouseLocked(data string) (handled bool, sendCmd string) {
+	if s.dialogs == nil || !s.dialogs.hasToastRect {
+		return false, ""
+	}
+	// Parse SGR mouse: \x1b[<btn;col;rowM or m
+	if !strings.HasPrefix(data, "\x1b[<") {
+		return false, ""
+	}
+	term := data[len(data)-1]
+	if term != 'M' && term != 'm' {
+		return false, ""
+	}
+	parts := strings.Split(data[3:len(data)-1], ";")
+	if len(parts) != 3 {
+		return false, ""
+	}
+	btn, err1 := strconv.Atoi(parts[0])
+	col1, err2 := strconv.Atoi(parts[1])
+	row1, err3 := strconv.Atoi(parts[2])
+	if err1 != nil || err2 != nil || err3 != nil {
+		return false, ""
+	}
+	col := col1 - 1
+	row := row1 - 1
+	rect := s.dialogs.lastToastRect
+	inside := row >= rect.StartRow && row <= rect.EndRow && col >= rect.StartCol && col <= rect.EndCol
+	motion := (btn & 32) != 0
+	if motion {
+		s.dialogs.toasts.SetHovered(inside, time.Now())
+		return false, ""
+	}
+	if !inside {
+		return false, ""
+	}
+	// Left-click release (or press if release not delivered) activates toast action & dismisses.
+	if term == 'm' && (btn&3) == 0 {
+		cur, _ := s.dialogs.toasts.Current(time.Now())
+		var cmd string
+		if cur != nil {
+			cmd = cur.ActionCmd
+		}
+		s.dialogs.toasts.Dismiss()
+		s.dialogs.hasToastRect = false
+		if cmd != "" {
+			if intercepted, nextCmd := s.maybeInterceptSlashCommandLocked(cmd); intercepted {
+				return true, nextCmd
+			}
+			return true, cmd
+		}
+		return true, ""
+	}
+	if term == 'M' && (btn&3) == 0 {
+		return true, ""
+	}
+	return false, ""
 }
 
 func (s *session) regionSlicePtr(region fe.Region) *[]treeNode {
