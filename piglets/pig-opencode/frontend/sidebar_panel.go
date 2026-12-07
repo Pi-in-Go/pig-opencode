@@ -39,7 +39,7 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 
 	// Header section (fixed at top).
 	var headerLines []string
-	headerLines = append(headerLines, row(""))
+	headerLines = append(headerLines, row(""), row(""))
 	if aux.titlePending {
 		headerLines = append(headerLines, row(s.renderTitleShimmerLocked(title, bg)))
 	} else {
@@ -55,8 +55,7 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 
 	// Scrollable content section (`sidebar.content`).
 	var bodyLines []string
-	// Context
-	bodyLines = append(bodyLines, heading("Context"))
+	// Context (upstream feature-plugins/sidebar/context.tsx:21: only shown when usage > 0 or cost > 0).
 	toks := 0
 	pct := 0.0
 	cost := 0.0
@@ -65,13 +64,15 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 		pct = footer.ContextUsage.Percent
 		cost = footer.UsageTotals.Cost
 	}
-	bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("%s tokens", formatTokens(toks))+ansiReset))
-	bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("%.0f%% used", pct)+ansiReset))
-	if cost >= 0.005 {
-		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("$%.2f spent", cost)+ansiReset))
+	if toks > 0 || cost >= 0.005 {
+		bodyLines = append(bodyLines, heading("Context"))
+		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("%s tokens", formatTokens(toks))+ansiReset))
+		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("%.0f%% used", pct)+ansiReset))
+		if cost >= 0.005 {
+			bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("$%.2f spent", cost)+ansiReset))
+		}
+		bodyLines = append(bodyLines, row(""))
 	}
-	bodyLines = append(bodyLines, row(""))
-
 	// Todo section (collapsible when > 2 items, hidden when empty per OpenCode sidebar/todo.tsx).
 	if len(st.todos) > 0 {
 		if !aux.sidebarTodoInit {
@@ -99,7 +100,8 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 		}
 		bodyLines = append(bodyLines, row(""))
 	}
-	// Modified Files (hidden when empty, matching upstream sidebar/files.tsx).
+	// Modified Files (upstream sidebar does not have a Modified Files section when empty;
+	// keep hidden when empty).
 	if len(st.modified) > 0 {
 		bodyLines = append(bodyLines, heading("Modified Files"))
 		for _, mf := range st.modified {
@@ -133,9 +135,6 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 		for _, srv := range mcpServers {
 			bodyLines = append(bodyLines, row(renderMcpSidebarRow(s.theme, bg, srv, innerW)))
 		}
-	} else if st.mcp != "" {
-		bodyLines = append(bodyLines, heading("MCP"))
-		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+clipPlainToWidth(st.mcp, innerW)+ansiReset))
 	}
 	// Footer section (`sidebar.footer`: onboarding card if no model/provider & height >= 22, cwd:branch, version).
 	var footerLines []string

@@ -577,13 +577,14 @@ func OpenMCPDialog(
 					return "connect"
 				},
 				OnTrigger: func(opt *DialogSelectOption, _ *dialogManager) DialogActionResult {
-					if opt != nil && onToggle != nil {
+					if opt == nil || strings.HasPrefix(opt.Footer, "Connecting") {
+						// Upstream dialog-mcp.tsx:122: pending servers ignore toggle.
+						return DialogActionResult{Handled: true}
+					}
+					if onToggle != nil {
 						return onToggle(opt.Value)
 					}
-					if opt != nil {
-						return DialogActionResult{Handled: true, SendCmd: "/mcp toggle " + opt.Value}
-					}
-					return DialogActionResult{Handled: true}
+					return DialogActionResult{Handled: true, SendCmd: "/mcp toggle " + opt.Value}
 				},
 			},
 		},

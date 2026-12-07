@@ -940,8 +940,25 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 		// If completed with Q&A output, render BlockTool "# Questions" showing Q & A.
 		if card.Status == fe.ToolDone && card.Output != "" {
 			var out []string
+			out = append(out, row(""))
 			out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+"# Questions"+ansiReset))
-			for _, ql := range strings.Split(strings.TrimSpace(strings.ReplaceAll(card.Output, "\r\n", "\n")), "\n") {
+			raw := strings.TrimSpace(strings.ReplaceAll(card.Output, "\r\n", "\n"))
+			// Parse upstream format: `User has answered your questions: "Q1"="A1", "Q2"="A2". ...`
+			if idx := strings.Index(raw, `User has answered your questions: `); idx >= 0 {
+				rest := raw[idx+len(`User has answered your questions: `):]
+				if dot := strings.Index(rest, `. You can now`); dot >= 0 {
+					rest = rest[:dot]
+				}
+				pairs := parseQuotedQAPairs(rest)
+				for _, pair := range pairs {
+					out = append(out, row(""))
+					out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+sanitizeTerminalLine(pair[0])+ansiReset))
+					out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+sanitizeTerminalLine(pair[1])+ansiReset))
+				}
+				out = append(out, row(""))
+				return out
+			}
+			for _, ql := range strings.Split(raw, "\n") {
 				t := strings.TrimSpace(ql)
 				if t == "" {
 					continue
@@ -952,6 +969,7 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 					out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+sanitizeTerminalLine(t)+ansiReset))
 				}
 			}
+			out = append(out, row(""))
 			return out
 		}
 		cnt := 1
@@ -1262,4 +1280,31 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 		}
 		return out
 	}
+}
+
+// parseQuotedQAPairs parses `"Q1"="A1", "Q2"="A2"` from question tool output.
+func parseQuotedQAPairs(s string) [][2]string {
+	var pairs [][2]string
+	for len(s) > 0 {
+		qStart := strings.IndexByte(s, '"')
+		if qStart < 0 {
+			break
+		}
+		s = s[qStart+1:]
+		qEnd := strings.Index(s, `"="`)
+		if qEnd < 0 {
+			break
+		}
+		q := s[:qEnd]
+		s = s[qEnd+3:]
+		aEnd := strings.IndexByte(s, '"')
+		if aEnd < 0 {
+			pairs = append(pairs, [2]string{q, s})
+			break
+		}
+		a := s[:aEnd]
+		pairs = append(pairs, [2]string{q, a})
+		s = s[aEnd+1:]
+	}
+	return pairs
 }

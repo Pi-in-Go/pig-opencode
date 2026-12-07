@@ -351,12 +351,12 @@ func (s *session) renderPermissionCardLocked(card fe.FormCard, width int) []stri
 		pw := visibleWidth(pills)
 		hw := visibleWidth(hints)
 		gap := (innerW - 1) - pw - hw
-		if gap < 1 {
-			gap = 1
+		if gap < 2 {
+			gap = 2
 		}
 		// Upstream permission.tsx:546 paddingLeft={2} puts pills at col 3 (┃ + 2 spaces + pill's leading space).
 		combined := pills + bgHex(footerBg) + strings.Repeat(" ", gap) + hints
-		out = append(out, rowWithBg(footerBg)+padRightBg(clipANSI(combined, innerW-1), footerBg, innerW-1))
+		out = append(out, rowWithBg(footerBg)+padRightBg(clipANSI(combined, innerW+1), footerBg, innerW-1))
 	}
 	// Bottom padding of footer bar (upstream permission.tsx:548 paddingBottom={1}).
 	out = append(out, rowWithBg(footerBg)+padRightBg("", footerBg, innerW-1))

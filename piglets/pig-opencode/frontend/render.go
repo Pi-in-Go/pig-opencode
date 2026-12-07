@@ -842,7 +842,7 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		diffPanelWidth = cols / 2
 		mainCols = cols - diffPanelWidth
 	} else if showSidebar {
-		mainCols = cols - sidebarWidth - 1
+		mainCols = cols - sidebarWidth
 	}
 	// Horizontal outer margins matching OpenCode v2.4.3 routes/session/index.tsx (paddingLeft/Right=2, or 1 if <44).
 	hMargin := 2
@@ -1243,8 +1243,8 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		promptLines[i] = mPad + pl
 	}
 
-	// Layout: [tabBar (1 row)] + [transcript] + [optional jump row] + [optional queued dock] + [promptLines] + [1-row bottom margin]
-	headerRows := 1
+	// Layout: [tabBar (1 row)] + [1 top padding row] + [transcript] + [optional jump row] + [optional queued dock] + [promptLines] + [1-row bottom margin]
+	headerRows := 2
 	bottomMargin := 1
 	if rows < headerRows+len(promptLines)+len(queuedDockLines)+2 {
 		bottomMargin = 0
@@ -1322,7 +1322,7 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	}
 
 	mainLines := make([]string, 0, viewRows)
-	mainLines = append(mainLines, tabBar)
+	mainLines = append(mainLines, tabBar, "")
 	mainLines = append(mainLines, visibleTranscript...)
 	for len(mainLines) < headerRows+effectiveBudget {
 		mainLines = append(mainLines, "")
@@ -1404,7 +1404,6 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		totalRows = len(sideLines)
 	}
 	merged := make([]string, 0, totalRows)
-	sep := styleFg(s.theme.BorderSubtle, " ")
 	for i := range totalRows {
 		left := ""
 		if i < len(mainLines) {
@@ -1414,7 +1413,7 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		if i < len(sideLines) {
 			right = sideLines[i]
 		}
-		merged = append(merged, padRightANSI(left, mainCols)+sep+right)
+		merged = append(merged, padRightANSI(left, mainCols)+right)
 	}
 	return merged
 }

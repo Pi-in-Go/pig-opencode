@@ -2,24 +2,146 @@ package pigopencode
 
 import (
 	"math"
+	"sort"
 	"strings"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // fuzzysortSingle ports fuzzysort v3.1.0's exact algorithm and normalizeScore
-// (fuzzysort.js:267-271, 361-499, 619-651) for slash and mention autocomplete.
+// (fuzzysort.js:267-271, 361-588, 591-651) so DialogSelect, CommandPalette,
+// and autocomplete produce identical rankings and threshold cutoffs to upstream OpenCode v2.4.3.
 func fuzzysortSingle(search, target string) (float64, bool) {
+	score, _, ok := fuzzysortSingleDetail(search, target)
+	return score, ok
+}
+
+// fuzzysortSingleDetail returns the normalized score in (0, 1], sorted highlight rune indexes,
+// and whether target matched search. Matches fuzzysort.single(search, target) v3.1.0.
+func fuzzysortSingleDetail(search, target string) (float64, []int, bool) {
 	search = strings.TrimSpace(search)
-	if search == "" {
-		return 1.0, true
+	if search == "" || target == "" {
+		return 0, nil, false
 	}
-	if target == "" {
-		return 0, false
+	tClean := fuzzysortRemoveAccents(target)
+	tOrig := []rune(tClean)
+	tCodes := []rune(strings.ToLower(tClean))
+	nextBeg := fuzzysortNextBeginningIndexes(tOrig)
+
+	if strings.ContainsRune(search, ' ') {
+		parts := strings.Fields(search)
+		if len(parts) > 1 {
+			seen := make(map[string]bool, len(parts))
+			var distinct []string
+			for _, p := range parts {
+				if !seen[p] {
+					seen[p] = true
+					distinct = append(distinct, p)
+				}
+			}
+			// Port of algorithmSpaces (fuzzysort.js:500-588).
+			workingBeg := append([]int(nil), nextBeg...)
+			totalRaw := 0.0
+			firstSeenLast := 0
+			seenIdx := make(map[int]struct{})
+			for i, tok := range distinct {
+				raw, idxs, ok := fuzzysortRawPrepared(fuzzysortRemoveAccents(tok), tCodes, workingBeg)
+				if !ok {
+					return 0, nil, false
+				}
+				if i < len(distinct)-1 && len(idxs) > 0 {
+					consec := true
+					for k := 0; k < len(idxs)-1; k++ {
+						if idxs[k+1]-idxs[k] != 1 {
+							consec = false
+							break
+						}
+					}
+					if consec {
+						newBeg := idxs[len(idxs)-1] + 1
+						if newBeg-1 >= 0 && newBeg-1 < len(workingBeg) {
+							toReplace := workingBeg[newBeg-1]
+							for k := newBeg - 1; k >= 0; k-- {
+								if workingBeg[k] != toReplace {
+									break
+								}
+								workingBeg[k] = newBeg
+							}
+						}
+					}
+				}
+				totalRaw += raw / float64(len(distinct))
+				if len(idxs) > 0 {
+					if idxs[0] < firstSeenLast {
+						totalRaw -= float64(firstSeenLast-idxs[0]) * 2
+					}
+					firstSeenLast = idxs[0]
+					for _, idx := range idxs {
+						seenIdx[idx] = struct{}{}
+					}
+				}
+			}
+			if wholeRaw, wholeIdxs, ok := fuzzysortRawPrepared(fuzzysortRemoveAccents(search), tCodes, nextBeg); ok && wholeRaw > totalRaw {
+				sort.Ints(wholeIdxs)
+				return fuzzysortNormalize(wholeRaw), wholeIdxs, true
+			}
+			merged := make([]int, 0, len(seenIdx))
+			for idx := range seenIdx {
+				merged = append(merged, idx)
+			}
+			sort.Ints(merged)
+			return fuzzysortNormalize(totalRaw), merged, true
+		}
 	}
-	raw, _, ok := fuzzysortRaw(search, target)
+
+	raw, idxs, ok := fuzzysortRawPrepared(fuzzysortRemoveAccents(search), tCodes, nextBeg)
 	if !ok {
-		return 0, false
+		return 0, nil, false
 	}
-	return fuzzysortNormalize(raw), true
+	sort.Ints(idxs)
+	return fuzzysortNormalize(raw), idxs, true
+}
+
+// fuzzysortRemoveAccents mirrors fuzzysort.js:591:
+// str.replace(/\p{Script=Latin}+/gu, match => match.normalize('NFD')).replace(/[\u0300-\u036f]/g, ”)
+func fuzzysortRemoveAccents(s string) string {
+	hasNonASCII := false
+	for i := range len(s) {
+		if s[i] >= 0x80 {
+			hasNonASCII = true
+			break
+		}
+	}
+	if !hasNonASCII {
+		return s
+	}
+	var b strings.Builder
+	b.Grow(len(s))
+	runes := []rune(s)
+	for i := 0; i < len(runes); {
+		if unicode.Is(unicode.Latin, runes[i]) {
+			j := i + 1
+			for j < len(runes) && unicode.Is(unicode.Latin, runes[j]) {
+				j++
+			}
+			decomposed := norm.NFD.String(string(runes[i:j]))
+			for _, r := range decomposed {
+				if r >= 0x0300 && r <= 0x036f {
+					continue
+				}
+				b.WriteRune(r)
+			}
+			i = j
+		} else {
+			r := runes[i]
+			if !(r >= 0x0300 && r <= 0x036f) {
+				b.WriteRune(r)
+			}
+			i++
+		}
+	}
+	return b.String()
 }
 
 func fuzzysortNormalize(score float64) float64 {
@@ -80,18 +202,15 @@ func fuzzysortNextBeginningIndexes(target []rune) []int {
 	return next
 }
 
-func fuzzysortRaw(search, target string) (rawScore float64, firstMatch int, ok bool) {
-	searchLower := strings.ToLower(search)
-	targetLower := strings.ToLower(target)
-	sCodes := []rune(searchLower)
-	tCodes := []rune(targetLower)
-	tOrig := []rune(target)
+func fuzzysortRawPrepared(search string, tCodes []rune, nextBeg []int) (rawScore float64, indexes []int, ok bool) {
+	sCodes := []rune(strings.ToLower(search))
 	searchLen := len(sCodes)
 	targetLen := len(tCodes)
 	if searchLen == 0 || targetLen == 0 || searchLen > targetLen {
-		return math.Inf(-1), 0, false
+		return math.Inf(-1), nil, false
 	}
 
+	// 1. Simple sequential match.
 	matchesSimple := make([]int, 0, searchLen)
 	si := 0
 	for ti := range targetLen {
@@ -104,10 +223,10 @@ func fuzzysortRaw(search, target string) (rawScore float64, firstMatch int, ok b
 		}
 	}
 	if si < searchLen {
-		return math.Inf(-1), 0, false
+		return math.Inf(-1), nil, false
 	}
 
-	nextBeg := fuzzysortNextBeginningIndexes(tOrig)
+	// 2. Strict match (consecutive or beginning characters).
 	matchesStrict := make([]int, 0, searchLen)
 	si = 0
 	ti := 0
@@ -146,6 +265,7 @@ func fuzzysortRaw(search, target string) (rawScore float64, firstMatch int, ok b
 		}
 	}
 
+	// 3. Substring check (rune-based).
 	substringIdx := -1
 	if searchLen > 1 {
 		for start := matchesSimple[0]; start <= targetLen-searchLen; start++ {
@@ -242,5 +362,7 @@ func fuzzysortRaw(search, target string) (rawScore float64, firstMatch int, ok b
 			best = matchesStrict
 		}
 	}
-	return calculateScore(best), best[0], true
+	outIdx := make([]int, len(best))
+	copy(outIdx, best)
+	return calculateScore(best), outIdx, true
 }

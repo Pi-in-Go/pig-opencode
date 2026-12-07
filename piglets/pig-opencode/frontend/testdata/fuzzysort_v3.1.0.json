@@ -1,0 +1,1090 @@
+{
+  "generator": "fuzzysort@3.1.0 run with bun; each case is the result of fuzzysort.single(query, target), ordering groups of fuzzysort.go(query, targets)",
+  "singles": [
+    {
+      "query": "",
+      "target": "Anthropic",
+      "matched": false,
+      "score": 0,
+      "indexes": []
+    },
+    {
+      "query": "ant",
+      "target": "",
+      "matched": false,
+      "score": 0,
+      "indexes": []
+    },
+    {
+      "query": "Anthropic",
+      "target": "Anthropic",
+      "matched": true,
+      "score": 1,
+      "indexes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "query": "anthropic",
+      "target": "Anthropic",
+      "matched": true,
+      "score": 1,
+      "indexes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "query": "ant",
+      "target": "Anthropic",
+      "matched": true,
+      "score": 0.8836132781655108,
+      "indexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "query": "ANT",
+      "target": "Anthropic",
+      "matched": true,
+      "score": 0.8836132781655108,
+      "indexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "query": "th",
+      "target": "/thinking",
+      "matched": true,
+      "score": 0.8721220133539294,
+      "indexes": [
+        1,
+        2
+      ]
+    },
+    {
+      "query": "th",
+      "target": "/themes",
+      "matched": true,
+      "score": 0.8925772899057658,
+      "indexes": [
+        1,
+        2
+      ]
+    },
+    {
+      "query": "the",
+      "target": "Theme",
+      "matched": true,
+      "score": 0.9407756542415147,
+      "indexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "query": "the",
+      "target": "Switch theme",
+      "matched": true,
+      "score": 0.8566265703228134,
+      "indexes": [
+        7,
+        8,
+        9
+      ]
+    },
+    {
+      "query": "the",
+      "target": "Exit the app",
+      "matched": true,
+      "score": 0.8573058381302067,
+      "indexes": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "query": "the",
+      "target": "Color mode",
+      "matched": false,
+      "score": 0,
+      "indexes": []
+    },
+    {
+      "query": "sid",
+      "target": "Sidebar",
+      "matched": true,
+      "score": 0.907093907277397,
+      "indexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "query": "sid",
+      "target": "side panel",
+      "matched": true,
+      "score": 0.8740986578896038,
+      "indexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "query": "sid",
+      "target": "sidebar orientation left",
+      "matched": true,
+      "score": 0.800340941409995,
+      "indexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "query": "sid",
+      "target": "Layout",
+      "matched": false,
+      "score": 0,
+      "indexes": []
+    },
+    {
+      "query": "ant",
+      "target": "Isoquant",
+      "matched": true,
+      "score": 0.5408274296605493,
+      "indexes": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "query": "ant",
+      "target": "AgentRouter",
+      "matched": true,
+      "score": 0.3525357330181185,
+      "indexes": [
+        0,
+        3,
+        4
+      ]
+    },
+    {
+      "query": "ant",
+      "target": "Ambient",
+      "matched": true,
+      "score": 0.34287745893528787,
+      "indexes": [
+        0,
+        5,
+        6
+      ]
+    },
+    {
+      "query": "ant",
+      "target": "NanoGPT",
+      "matched": true,
+      "score": 0.3424479515761245,
+      "indexes": [
+        1,
+        2,
+        6
+      ]
+    },
+    {
+      "query": "ant",
+      "target": "AnonRouter",
+      "matched": true,
+      "score": 0.3368545411394309,
+      "indexes": [
+        0,
+        1,
+        7
+      ]
+    },
+    {
+      "query": "ant",
+      "target": "SOKKAN Router",
+      "matched": true,
+      "score": 0.3281434071092119,
+      "indexes": [
+        4,
+        5,
+        10
+      ]
+    },
+    {
+      "query": "ant",
+      "target": "ainetcafe",
+      "matched": true,
+      "score": 0.3214984671242441,
+      "indexes": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "query": "ant",
+      "target": "Standard Compute",
+      "matched": true,
+      "score": 0.3180683324647788,
+      "indexes": [
+        2,
+        3,
+        14
+      ]
+    },
+    {
+      "query": "ant",
+      "target": "Perplexity Agent",
+      "matched": true,
+      "score": 0.30325163164488483,
+      "indexes": [
+        11,
+        14,
+        15
+      ]
+    },
+    {
+      "query": "ant",
+      "target": "Claude Agent",
+      "matched": true,
+      "score": 0.3272507939091478,
+      "indexes": [
+        2,
+        10,
+        11
+      ]
+    },
+    {
+      "query": "cm",
+      "target": "ColorMode",
+      "matched": true,
+      "score": 0.7318737963392057,
+      "indexes": [
+        0,
+        5
+      ]
+    },
+    {
+      "query": "cm",
+      "target": "colorMode",
+      "matched": true,
+      "score": 0.7318737963392057,
+      "indexes": [
+        0,
+        5
+      ]
+    },
+    {
+      "query": "cm",
+      "target": "color_mode",
+      "matched": true,
+      "score": 0.7247191531523716,
+      "indexes": [
+        0,
+        6
+      ]
+    },
+    {
+      "query": "cm",
+      "target": "color-mode",
+      "matched": true,
+      "score": 0.7247191531523716,
+      "indexes": [
+        0,
+        6
+      ]
+    },
+    {
+      "query": "cm",
+      "target": "color mode",
+      "matched": true,
+      "score": 0.7247191531523716,
+      "indexes": [
+        0,
+        6
+      ]
+    },
+    {
+      "query": "cm",
+      "target": "common",
+      "matched": true,
+      "score": 0.358359043029282,
+      "indexes": [
+        0,
+        2
+      ]
+    },
+    {
+      "query": "fsc",
+      "target": "FileSystemCache",
+      "matched": true,
+      "score": 0.6722931948839446,
+      "indexes": [
+        0,
+        4,
+        10
+      ]
+    },
+    {
+      "query": "fsc",
+      "target": "file_system_cache",
+      "matched": true,
+      "score": 0.6635780907955685,
+      "indexes": [
+        0,
+        5,
+        12
+      ]
+    },
+    {
+      "query": "fsc",
+      "target": "f_s_c",
+      "matched": true,
+      "score": 0.7142402967040917,
+      "indexes": [
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "query": "fsc",
+      "target": "fast_scan",
+      "matched": true,
+      "score": 0.7344338942545036,
+      "indexes": [
+        0,
+        5,
+        6
+      ]
+    },
+    {
+      "query": "sb",
+      "target": "Sidebar",
+      "matched": true,
+      "score": 0.3474322149937081,
+      "indexes": [
+        0,
+        4
+      ]
+    },
+    {
+      "query": "sb",
+      "target": "ScrollBar",
+      "matched": true,
+      "score": 0.7270222893385029,
+      "indexes": [
+        0,
+        6
+      ]
+    },
+    {
+      "query": "sb",
+      "target": "scroll bar",
+      "matched": true,
+      "score": 0.7203328365130806,
+      "indexes": [
+        0,
+        7
+      ]
+    },
+    {
+      "query": "aht",
+      "target": "Anthropic",
+      "matched": false,
+      "score": 0,
+      "indexes": []
+    },
+    {
+      "query": "theem",
+      "target": "Theme",
+      "matched": false,
+      "score": 0,
+      "indexes": []
+    },
+    {
+      "query": "sdie",
+      "target": "Sidebar",
+      "matched": false,
+      "score": 0,
+      "indexes": []
+    },
+    {
+      "query": "xyz",
+      "target": "Anthropic",
+      "matched": false,
+      "score": 0,
+      "indexes": []
+    },
+    {
+      "query": "ag",
+      "target": "Claude Agent",
+      "matched": true,
+      "score": 0.8443169473976967,
+      "indexes": [
+        7,
+        8
+      ]
+    },
+    {
+      "query": "ag",
+      "target": "AgentRouter",
+      "matched": true,
+      "score": 0.8561070947715632,
+      "indexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "query": "ag",
+      "target": "Standard Compute",
+      "matched": false,
+      "score": 0,
+      "indexes": []
+    },
+    {
+      "query": "md",
+      "target": "Markdown",
+      "matched": true,
+      "score": 0.34742980806285506,
+      "indexes": [
+        0,
+        4
+      ]
+    },
+    {
+      "query": "md",
+      "target": "Mode",
+      "matched": true,
+      "score": 0.35836526917365497,
+      "indexes": [
+        0,
+        2
+      ]
+    },
+    {
+      "query": "md",
+      "target": "Color mode",
+      "matched": true,
+      "score": 0.32968215732459716,
+      "indexes": [
+        6,
+        8
+      ]
+    },
+    {
+      "query": "md",
+      "target": "Model",
+      "matched": true,
+      "score": 0.35836215598867366,
+      "indexes": [
+        0,
+        2
+      ]
+    },
+    {
+      "query": "sm",
+      "target": "Switch model",
+      "matched": true,
+      "score": 0.7162112133813928,
+      "indexes": [
+        0,
+        7
+      ]
+    },
+    {
+      "query": "sm",
+      "target": "Switch model variant",
+      "matched": true,
+      "score": 0.7018481699752283,
+      "indexes": [
+        0,
+        7
+      ]
+    },
+    {
+      "query": "sm",
+      "target": "Switch model speed",
+      "matched": true,
+      "score": 0.7051629900624954,
+      "indexes": [
+        0,
+        7
+      ]
+    },
+    {
+      "query": "sm",
+      "target": "System",
+      "matched": true,
+      "score": 0.34287745893528787,
+      "indexes": [
+        0,
+        5
+      ]
+    },
+    {
+      "query": "sw th",
+      "target": "Switch theme",
+      "matched": true,
+      "score": 0.8466997718523235,
+      "indexes": [
+        0,
+        1,
+        7,
+        8
+      ]
+    },
+    {
+      "query": "th sw",
+      "target": "Switch theme",
+      "matched": true,
+      "score": 0.7577800149854766,
+      "indexes": [
+        0,
+        1,
+        7,
+        8
+      ]
+    },
+    {
+      "query": "col mod",
+      "target": "Color mode",
+      "matched": true,
+      "score": 0.8734633747897339,
+      "indexes": [
+        0,
+        1,
+        2,
+        6,
+        7,
+        8
+      ]
+    },
+    {
+      "query": "open set",
+      "target": "Open settings",
+      "matched": true,
+      "score": 0.8950347358502451,
+      "indexes": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "query": "c man",
+      "target": "CheatManager.h",
+      "matched": true,
+      "score": 0.8094909068083066,
+      "indexes": [
+        0,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "query": "c man",
+      "target": "Manifest.cpp",
+      "matched": true,
+      "score": 0.7185040760663123,
+      "indexes": [
+        0,
+        1,
+        2,
+        9
+      ]
+    },
+    {
+      "query": "foo bar",
+      "target": "foo",
+      "matched": false,
+      "score": 0,
+      "indexes": []
+    },
+    {
+      "query": "caf",
+      "target": "café",
+      "matched": true,
+      "score": 0.9650983711076923,
+      "indexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "query": "cafe",
+      "target": "café",
+      "matched": true,
+      "score": 1,
+      "indexes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "query": "naiv",
+      "target": "naïve",
+      "matched": true,
+      "score": 0.9652824117319428,
+      "indexes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "query": "日本語",
+      "target": "テスト日本語テキスト",
+      "matched": true,
+      "score": 0.873780357758072,
+      "indexes": [
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "query": "テスト",
+      "target": "テスト日本語テキスト",
+      "matched": true,
+      "score": 0.8740986578896038,
+      "indexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "query": "/ex",
+      "target": "/exit",
+      "matched": true,
+      "score": 0.9407756542415147,
+      "indexes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "query": "/ex",
+      "target": "Exit the app",
+      "matched": false,
+      "score": 0,
+      "indexes": []
+    },
+    {
+      "query": "ctrl",
+      "target": "ctrl+c, ctrl+d, ctrl+x q",
+      "matched": true,
+      "score": 0.8042076455871024,
+      "indexes": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "query": "a",
+      "target": "a",
+      "matched": true,
+      "score": 1,
+      "indexes": [
+        0
+      ]
+    },
+    {
+      "query": "a",
+      "target": "ab",
+      "matched": true,
+      "score": 0.9411922219516188,
+      "indexes": [
+        0
+      ]
+    },
+    {
+      "query": "a",
+      "target": "abcde",
+      "matched": true,
+      "score": 0.866273143171128,
+      "indexes": [
+        0
+      ]
+    },
+    {
+      "query": "a",
+      "target": "abcdefghij",
+      "matched": true,
+      "score": 0.8117903341111569,
+      "indexes": [
+        0
+      ]
+    },
+    {
+      "query": "op",
+      "target": "Open",
+      "matched": true,
+      "score": 0.9395388336926183,
+      "indexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "query": "op",
+      "target": "Open settings",
+      "matched": true,
+      "score": 0.8428006475343451,
+      "indexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "query": "op",
+      "target": "Open diff viewer",
+      "matched": true,
+      "score": 0.8264360986859087,
+      "indexes": [
+        0,
+        1
+      ]
+    },
+    {
+      "query": "op",
+      "target": "Open session or project",
+      "matched": true,
+      "score": 0.7982904186091411,
+      "indexes": [
+        0,
+        1
+      ]
+    }
+  ],
+  "orders": [
+    {
+      "name": "connect_ant",
+      "query": "ant",
+      "threshold": 0,
+      "targets": [
+        "Anthropic",
+        "Claude Agent",
+        "Isoquant",
+        "AgentRouter",
+        "Ambient",
+        "NanoGPT",
+        "AnonRouter",
+        "SOKKAN Router",
+        "ainetcafe",
+        "Standard Compute",
+        "Perplexity Agent"
+      ],
+      "expected": [
+        {
+          "target": "Anthropic",
+          "score": 0.8836132781655108,
+          "indexes": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "target": "Isoquant",
+          "score": 0.5408274296605493,
+          "indexes": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "target": "AgentRouter",
+          "score": 0.3525357330181185,
+          "indexes": [
+            0,
+            3,
+            4
+          ]
+        },
+        {
+          "target": "Ambient",
+          "score": 0.34287745893528787,
+          "indexes": [
+            0,
+            5,
+            6
+          ]
+        },
+        {
+          "target": "NanoGPT",
+          "score": 0.3424479515761245,
+          "indexes": [
+            1,
+            2,
+            6
+          ]
+        },
+        {
+          "target": "AnonRouter",
+          "score": 0.3368545411394309,
+          "indexes": [
+            0,
+            1,
+            7
+          ]
+        },
+        {
+          "target": "SOKKAN Router",
+          "score": 0.3281434071092119,
+          "indexes": [
+            4,
+            5,
+            10
+          ]
+        },
+        {
+          "target": "Claude Agent",
+          "score": 0.3272507939091478,
+          "indexes": [
+            2,
+            10,
+            11
+          ]
+        },
+        {
+          "target": "ainetcafe",
+          "score": 0.3214984671242441,
+          "indexes": [
+            0,
+            2,
+            4
+          ]
+        },
+        {
+          "target": "Standard Compute",
+          "score": 0.3180683324647788,
+          "indexes": [
+            2,
+            3,
+            14
+          ]
+        },
+        {
+          "target": "Perplexity Agent",
+          "score": 0.30325163164488483,
+          "indexes": [
+            11,
+            14,
+            15
+          ]
+        }
+      ]
+    },
+    {
+      "name": "palette_the_threshold_07",
+      "query": "the",
+      "threshold": 0.7,
+      "targets": [
+        "Switch theme",
+        "Theme",
+        "Exit the app",
+        "Color mode",
+        "Switch model",
+        "Open settings"
+      ],
+      "expected": [
+        {
+          "target": "Theme",
+          "score": 0.9407756542415147,
+          "indexes": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "target": "Exit the app",
+          "score": 0.8573058381302067,
+          "indexes": [
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "target": "Switch theme",
+          "score": 0.8566265703228134,
+          "indexes": [
+            7,
+            8,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "name": "slash_th",
+      "query": "th",
+      "threshold": 0,
+      "targets": [
+        "/thinking",
+        "/themes",
+        "/auth",
+        "/exit",
+        "/btw",
+        "/models",
+        "/agents"
+      ],
+      "expected": [
+        {
+          "target": "/themes",
+          "score": 0.8925772899057658,
+          "indexes": [
+            1,
+            2
+          ]
+        },
+        {
+          "target": "/thinking",
+          "score": 0.8721220133539294,
+          "indexes": [
+            1,
+            2
+          ]
+        },
+        {
+          "target": "/auth",
+          "score": 0.5610460849702731,
+          "indexes": [
+            3,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "name": "camel_vs_plain",
+      "query": "cm",
+      "threshold": 0,
+      "targets": [
+        "common",
+        "color mode",
+        "ColorMode",
+        "color_mode",
+        "c_m_x"
+      ],
+      "expected": [
+        {
+          "target": "c_m_x",
+          "score": 0.763060101310866,
+          "indexes": [
+            0,
+            2
+          ]
+        },
+        {
+          "target": "ColorMode",
+          "score": 0.7318737963392057,
+          "indexes": [
+            0,
+            5
+          ]
+        },
+        {
+          "target": "color_mode",
+          "score": 0.7247191531523716,
+          "indexes": [
+            0,
+            6
+          ]
+        },
+        {
+          "target": "color mode",
+          "score": 0.7247191531523716,
+          "indexes": [
+            0,
+            6
+          ]
+        },
+        {
+          "target": "common",
+          "score": 0.358359043029282,
+          "indexes": [
+            0,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "name": "spaces_order",
+      "query": "c man",
+      "threshold": 0,
+      "targets": [
+        "Manifest.cpp",
+        "CheatManager.h"
+      ],
+      "expected": [
+        {
+          "target": "CheatManager.h",
+          "score": 0.8094909068083066,
+          "indexes": [
+            0,
+            5,
+            6,
+            7
+          ]
+        },
+        {
+          "target": "Manifest.cpp",
+          "score": 0.7185040760663123,
+          "indexes": [
+            0,
+            1,
+            2,
+            9
+          ]
+        }
+      ]
+    }
+  ]
+}

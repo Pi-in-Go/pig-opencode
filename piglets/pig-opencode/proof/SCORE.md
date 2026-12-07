@@ -1,7 +1,7 @@
 # pig-opencode Parity Scoreboard
 
-UI Scenarios: **68 / 90** identical
-Stub-Provider Turn Scenarios: **1 / 13** identical
+UI Scenarios: **65 / 90** identical
+Stub-Provider Turn Scenarios: **4 / 13** identical
 Combined Total: **69 / 103** identical
 
 ## UI & Dialog Scenarios
@@ -20,8 +20,8 @@ Combined Total: **69 / 103** identical
 | `mention_file` | `@ n o` | 122x40 | 4 | no |
 | `shell_mode` | `!` | 122x40 | 0 | yes |
 | `agent_cycle_tab` | `BTab` | 122x40 | 0 | yes |
-| `command_palette` | `C-p` | 122x40 | 0 | yes |
-| `palette_move_down` | `C-p Down Down Down` | 122x40 | 0 | yes |
+| `command_palette` | `C-p` | 122x40 | 2 | no |
+| `palette_move_down` | `C-p Down Down Down` | 122x40 | 2 | no |
 | `palette_close_esc` | `C-p Escape` | 122x40 | 0 | yes |
 | `dialog_models` | `/models Enter` | 122x40 | 36 | no |
 | `dialog_models_nav` | `/models Enter Down Down` | 122x40 | 36 | no |
@@ -69,7 +69,7 @@ Combined Total: **69 / 103** identical
 | `mcp_80x24` | `/mcps Enter` | 80x24 | 0 | yes |
 | `sessions_80x24` | `/sessions Enter` | 80x24 | 0 | yes |
 | `home_repo_100x30` | `(none)` | 100x30 | 0 | yes |
-| `palette_100x30` | `C-p` | 100x30 | 0 | yes |
+| `palette_100x30` | `C-p` | 100x30 | 2 | no |
 | `themes_100x30` | `/themes Enter` | 100x30 | 0 | yes |
 | `agents_100x30` | `/agents Enter` | 100x30 | 0 | yes |
 | `sessions_100x30` | `/sessions Enter` | 100x30 | 0 | yes |
@@ -95,7 +95,7 @@ Combined Total: **69 / 103** identical
 | `connect_100x30_nav` | `/connect Enter Down Down` | 100x30 | 0 | yes |
 | `settings_100x30_nav` | `/settings Enter Down Down` | 100x30 | 0 | yes |
 | `sessions_100x30_nav` | `/sessions Enter Down Down` | 100x30 | 0 | yes |
-| `palette_100x30_nav` | `C-p Down Down Down` | 100x30 | 16 | no |
+| `palette_100x30_nav` | `C-p Down Down Down` | 100x30 | 14 | no |
 | `palette_80x24_esc` | `C-p Escape` | 80x24 | 0 | yes |
 | `themes_80x24_esc` | `/themes Enter Escape` | 80x24 | 0 | yes |
 
@@ -103,16 +103,16 @@ Combined Total: **69 / 103** identical
 
 | Scenario | Description | Size | Diff Lines | Identical |
 |---|---|---|---|---|
-| `turn_rich_122x40` | rich turn (read+grep, edit, shell, todo, subagent, md) | 122x40 | 46 | no |
-| `turn_rich_100x30` | rich turn at 100x30 | 100x30 | 12 | no |
+| `turn_rich_122x40` | rich turn (read+grep, edit, shell, todo, subagent, md) | 122x40 | 24 | no |
+| `turn_rich_100x30` | rich turn at 100x30 | 100x30 | 4 | no |
 | `turn_rich_80x24` | rich turn at 80x24 | 80x24 | 0 | yes |
-| `turn_question_open_122x40` | question prompt open | 122x40 | 18 | no |
-| `turn_question_answered_122x40` | question prompt answered | 122x40 | 26 | no |
-| `turn_perm_open_122x40` | permission prompt open | 122x40 | 22 | no |
-| `turn_perm_moved_always_122x40` | permission prompt moved to Always allow | 122x40 | 22 | no |
-| `turn_fail_and_turn2_122x40` | failing shell command + second turn | 122x40 | 18 | no |
-| `turn_interrupt_122x40` | two-press Escape interrupt mid-stream | 122x40 | 16 | no |
-| `turn_long_output_122x40` | 120-line shell output | 122x40 | 18 | no |
-| `turn_multi_edit_122x40` | multi-file edit (notes.txt + extra.txt) | 122x40 | 22 | no |
-| `turn_queue_followup_122x40` | follow-up queued while streaming | 122x40 | 18 | no |
-| `models_connected_122x40` | /models with connected stub provider | 122x40 | 34 | no |
+| `turn_question_open_122x40` | question prompt open | 122x40 | 10 | no |
+| `turn_question_answered_122x40` | question prompt answered | 122x40 | 2 | no |
+| `turn_perm_open_122x40` | permission prompt open | 122x40 | 14 | no |
+| `turn_perm_moved_always_122x40` | permission prompt moved to Always allow | 122x40 | 14 | no |
+| `turn_fail_and_turn2_122x40` | failing shell command + second turn | 122x40 | 0 | yes |
+| `turn_interrupt_122x40` | two-press Escape interrupt mid-stream | 122x40 | 8 | no |
+| `turn_long_output_122x40` | 120-line shell output | 122x40 | 0 | yes |
+| `turn_multi_edit_122x40` | multi-file edit (notes.txt + extra.txt) | 122x40 | 6 | no |
+| `turn_queue_followup_122x40` | follow-up queued while streaming | 122x40 | 0 | yes |
+| `models_connected_122x40` | /models with connected stub provider | 122x40 | 30 | no |

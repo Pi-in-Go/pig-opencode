@@ -1241,12 +1241,40 @@ func isHexDigit(r rune) bool {
 }
 
 func (s *session) paletteCatalogLocked() []paletteItem {
-	if s.hasConversationLocked() {
-		return sessionPaletteItems
+	// Upstream app.tsx:788,797,926,1064,1089 & command-palette.tsx:51-60:
+	// Suggested items appear in command registration order:
+	//   1. Switch session (when sessions exist)
+	//   2. New session (when on session route)
+	//   3. Switch model (always)
+	//   4. Connect an integration (when not connected to a real user provider)
+	//   5. Open settings (always)
+	inSession := s.hasConversationLocked()
+	base := homePaletteItems
+	if inSession {
+		base = sessionPaletteItems
 	}
-	return homePaletteItems
-}
+	var suggested []paletteItem
+	cwd := s.effectiveCwdLocked()
+	if len(s.discoverLocalSessionsLocked(cwd, filepath.Base(cwd))) > 0 {
+		suggested = append(suggested, paletteItem{Category: "Suggested", Title: "Switch session", Command: "/sessions", Shortcut: "ctrl+x l", Description: "Switch session"})
+	}
+	if inSession {
+		suggested = append(suggested, paletteItem{Category: "Suggested", Title: "New session", Command: "/new", Shortcut: "ctrl+x n", Description: "New session"})
+	}
+	suggested = append(suggested, paletteItem{Category: "Suggested", Title: "Switch model", Command: "/models", Shortcut: "ctrl+x m", Description: "Switch model"})
+	suggested = append(suggested, paletteItem{Category: "Suggested", Title: "Connect an integration", Command: "/connect", Description: "Connect an integration"})
+	suggested = append(suggested, paletteItem{Category: "Suggested", Title: "Open settings", Command: "/settings", Description: "Open settings"})
 
+	out := make([]paletteItem, 0, len(suggested)+len(base))
+	out = append(out, suggested...)
+	for _, it := range base {
+		if it.Category == "Suggested" {
+			continue
+		}
+		out = append(out, it)
+	}
+	return out
+}
 func (s *session) filteredPaletteItemsLocked() []paletteItem {
 	catalog := s.paletteCatalogLocked()
 	raw := strings.TrimSpace(s.paletteQuery)

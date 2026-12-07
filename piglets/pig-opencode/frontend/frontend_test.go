@@ -483,7 +483,7 @@ func TestLeaderChordSidebarToggleAndShellMode(t *testing.T) {
 		Ops: []fe.Op{
 			{Kind: fe.Insert, Region: fe.RegionMain, ID: "u1", Index: 0, Node: fe.MarkdownText{Role: fe.RoleUser, Text: "Hello"}},
 			{Kind: fe.Insert, Region: fe.RegionDock, ID: "editor", Index: 0, Node: fe.Editor{Text: "!ls -la", Cursor: 7, Sendable: true}},
-			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 1, Node: fe.Footer{SessionName: "Demo", Model: "claude-sonnet-4"}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 1, Node: fe.Footer{SessionName: "Demo", Model: "claude-sonnet-4", ContextUsage: fe.ContextUsage{Tokens: 1200, Percent: 1}}},
 		},
 	})
 	plain := stripANSI(out.String())
