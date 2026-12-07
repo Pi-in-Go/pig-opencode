@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
-UI Scenarios: **89 / 107** identical
-Stub-Provider Turn Scenarios: **8 / 14** identical
-Combined Total: **97 / 121** identical
+UI Scenarios: **95 / 113** identical
+Stub-Provider Turn Scenarios: **12 / 22** identical
+Combined Total: **107 / 135** identical
 
 ## UI & Dialog Scenarios
 
@@ -16,7 +16,7 @@ Combined Total: **97 / 121** identical
 | `home_user_80x24` | `(none)` | 80x24 | 0 | yes |
 | `slash_menu` | `/` | 122x40 | 0 | yes |
 | `slash_menu_scroll` | `/ Down Down Down Down` | 122x40 | 0 | yes |
-| `slash_filter_th` | `/ t h` | 122x40 | 6 | no |
+| `slash_filter_th` | `/ t h` | 122x40 | 2 | no |
 | `mention_file` | `@ n o` | 122x40 | 4 | no |
 | `shell_mode` | `!` | 122x40 | 0 | yes |
 | `agent_cycle_tab` | `BTab` | 122x40 | 0 | yes |
@@ -31,7 +31,7 @@ Combined Total: **97 / 121** identical
 | `dialog_sessions` | `/sessions Enter` | 122x40 | 0 | yes |
 | `dialog_themes` | `/themes Enter` | 122x40 | 0 | yes |
 | `dialog_themes_nav` | `/themes Enter Down Down` | 122x40 | 0 | yes |
-| `dialog_speed` | `/speed Enter` | 122x40 | 2 | no |
+| `dialog_speed` | `/speed Enter` | 122x40 | 0 | yes |
 | `dialog_connect` | `/connect Enter` | 122x40 | 0 | yes |
 | `dialog_help` | `/help Enter` | 122x40 | 0 | yes |
 | `dialog_status` | `/status Enter` | 122x40 | 0 | yes |
@@ -84,9 +84,9 @@ Combined Total: **97 / 121** identical
 | `dialog_themes_filter` | `/themes Enter n o r` | 122x40 | 0 | yes |
 | `dialog_settings_filt` | `/settings Enter s i d` | 122x40 | 0 | yes |
 | `palette_filter_the` | `C-p t h e` | 122x40 | 0 | yes |
-| `slash_open_dialog` | `/open Enter` | 122x40 | 22 | no |
+| `slash_open_dialog` | `/open Enter` | 122x40 | 2 | no |
 | `slash_open_esc` | `/open Enter Escape` | 122x40 | 0 | yes |
-| `slash_debug_dialog` | `/debug Enter` | 122x40 | 10 | no |
+| `slash_debug_dialog` | `/debug Enter` | 122x40 | 4 | no |
 | `slash_debug_esc` | `/debug Enter Escape` | 122x40 | 0 | yes |
 | `slash_clear_home` | `/clear Enter` | 122x40 | 0 | yes |
 | `slash_new_home` | `/new Enter` | 122x40 | 0 | yes |
@@ -112,9 +112,15 @@ Combined Total: **97 / 121** identical
 | `inv_connect_copilot` | `/connect Enter Copilot Enter` | 122x40 | 6 | no |
 | `inv_shell_exec` | `! echo hi Enter` | 122x40 | 0 | yes |
 | `inv_home_placeholder` | `(none)` | 100x30 | 0 | yes |
-| `inv_settings_tabs` | `/settings Enter t a b` | 122x40 | 4 | no |
-| `slash_help_esc_enter` | `/help Escape Enter` | 122x40 | 38 | no |
+| `inv_settings_tabs` | `/settings Enter t a b` | 122x40 | 0 | yes |
+| `slash_help_esc_enter` | `/help Escape Enter` | 122x40 | 0 | yes |
 | `slash_nosuch_esc_enter` | `/nosuch Escape Enter` | 122x40 | 0 | yes |
+| `inv_mention_range` | `@ n o t e s . t x t # 1 - 2` | 122x40 | 2 | no |
+| `inv_home_shell_ph` | `!` | 122x40 | 0 | yes |
+| `inv_settings_img` | `/settings Enter i m a g e` | 122x40 | 10 | no |
+| `inv_settings_theme` | `/settings Enter c o l o r` | 122x40 | 0 | yes |
+| `inv_connect_google` | `/connect Enter Google Enter` | 122x40 | 8 | no |
+| `inv_slash_terminal_esc` | `/terminal Escape Enter` | 122x40 | 0 | yes |
 
 ## Stub-Provider Turn & Connected-Model Scenarios
 
@@ -134,3 +140,11 @@ Combined Total: **97 / 121** identical
 | `turn_queue_followup_122x40` | follow-up queued while streaming | 122x40 | 0 | yes |
 | `models_connected_122x40` | /models with connected stub provider | 122x40 | 0 | yes |
 | `models_favorite_reopen_122x40` | favorite model, close, reopen under Favorites | 122x40 | 0 | yes |
+| `slash_case1_keymap_noarg_122x40` | connected /help Esc Enter -> plain prompt | 122x40 | 0 | yes |
+| `slash_case2_keymap_arg_122x40` | connected /cd . Esc Enter -> argumentSlash | 122x40 | 10 | no |
+| `slash_case3_server_cmd_122x40` | connected /review Esc Enter -> server command | 122x40 | 52 | no |
+| `slash_case4_unknown_122x40` | connected /nosuch Esc Enter -> plain prompt | 122x40 | 0 | yes |
+| `inv_shell_tool_122x40` | inv tui-routes:tool:shell high-verbosity shell output | 122x40 | 24 | no |
+| `inv_drawer_tabs_122x40` | inv tui-routes:composer:scripts-tab drawer tabs | 122x40 | 0 | yes |
+| `inv_scrollbar_toggle_122x40` | inv token.v2:text.selection/scrollbar settings toggle | 122x40 | 54 | no |
+| `inv_sidebar_footer_122x40` | inv sidebar-footer:plugin wide session sidebar footer | 122x40 | 0 | yes |

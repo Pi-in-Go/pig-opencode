@@ -206,7 +206,7 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 		return ctx.SendUserMessage(prompt, "")
 	})
 
-	ext.Command("review", "Review changes [commit|branch|pr]", func(ctx sdk.Context, args string) error {
+	ext.Command("review", "review changes [commit|branch|pr], defaults to uncommitted", func(ctx sdk.Context, args string) error {
 		target := strings.TrimSpace(args)
 		prompt := "Review the current uncommitted git diff (`git status` and `git diff`) for correctness bugs, regressions, edge cases, security issues, and maintainability. Cite exact `file_path:line_number` references for each finding."
 		if target != "" {
@@ -241,6 +241,16 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 	ext.Command("exit", "Exit the app", exitFn)
 	ext.Command("quit", "Exit the app", exitFn)
 	ext.Command("q", "Exit the app", exitFn)
+
+	// Internal bridge used by the frontend when the user dismisses slash autocomplete
+	// (Esc) and presses Enter on a non-argument, non-server `/word` (upstream
+	// prompt/index.tsx:1197-1215, 1394-1438 sends it as a plain user prompt).
+	ext.Command("__opencode_literal_prompt", "", func(ctx sdk.Context, args string) error {
+		if args == "" {
+			return nil
+		}
+		return ctx.SendUserMessage(args, "")
+	})
 }
 
 func (s *runtimeState) cmdAgents(ctx sdk.Context, args string) error {

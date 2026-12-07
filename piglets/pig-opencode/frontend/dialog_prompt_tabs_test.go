@@ -448,20 +448,31 @@ func TestDialogWiringProductionCallersAndIntegrationForms(t *testing.T) {
 		t.Fatalf("expected host toast in floating queue, got %+v", cur)
 	}
 
-	// 3. /mcps, /export, /rename, /connect, /stash via Enter interception.
+	// 3. /mcps, /export, /connect, /stash via slash autocomplete Enter, and /rename (argumentSlash) with popup closed.
 	for _, tc := range []struct {
-		cmd      string
-		expectID string
+		cmd       string
+		withPopup bool
+		expectID  string
 	}{
-		{"/mcps", "dialog-mcp"},
-		{"/export", "dialog-export-options"},
-		{"/rename", "dialog-session-rename"},
-		{"/connect", "dialog-integration"},
-		{"/stash list", "dialog-stash"},
+		{"/mcps", true, "dialog-mcp"},
+		{"/export", true, "dialog-export-options"},
+		{"/rename", false, "dialog-session-rename"},
+		{"/connect", true, "dialog-integration"},
+		{"/stash", true, "dialog-stash"},
 	} {
+		edNode := fe.Editor{Text: tc.cmd, Sendable: true}
+		if tc.withPopup {
+			edNode.Autocomplete = &fe.Autocomplete{
+				IsSlash: true,
+				Items:   []fe.AutocompleteItem{{Value: tc.cmd, Label: tc.cmd}},
+			}
+		}
 		_ = s.Apply(fe.Frame{Ops: []fe.Op{
-			{Kind: fe.Update, Region: fe.RegionDock, ID: "ed", Node: fe.Editor{Text: tc.cmd, Sendable: true}},
+			{Kind: fe.Update, Region: fe.RegionDock, ID: "ed", Node: edNode},
 		}})
+		if !tc.withPopup {
+			s.HandleInput("\x1b") // dismiss empty slash autocomplete popup
+		}
 		if !s.HandleInput("\r") {
 			t.Fatalf("expected Enter on %s to be intercepted", tc.cmd)
 		}
@@ -474,7 +485,14 @@ func TestDialogWiringProductionCallersAndIntegrationForms(t *testing.T) {
 
 	// 4. Export options -> Enter transitions to DialogExportResult and sends /export <path>.
 	_ = s.Apply(fe.Frame{Ops: []fe.Op{
-		{Kind: fe.Update, Region: fe.RegionDock, ID: "ed", Node: fe.Editor{Text: "/export", Sendable: true}},
+		{Kind: fe.Update, Region: fe.RegionDock, ID: "ed", Node: fe.Editor{
+			Text:     "/export",
+			Sendable: true,
+			Autocomplete: &fe.Autocomplete{
+				IsSlash: true,
+				Items:   []fe.AutocompleteItem{{Value: "/export", Label: "/export"}},
+			},
+		}},
 	}})
 	s.HandleInput("\r")
 	s.HandleInput("\r") // save to file

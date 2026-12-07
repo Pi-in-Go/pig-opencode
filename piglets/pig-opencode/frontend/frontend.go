@@ -903,6 +903,13 @@ func (s *session) HandleInput(data string) bool {
 				}
 				return true
 			}
+			if ed.Autocomplete != nil && len(ed.Autocomplete.Items) > 0 {
+				// Remember the text so once PiG closes its autocomplete popup, the frontend
+				// does not immediately re-open the fallback "No matching commands" popup.
+				s.emptyACDismissedText = ed.Text
+				s.mu.Unlock()
+				return false
+			}
 			if s.isEmptySlashAutocompleteVisibleLocked(ed) {
 				s.emptyACDismissedText = ed.Text
 				_ = s.paintLocked()
@@ -974,29 +981,83 @@ func (s *session) HandleInput(data string) bool {
 				return true
 			}
 			if isEnter && strings.HasPrefix(strings.TrimSpace(ed.Text), "/") {
-				if intercepted, nextCmd := s.maybeInterceptSlashCommandLocked(ed.Text); intercepted {
-					edLen := utf16Len(ed.Text)
-					_ = s.paintLocked()
-					s.mu.Unlock()
-					if s.env.Edit != nil {
-						s.env.Edit(fe.Edit{From: 0, To: edLen, Text: "", Cursor: 0, Len: edLen})
-					}
-					if nextCmd != "" && s.env.Send != nil {
-						s.env.Send(nextCmd)
-					}
-					return true
-				}
 				// Upstream prompt/index.tsx:1181: Enter is swallowed ONLY while autocomplete popup is visible.
 				if s.isEmptySlashAutocompleteVisibleLocked(ed) {
 					s.mu.Unlock()
 					return true
 				}
-				// Unmatched `/word` after popup was dismissed falls through to prompt submission
-				// (matching upstream prompt/index.tsx:1211-1227: no connected model -> promptModelWarning).
+				// Upstream prompt/index.tsx:1197-1215 (`submitInner`):
+				// With autocomplete popup closed:
+				//   Case 1 (keymap command with `arguments: true`: /cd, /btw, /rename):
+				//     `argumentSlash()` matches and runs immediately even without a connected model
+				//     (prompt/index.tsx:175-185, 1197, 1206-1210).
+				//   Case 2 (server command: /init, /review, /automation, or custom command):
+				//     requires a connected model (prompt/index.tsx:1211-1227), then dispatches
+				//     `client.api.session.command` (prompt/index.tsx:1376-1393).
+				//   Case 3 (keymap command without `arguments: true`, e.g. /help, /themes) and
+				//   Case 4 (unrecognized /word, e.g. /nosuch):
+				//     `argumentSlash()` is undefined and `isCommand` is false, so both fall through
+				//     to `promptModelWarning()` if no model is connected (prompt/index.tsx:1223-1227)
+				//     or send the literal `/...` text as a normal user prompt (prompt/index.tsx:1394-1438).
+				slashHead := parseSlashCommandName(ed.Text)
+				if isKeymapArgumentSlash(slashHead) {
+					if intercepted, nextCmd := s.maybeInterceptSlashCommandLocked(ed.Text); intercepted {
+						edLen := utf16Len(ed.Text)
+						_ = s.paintLocked()
+						s.mu.Unlock()
+						if s.env.Edit != nil {
+							s.env.Edit(fe.Edit{From: 0, To: edLen, Text: "", Cursor: 0, Len: edLen})
+						}
+						if nextCmd != "" && s.env.Send != nil {
+							s.env.Send(nextCmd)
+						}
+						return true
+					}
+					// Argument keymap slash command handled by extension (/cd, /btw, /rename <arg>):
+					// clear editor and run via Send immediately without requiring a connected model.
+					rawCmd := ed.Text
+					edLen := utf16Len(ed.Text)
+					s.mu.Unlock()
+					if s.env.Edit != nil {
+						s.env.Edit(fe.Edit{From: 0, To: edLen, Text: "", Cursor: 0, Len: edLen})
+					}
+					if s.env.Send != nil {
+						s.env.Send(rawCmd)
+					}
+					return true
+				}
+				if !s.hasConnectedModelLocked() {
+					s.ensureDialogsLocked().PushToast(ToastItem{
+						Message:  "Connect an integration to send prompts",
+						Variant:  ToastWarning,
+						Duration: 3 * time.Second,
+					})
+					s.scheduleToastTimerLocked()
+					s.openIntegrationsDialogLocked("")
+					_ = s.paintLocked()
+					s.mu.Unlock()
+					return true
+				}
+				if !isServerSlashCommand(slashHead) {
+					// Case 3 & 4 with a connected model: send literal `/word` text as a plain user
+					// prompt rather than letting PiG's SlashRegistry execute it as a command.
+					rawPrompt := ed.Text
+					edLen := utf16Len(ed.Text)
+					s.mu.Unlock()
+					if s.env.Edit != nil {
+						s.env.Edit(fe.Edit{From: 0, To: edLen, Text: "", Cursor: 0, Len: edLen})
+					}
+					if s.env.Send != nil {
+						s.env.Send("/__opencode_literal_prompt " + rawPrompt)
+					}
+					return true
+				}
+				// Case 2 (server command with connected model): fall through to PiG's Enter
+				// handler so the extension server command executes.
 			}
 			// Upstream component/prompt/index.tsx:1223-1227: when no model/provider is connected,
-			// submitInner calls promptModelWarning() for normal prompts, `!` shell mode, and
-			// dismissed unmatched `/word` prompts (before the `usesModel` check at line 1228).
+			// submitInner calls promptModelWarning() for normal prompts and `!` shell mode
+			// (before the `usesModel` check at line 1228).
 			if isEnter && !s.hasConnectedModelLocked() {
 				trimmed := strings.TrimSpace(ed.Text)
 				if trimmed != "" {
@@ -1391,13 +1452,8 @@ func (s *session) filteredPaletteItemsLocked() []paletteItem {
 			searchText: ps.keywords,
 		})
 	}
-	type scored struct {
-		item  paletteItem
-		score float64
-		orig  int
-	}
-	var hits []scored
-	for i, c := range cands {
+	var hits []fuzzysortHeapItem[paletteItem]
+	for _, c := range cands {
 		ts, tok := fuzzysortSingle(raw, c.item.Title)
 		cat := c.item.Category
 		if strings.HasPrefix(cat, "Settings · ") {
@@ -1413,22 +1469,15 @@ func (s *session) filteredPaletteItemsLocked() []paletteItem {
 			continue
 		}
 		// Upstream dialog-select.tsx:230-231: scoreFn returns r[0].score*2 + r[1].score + r[2].score.
-		hits = append(hits, scored{item: c.item, score: total, orig: i})
+		hits = append(hits, fuzzysortHeapItem[paletteItem]{
+			item:  c.item,
+			score: fuzzysortDenormalize(total),
+		})
 	}
-	for i := 1; i < len(hits); i++ {
-		cur := hits[i]
-		j := i - 1
-		for j >= 0 && hits[j].score < cur.score {
-			hits[j+1] = hits[j]
-			j--
-		}
-		hits[j+1] = cur
-	}
-	out := make([]paletteItem, 0, len(jumpItems)+len(hits))
+	ranked := fuzzysortRank(hits, 0)
+	out := make([]paletteItem, 0, len(jumpItems)+len(ranked))
 	out = append(out, jumpItems...)
-	for _, h := range hits {
-		out = append(out, h.item)
-	}
+	out = append(out, ranked...)
 	return out
 }
 
@@ -1949,8 +1998,39 @@ func (s *session) Apply(frame fe.Frame) error {
 // inserts `/<name> ` instead of executing immediately on autocomplete accept
 // (matching upstream packages/tui/src/component/prompt/autocomplete.tsx:490).
 func slashCommandRequiresArgs(cmd string) bool {
+	return isKeymapArgumentSlash(cmd) || isServerSlashCommand(cmd)
+}
+
+// parseSlashCommandName extracts the leading `/name` token (lowercase, with leading `/`)
+// matching upstream `parseSlashHead(input, /\s/)` (packages/tui/src/prompt/parse.ts:17-25).
+func parseSlashCommandName(raw string) string {
+	if !strings.HasPrefix(raw, "/") {
+		return ""
+	}
+	end := strings.IndexAny(raw[1:], " \t\r\n")
+	if end < 0 {
+		return strings.ToLower(raw)
+	}
+	return strings.ToLower(raw[:end+1])
+}
+
+// isKeymapArgumentSlash reports whether cmd is a TUI keymap command declaring `slash.arguments: true`
+// (upstream packages/tui/src/component/prompt/index.tsx:175-185, 273; btw.tsx:58; routes/session/index.tsx:1177).
+func isKeymapArgumentSlash(cmd string) bool {
 	switch strings.ToLower(strings.TrimSpace(cmd)) {
-	case "/cd", "/btw", "/rename", "/automation", "/goal", "/init", "/review":
+	case "/cd", "/btw", "/rename":
+		return true
+	default:
+		return false
+	}
+}
+
+// isServerSlashCommand reports whether cmd is a built-in server command from
+// `data.location.command.list` (upstream packages/core/src/plugin/command.ts:29-54,
+// packages/core/src/tool/plugin/automation.ts:161).
+func isServerSlashCommand(cmd string) bool {
+	switch strings.ToLower(strings.TrimSpace(cmd)) {
+	case "/init", "/review", "/automation", "/goal":
 		return true
 	default:
 		return false

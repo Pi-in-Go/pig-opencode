@@ -366,3 +366,109 @@ func fuzzysortRawPrepared(search string, tCodes []rune, nextBeg []int) (rawScore
 	copy(outIdx, best)
 	return calculateScore(best), outIdx, true
 }
+
+// fuzzysortDenormalize mirrors fuzzysort.js:272-276 (`denormalizeScore`).
+func fuzzysortDenormalize(normalizedScore float64) float64 {
+	if normalizedScore == 0 {
+		return math.Inf(-1)
+	}
+	if normalizedScore > 1 {
+		return normalizedScore
+	}
+	return 1 - math.Pow(math.Log(normalizedScore)/-2.0+1.0, 1.0/0.04307)
+}
+
+// fuzzysortCombineRaw mirrors fuzzysort.js:124-135 (multi-key raw score combination
+// when search does not contain spaces).
+func fuzzysortCombineRaw(rawScores []float64) float64 {
+	score := math.Inf(-1)
+	for _, r := range rawScores {
+		if math.IsInf(r, -1) {
+			continue
+		}
+		if r > -1000 {
+			if !math.IsInf(score, -1) {
+				tmp := (score + r) / 4.0
+				if tmp > score {
+					score = tmp
+				}
+			}
+		}
+		if r > score {
+			score = r
+		}
+	}
+	return score
+}
+
+// fuzzysortHeapItem is an entry in the min-heap used by fuzzysortRank.
+type fuzzysortHeapItem[T any] struct {
+	item  T
+	score float64
+}
+
+// fuzzysortRank ranks items using fuzzysort v3.1.0's exact min-heap (`fastpriorityqueue`,
+// fuzzysort.js:36-42, 166-168, 685) so equal-score ties pop in the exact same order as
+// upstream OpenCode v2.4.3. If limit <= 0, no cap is applied.
+func fuzzysortRank[T any](items []fuzzysortHeapItem[T], limit int) []T {
+	if len(items) == 0 {
+		return nil
+	}
+	arr := make([]fuzzysortHeapItem[T], 0, len(items))
+	percolateDown := func() {
+		n := len(arr)
+		if n == 0 {
+			return
+		}
+		a := 0
+		v := arr[a]
+		c := 1
+		for c < n {
+			s := c + 1
+			a = c
+			if s < n && arr[s].score < arr[c].score {
+				a = s
+			}
+			arr[(a-1)>>1] = arr[a]
+			c = 1 + (a << 1)
+		}
+		for f := (a - 1) >> 1; a > 0 && v.score < arr[f].score; {
+			arr[a] = arr[f]
+			a = f
+			f = (a - 1) >> 1
+		}
+		arr[a] = v
+	}
+	add := func(r fuzzysortHeapItem[T]) {
+		a := len(arr)
+		arr = append(arr, r)
+		for v := (a - 1) >> 1; a > 0 && r.score < arr[v].score; {
+			arr[a] = arr[v]
+			a = v
+			v = (a - 1) >> 1
+		}
+		arr[a] = r
+	}
+	poll := func() fuzzysortHeapItem[T] {
+		top := arr[0]
+		last := len(arr) - 1
+		arr[0] = arr[last]
+		arr = arr[:last]
+		percolateDown()
+		return top
+	}
+	for _, it := range items {
+		if limit <= 0 || len(arr) < limit {
+			add(it)
+		} else if it.score > arr[0].score {
+			arr[0] = it
+			percolateDown()
+		}
+	}
+	n := len(arr)
+	out := make([]T, n)
+	for i := n - 1; i >= 0; i-- {
+		out[i] = poll().item
+	}
+	return out
+}

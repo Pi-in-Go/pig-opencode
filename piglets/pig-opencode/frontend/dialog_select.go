@@ -418,14 +418,9 @@ func (d *DialogSelectState) Filtered() []DialogSelectOption {
 	if needle == "" {
 		return enabled
 	}
-	type scored struct {
-		opt   DialogSelectOption
-		score float64
-		orig  int
-	}
 	threshold := d.Cfg.FilterThreshold
-	var hits []scored
-	for i, o := range enabled {
+	var hits []fuzzysortHeapItem[DialogSelectOption]
+	for _, o := range enabled {
 		ts, tok := fuzzysortSingle(needle, o.Title)
 		cs, cok := fuzzysortSingle(needle, o.Category)
 		ss, sok := fuzzysortSingle(needle, o.SearchText)
@@ -436,26 +431,15 @@ func (d *DialogSelectState) Filtered() []DialogSelectOption {
 		// scoreFn: (r) => r[0].score * 2 + r[1].score + r[2].score
 		// threshold: props.filterThreshold (applied to scoreFn result).
 		total := ts*2.0 + cs + ss
-		if threshold > 0 && total < threshold {
+		if total == 0 || (threshold > 0 && total < threshold) {
 			continue
 		}
-		hits = append(hits, scored{opt: o, score: total, orig: i})
+		hits = append(hits, fuzzysortHeapItem[DialogSelectOption]{
+			item:  o,
+			score: fuzzysortDenormalize(total),
+		})
 	}
-	// Stable insertion/sort by descending score.
-	for i := 1; i < len(hits); i++ {
-		cur := hits[i]
-		j := i - 1
-		for j >= 0 && hits[j].score < cur.score {
-			hits[j+1] = hits[j]
-			j--
-		}
-		hits[j+1] = cur
-	}
-	out := make([]DialogSelectOption, len(hits))
-	for i, h := range hits {
-		out[i] = h.opt
-	}
-	return out
+	return fuzzysortRank(hits, 0)
 }
 
 func (d *DialogSelectState) shouldFlatten() bool {

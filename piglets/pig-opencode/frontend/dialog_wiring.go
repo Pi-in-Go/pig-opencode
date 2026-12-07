@@ -1249,12 +1249,9 @@ func (s *session) openDebugDialogLocked() {
 	if term == "" {
 		term = "unknown"
 	}
-	osDesc := runtime.GOOS + " (" + runtime.GOARCH + ")"
-	if runtime.GOOS == "darwin" {
-		osDesc = "macOS (" + runtime.GOARCH + ")"
-	}
+	osDesc := describeOS()
 	lines := []string{
-		fmt.Sprintf("%-10s %s", "Version", appDisplayVersion),
+		fmt.Sprintf("%-10s %s", "Version", appDisplayVersion+" (latest)"),
 		fmt.Sprintf("%-10s %s", "Date", time.Now().UTC().Format("2006-01-02T15:04:05.000Z")),
 		fmt.Sprintf("%-10s %s", "OS", osDesc),
 		fmt.Sprintf("%-10s %s", "Terminal", term),
@@ -1270,9 +1267,34 @@ func (s *session) openDebugDialogLocked() {
 			Description: "Share this when reporting an issue",
 			Message:     strings.Join(lines, "\n"),
 			OKLabel:     "copy c",
+			FooterGap:   2,
 			Size:        DialogSizeLarge,
 		},
 	})
+}
+
+// describeOS mirrors upstream packages/tui/src/util/system.ts:3-16 (`describeOS`),
+// returning e.g. `macOS 25.6.0 (arm64)` using `uname -r` on Unix.
+func describeOS() string {
+	name := runtime.GOOS
+	switch runtime.GOOS {
+	case "darwin":
+		name = "macOS"
+	case "windows":
+		name = "Windows"
+	case "linux":
+		name = "Linux"
+	}
+	rel := ""
+	if runtime.GOOS != "windows" {
+		if out, err := exec.Command("uname", "-r").Output(); err == nil {
+			rel = strings.TrimSpace(string(out))
+		}
+	}
+	if rel != "" {
+		return fmt.Sprintf("%s %s (%s)", name, rel, runtime.GOARCH)
+	}
+	return fmt.Sprintf("%s (%s)", name, runtime.GOARCH)
 }
 
 // openStatusDialogLocked opens upstream DialogStatus ("Status") showing MCP server count
@@ -1684,22 +1706,64 @@ func (s *session) openOpenDialogLocked() {
 		if strings.TrimSpace(title) == "" {
 			title = "Untitled session"
 		}
+		footer := sess.Project
+		if !sess.UpdatedAt.IsZero() {
+			age := formatCompactRelativeAge(sess.UpdatedAt)
+			if footer != "" {
+				footer = footer + " · " + age
+			} else {
+				footer = age
+			}
+		}
 		opts = append(opts, DialogSelectOption{
 			Value:    "session:" + sess.ID,
 			Title:    title,
 			Category: "Sessions",
-			Footer:   sess.Project,
+			Footer:   footer,
 			OnSelect: func(_ *dialogManager) DialogActionResult {
 				return DialogActionResult{Handled: true, Close: true, SendCmd: "/resume " + idCopy}
 			},
 		})
 	}
 	if cwd != "" {
+		// Upstream dialog-open.tsx:246-271: Projects rows show `title` = basename,
+		// right-aligned `footer` = truncated home-abbreviated path (+ " →" for git repos),
+		// and `●` gutter for the current directory.
+		isGit := false
+		if _, err := os.Stat(filepath.Join(cwd, ".git")); err == nil {
+			isGit = true
+		}
+		home := ""
+		if s.env.Getenv != nil {
+			home = strings.TrimSpace(s.env.Getenv("HOME"))
+		}
+		if home == "" {
+			home, _ = os.UserHomeDir()
+		}
+		abbr := abbreviateHomePathWithHome(cwd, home)
+		dialogW := dialogSizeWidth(DialogSizeLarge)
+		if s.cols > 0 && s.cols-2 < dialogW {
+			dialogW = s.cols - 2
+		}
+		// Upstream dialog-open.tsx:252-255: dialogSelectContentWidth(large=88) = 88 - 10 = 78.
+		avail := dialogW - 10 - visibleWidth(proj)
+		if isGit {
+			avail -= 2
+		}
+		if avail < 12 {
+			avail = 12
+		}
+		footer := truncateFilePath(abbr, avail)
+		if isGit {
+			footer += " →"
+		}
 		opts = append(opts, DialogSelectOption{
-			Value:       "project:" + cwd,
-			Title:       proj,
-			Category:    "Projects",
-			Description: abbreviateHomePath(cwd),
+			Value:      "project:" + cwd,
+			Title:      proj,
+			Category:   "Projects",
+			Footer:     footer,
+			SearchText: abbr + " " + proj,
+			Gutter:     "●",
 			OnSelect: func(_ *dialogManager) DialogActionResult {
 				return DialogActionResult{Handled: true, Close: true, SendCmd: "/cd " + cwd}
 			},
@@ -1710,9 +1774,34 @@ func (s *session) openOpenDialogLocked() {
 		Title:        "Open",
 		Placeholder:  "Search sessions and projects…",
 		Size:         DialogSizeLarge,
-		EmptyMessage: "No sessions or projects found",
+		EmptyMessage: "No recent sessions or projects",
 		Options:      opts,
 	})
+}
+
+// formatCompactRelativeAge mirrors upstream dialog-open.tsx:timeAgo (`now`, `Nm`, `Nh`, `Nd`).
+func formatCompactRelativeAge(t time.Time) string {
+	d := time.Since(t)
+	if d < time.Minute {
+		return "now"
+	}
+	if d < time.Hour {
+		return fmt.Sprintf("%dm", int(d.Minutes()))
+	}
+	if d < 24*time.Hour {
+		return fmt.Sprintf("%dh", int(d.Hours()))
+	}
+	return fmt.Sprintf("%dd", int(d.Hours()/24))
+}
+
+func abbreviateHomePathWithHome(p, home string) string {
+	if home != "" && strings.HasPrefix(p, home) {
+		rest := strings.TrimPrefix(p, home)
+		if rest == "" || strings.HasPrefix(rest, "/") {
+			return "~" + rest
+		}
+	}
+	return abbreviateHomePath(p)
 }
 
 // readUpstreamSQLiteSessions queries upstream OpenCode's opencode.db read-only via sqlite3

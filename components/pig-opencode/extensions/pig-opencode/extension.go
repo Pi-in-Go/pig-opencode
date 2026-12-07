@@ -1050,8 +1050,8 @@ func rankSlashAutocompleteItemsWithCustom(items []sdk.AutocompleteItem, query st
 		if name == "" {
 			name = strings.ToLower(strings.TrimPrefix(it.Label, "/"))
 		}
-		// Hide speed/fast completely when model has no alternate speed tiers (upstream app.tsx:1031).
-		if name == "speed" || name == "fast" {
+		// Hide internal bridge command and speed/fast when model has no alternate speed tiers (upstream app.tsx:1031).
+		if name == "__opencode_literal_prompt" || name == "speed" || name == "fast" {
 			continue
 		}
 		// Hide non-upstream aliases when browsing bare `/` (still matchable when explicitly typed).
@@ -1075,6 +1075,17 @@ func rankSlashAutocompleteItemsWithCustom(items []sdk.AutocompleteItem, query st
 			}
 		}
 		it.Description = stripSlashProvenanceTag(it.Description)
+		// PiG built-in /reload and /login override extension descriptions in the host
+		// autocomplete pool; restore OpenCode's own descriptions so fuzzysort matches
+		// and displayed rows match upstream.
+		switch name {
+		case "reload":
+			it.Description = "Reload configuration"
+		case "login":
+			it.Description = "Connect an integration"
+		case "quit":
+			it.Description = "Exit the app"
+		}
 		out = append(out, it)
 	}
 	if len(out) <= 1 {
@@ -1087,54 +1098,9 @@ func rankSlashAutocompleteItemsWithCustom(items []sdk.AutocompleteItem, query st
 		}
 		return k
 	}
-	// When typing a query like `/th`, match upstream OpenCode's fuzzysort ranking
-	// (packages/tui/src/component/prompt/autocomplete.tsx): score over [name, description],
-	// threshold 0 (any subsequence match passes), 2x boost for prefix match on `/query`,
-	// limit 10.
-	if q != "" {
-		type scoredItem struct {
-			item  sdk.AutocompleteItem
-			score float64
-			key   string
-		}
-		var scored []scoredItem
-		for _, it := range out {
-			key := slashKey(it)
-			nameTarget := "/" + key
-			// Upstream autocomplete.tsx:561-581: fuzzysort over [nameTarget, description],
-			// score is max of field scores (with multi-match bonus) * 2 if nameTarget starts with "/" + q.
-			ns, nok := fuzzyMatchScore(q, nameTarget)
-			ds, dok := fuzzyMatchScore(q, it.Description)
-			if !nok && !dok {
-				continue
-			}
-			best := ns
-			if ds > best {
-				best = ds
-			}
-			if nok && strings.HasPrefix(nameTarget, "/"+q) {
-				best *= 2.0
-			}
-			scored = append(scored, scoredItem{item: it, score: best, key: key})
-		}
-		if len(scored) == 0 {
-			return nil
-		}
-		sort.SliceStable(scored, func(i, j int) bool {
-			if scored[i].score != scored[j].score {
-				return scored[i].score > scored[j].score
-			}
-			return scored[i].key < scored[j].key
-		})
-		if len(scored) > 10 {
-			scored = scored[:10]
-		}
-		res := make([]sdk.AutocompleteItem, len(scored))
-		for i, s := range scored {
-			res[i] = s.item
-		}
-		return res
-	}
+	// Upstream autocomplete.tsx:505 sorts commands alphabetically by `display` before fuzzysort.
+	// Sorting before fuzzysort is required so fuzzysortRank's min-heap sees items in the exact
+	// same input order as upstream.
 	sort.SliceStable(out, func(i, j int) bool {
 		ki, kj := slashKey(out[i]), slashKey(out[j])
 		if ki == kj {
@@ -1142,7 +1108,40 @@ func rankSlashAutocompleteItemsWithCustom(items []sdk.AutocompleteItem, query st
 		}
 		return ki < kj
 	})
-	return out
+	if q == "" {
+		return out
+	}
+	// Upstream autocomplete.tsx:561-582: fuzzysort over [display, description, aliases],
+	// threshold 0, limit 10, 2x prefix boost on `/` + query.
+	var scored []fuzzysortHeapItem[sdk.AutocompleteItem]
+	for _, it := range out {
+		key := slashKey(it)
+		nameTarget := "/" + key
+		ns, nok := fuzzyMatchScore(q, nameTarget)
+		ds, dok := fuzzyMatchScore(q, it.Description)
+		if !nok && !dok {
+			continue
+		}
+		rawScores := make([]float64, 0, 2)
+		if nok {
+			rawScores = append(rawScores, fuzzysortDenormalize(ns))
+		}
+		if dok {
+			rawScores = append(rawScores, fuzzysortDenormalize(ds))
+		}
+		combined := fuzzysortNormalize(fuzzysortCombineRaw(rawScores))
+		if nok && strings.HasPrefix(nameTarget, "/"+q) {
+			combined *= 2.0
+		}
+		if combined == 0 {
+			continue
+		}
+		scored = append(scored, fuzzysortHeapItem[sdk.AutocompleteItem]{
+			item:  it,
+			score: fuzzysortDenormalize(combined),
+		})
+	}
+	return fuzzysortRank(scored, 10)
 }
 
 func extractSlashCommandQuery(lines []string, cursorLine, cursorCol int) (string, bool) {
@@ -1277,13 +1276,8 @@ func rankMentionAutocompleteItems(nonFiles, files []sdk.AutocompleteItem, query 
 		merged = append(merged, files...)
 		return merged
 	}
-	type scored struct {
-		item  sdk.AutocompleteItem
-		score float64
-		idx   int
-	}
-	var matched []scored
-	for i, it := range nonFiles {
+	var matched []fuzzysortHeapItem[sdk.AutocompleteItem]
+	for _, it := range nonFiles {
 		target := strings.ToLower(stripFileLineRangeQuery(strings.TrimSpace(it.Value)))
 		if target == "" {
 			target = strings.ToLower(stripFileLineRangeQuery(strings.TrimSpace(it.Label)))
@@ -1299,21 +1293,14 @@ func rankMentionAutocompleteItems(nonFiles, files []sdk.AutocompleteItem, query 
 		if sc < 0.5 {
 			continue
 		}
-		matched = append(matched, scored{item: it, score: sc, idx: i})
+		matched = append(matched, fuzzysortHeapItem[sdk.AutocompleteItem]{
+			item:  it,
+			score: fuzzysortDenormalize(sc),
+		})
 	}
-	sort.SliceStable(matched, func(i, j int) bool {
-		if matched[i].score != matched[j].score {
-			return matched[i].score > matched[j].score
-		}
-		return matched[i].idx < matched[j].idx
-	})
+	rankedNonFiles := fuzzysortRank(matched, 10)
 	out := make([]sdk.AutocompleteItem, 0, 10)
-	for _, m := range matched {
-		out = append(out, m.item)
-		if len(out) >= 10 {
-			break
-		}
-	}
+	out = append(out, rankedNonFiles...)
 	for _, f := range files {
 		if len(out) >= 10 {
 			break

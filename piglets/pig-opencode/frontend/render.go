@@ -1867,8 +1867,7 @@ func (s *session) isEmptySlashAutocompleteVisibleLocked(ed fe.Editor) bool {
 	if ed.Autocomplete != nil && len(ed.Autocomplete.Items) > 0 {
 		return false
 	}
-	trimmed := strings.TrimSpace(ed.Text)
-	if !strings.HasPrefix(trimmed, "/") || len(trimmed) <= 1 || strings.ContainsAny(trimmed, " \t\n") {
+	if !strings.HasPrefix(ed.Text, "/") || len(ed.Text) <= 1 || strings.ContainsAny(ed.Text, " \t\n") {
 		return false
 	}
 	if s.emptyACDismissedText != "" && s.emptyACDismissedText == ed.Text {

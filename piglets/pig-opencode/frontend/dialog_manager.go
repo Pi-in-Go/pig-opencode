@@ -43,6 +43,7 @@ type DialogAlertState struct {
 	Description string
 	Message     string
 	OKLabel     string
+	FooterGap   int
 	Size        DialogSize
 	OnOK        func(dm *dialogManager) DialogActionResult
 }
@@ -1037,7 +1038,13 @@ func (s *session) renderDialogAlertLocked(a *DialogAlertState, cols int) []strin
 		}
 	}
 	if a.OKLabel != "__none__" {
-		out = append(out, s.dialogRow("", inset, innerW))
+		gap := a.FooterGap
+		if gap < 1 {
+			gap = 1
+		}
+		for range gap {
+			out = append(out, s.dialogRow("", inset, innerW))
+		}
 		v2 := s.theme.ExpandV2Tokens()
 		okLabel := a.OKLabel
 		if okLabel == "" {
@@ -1046,13 +1053,16 @@ func (s *session) renderDialogAlertLocked(a *DialogAlertState, cols int) []strin
 		btnFg := v2.TextActionPrimary.Resolve(StateFlags{Focused: true})
 		btnBg := v2.BgActionPrimary.Resolve(StateFlags{Focused: true})
 		btn := fgHex(btnFg) + bgHex(btnBg) + " " + okLabel + " " + ansiReset
+		if a.FooterGap >= 2 {
+			// Upstream DialogFooterItem (ui/dialog.tsx) renders plain text action without pill padding.
+			btn = fgHex(s.theme.Text) + bgHex(bg) + okLabel + ansiReset
+		}
 		pad := innerW - visibleWidth(btn)
 		if pad < 0 {
 			pad = 0
 		}
 		out = append(out, s.dialogRow(bgHex(bg)+strings.Repeat(" ", pad)+ansiReset+btn, inset, innerW))
 	}
-	out = append(out, s.dialogRow("", inset, innerW))
 	return out
 }
 
