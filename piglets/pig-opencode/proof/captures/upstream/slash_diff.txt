@@ -2,8 +2,8 @@
                                                           ┃                                                          ┃
                                                           ┃  2 plugins failed                        › Open plugins  ┃
   No changes to show                                      ┃                                                          ┃
-                                                          ┃  /Users/kinsy/.config/opencode/plugins/axi-chrome-       ┃
-                                                          ┃  devtools-axi.js, /Users/kinsy/.config/opencode/         ┃
+                                                          ┃  ~/.config/opencode/plugins/axi-chrome-       ┃
+                                                          ┃  devtools-axi.js, ~/.config/opencode/         ┃
                                                           ┃  plugins/axi-gh-axi.js                                   ┃
                                                           ┃  Run /plugins to view details.                           ┃
                                                           ┃                                                          ┃
