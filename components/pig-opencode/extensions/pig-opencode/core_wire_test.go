@@ -232,6 +232,8 @@ func TestAgentStepsAppendsMaxStepsPromptInContext(t *testing.T) {
 			if msg, ok := args["message"].(string); ok {
 				notifications = append(notifications, msg)
 			}
+		case "isProjectTrusted":
+			return json.RawMessage(`{"trusted":true}`)
 		case "hasPendingMessages":
 			return json.RawMessage(`{"pending":false}`)
 		case "getSteeringMessages", "getFollowUpMessages":

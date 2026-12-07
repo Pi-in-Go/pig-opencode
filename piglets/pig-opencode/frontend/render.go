@@ -446,12 +446,19 @@ func (s *session) isPiGStartupBannerLines(lines []string) bool {
 	return allRulesOrBlank
 }
 
-func (s *session) hasConversationLocked() bool {
+func (s *session) hasRealTranscriptNodesLocked() bool {
 	for _, n := range s.mainNodes {
 		switch n.node.(type) {
 		case fe.MarkdownText, fe.Thinking, fe.ToolCard, fe.AssistantTurn, fe.FormCard:
 			return true
 		}
+	}
+	return false
+}
+
+func (s *session) hasConversationLocked() bool {
+	if s.hasRealTranscriptNodesLocked() {
+		return true
 	}
 	if st := s.parseStatusesLocked(); st.revert != nil && st.revert.Count > 0 {
 		return true
@@ -1691,7 +1698,7 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 		} else {
 			rightHint = styleFg(s.theme.Text, "esc") + " " + styleFg(s.theme.TextMuted, "exit shell mode")
 		}
-	} else if hasFooter && footer.ContextUsage.Tokens > 0 {
+	} else if hasFooter && footer.ContextUsage.Tokens > 0 && !(st.revert != nil && st.revert.Count > 0 && !s.hasRealTranscriptNodesLocked()) {
 		tokStr := formatTokens(footer.ContextUsage.Tokens)
 		var ctxMeta string
 		if footer.ContextUsage.Percent > 0 {
@@ -1702,10 +1709,26 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 		if footer.UsageTotals.Cost >= 0.005 {
 			ctxMeta += fmt.Sprintf(" · $%.2f", footer.UsageTotals.Cost)
 		}
-		showUsage, showShortcuts := promptFooterLayout(width, ctxMeta, "ctrl+p commands")
+		goalBadge := ""
+		if st.goal != "" {
+			if strings.HasPrefix(st.goal, "paused:") {
+				goalBadge = styleFg(s.theme.Warning, "◎ goal paused")
+			} else {
+				goalBadge = styleFg(s.theme.Info, "◎ goal")
+			}
+		}
+		usagePlain := ctxMeta
+		if goalBadge != "" {
+			usagePlain = stripANSI(goalBadge) + " · " + ctxMeta
+		}
+		showUsage, showShortcuts := promptFooterLayout(width, usagePlain, "ctrl+p commands")
 		var parts []string
 		if showUsage {
-			parts = append(parts, styleFg(s.theme.TextMuted, ctxMeta))
+			if goalBadge != "" {
+				parts = append(parts, goalBadge+styleFg(s.theme.TextMuted, " · "+ctxMeta))
+			} else {
+				parts = append(parts, styleFg(s.theme.TextMuted, ctxMeta))
+			}
 		}
 		if showShortcuts {
 			if aux.diffOpen && !aux.diffFullscreen {

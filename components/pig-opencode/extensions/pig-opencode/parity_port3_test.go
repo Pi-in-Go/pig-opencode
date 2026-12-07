@@ -160,6 +160,7 @@ func TestProviderHooksVerbosityAndOverlays(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(tmp, "opencode.json"), []byte(cfgJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	trustTempProject(t, tmp)
 	st := newRuntimeState(tmp)
 	ctx := newTestSDKContext(t, "")
 
@@ -271,6 +272,7 @@ func TestHomeMemoryAndMCPCodeModePromptWiring(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(tmp, "opencode.json"), []byte(cfgJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	trustTempProject(t, tmp)
 	st := newRuntimeState(tmp)
 	cfg := st.getConfig()
 

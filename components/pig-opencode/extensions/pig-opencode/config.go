@@ -849,8 +849,17 @@ func globalConfigDir() string {
 }
 
 // LoadOpenCodeConfig loads OpenCode configuration and discovers agents, commands,
-// skills, and instruction files strictly read-only. Never creates or modifies files.
+// skills, and instruction files strictly read-only. Project-scoped files are only
+// loaded when cwd is trusted under PiG's project trust store (IsProjectTrustedForDir).
 func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
+	return LoadOpenCodeConfigWithTrust(cwd, IsProjectTrustedForDir(cwd, pigAgentDir()))
+}
+
+// LoadOpenCodeConfigWithTrust loads OpenCode configuration with an explicit
+// projectTrusted decision (fail-closed: untrusted repositories never load
+// project opencode.json, MCP servers, permissions, shell, plugins, agents,
+// commands, skills, or AGENTS.md).
+func LoadOpenCodeConfigWithTrust(cwd string, projectTrusted bool) *OpenCodeConfig {
 	cfg := &OpenCodeConfig{
 		Theme:            "opencode",
 		DefaultAgent:     "build",
@@ -931,8 +940,8 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 		cfg.mergeConfigFile(expandHomePath(envPath))
 	}
 
-	// 3. Project ancestor configs (top-down from root/git-root to cwd) unless disabled.
-	disableProject := envTruthy("OPENCODE_DISABLE_PROJECT_CONFIG")
+	// 3. Project ancestor configs (top-down from root/git-root to cwd) unless disabled or untrusted.
+	disableProject := envTruthy("OPENCODE_DISABLE_PROJECT_CONFIG") || !projectTrusted
 	var ancestors []string
 	if cwd != "" {
 		ancestors = projectAncestors(cwd)

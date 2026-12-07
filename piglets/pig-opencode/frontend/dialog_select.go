@@ -303,6 +303,7 @@ type DialogSelectConfig struct {
 	PreserveSelection bool
 	Locked            bool
 	SectionNavigation bool
+	MinHeight         int
 	EmptyMessage      string
 	NoMatchMessage    string
 	Options           []DialogSelectOption
@@ -815,9 +816,16 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 			}
 		}
 		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+msg+ansiReset, inset, innerW))
+		if d.Cfg.MinHeight > 0 {
+			// Upstream DialogWorkspaces (<box minHeight={fullHeight()}><DialogSelect grow ...>)
+			// pads the empty body so the footer sits at the bottom of the dialog.
+			footerPad := 3
+			targetBody := d.Cfg.MinHeight - len(out) - footerPad
+			for range targetBody {
+				out = append(out, s.dialogRow("", inset, innerW))
+			}
+		}
 	} else {
-		// Upstream dialog-select.tsx:270-285:
-		//   limit = floor(rows/2) - 6
 		//   visible scrollbox height is capped at `limit` terminal rows, where each
 		//   non-first category header takes 2 rows (1 blank spacer + 1 header) and
 		//   each first header or option takes 1 row (plus any option.Details rows).

@@ -109,10 +109,9 @@ func Extension() *sdk.Extension {
 
 	ext.OnSessionStart(func(ctx sdk.Context, _ map[string]any) (any, error) {
 		cwd := ctx.Cwd()
-		state.reloadForCwd(cwd)
+		state.reloadForCwdWithTrust(cwd, isProjectTrustedWithCtx(ctx, cwd))
 		state.applyStartupFlags(ctx)
 		cfg := state.getConfig()
-
 		state.mu.Lock()
 		bindCustom := !state.customCmdsBound
 		state.customCmdsBound = true
@@ -374,7 +373,11 @@ func safeModelQualified(ctx sdk.Context) string {
 }
 
 func (s *runtimeState) reloadForCwd(cwd string) {
-	cfg := LoadOpenCodeConfig(cwd)
+	s.reloadForCwdWithTrust(cwd, IsProjectTrustedForDir(cwd, pigAgentDir()))
+}
+
+func (s *runtimeState) reloadForCwdWithTrust(cwd string, projectTrusted bool) {
+	cfg := LoadOpenCodeConfigWithTrust(cwd, projectTrusted)
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cwd = cwd

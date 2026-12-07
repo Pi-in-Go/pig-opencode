@@ -45,14 +45,10 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 	} else {
 		headerLines = append(headerLines, heading(clipPlainToWidth(title, innerW)))
 	}
-	if st.goal != "" {
-		headerLines = append(headerLines, row(fgHex(s.theme.Info)+bgHex(bg)+"◎ "+fgHex(s.theme.Text)+clipPlainToWidth(sanitizeSingleRow(st.goal), innerW-2)+ansiReset))
-	}
 	if st.autoAccept {
 		headerLines = append(headerLines, row(fgHex(s.theme.Warning)+bgHex(bg)+"⚡ Auto-accept permissions"+ansiReset))
 	}
 	headerLines = append(headerLines, row(""))
-
 	// Scrollable content section (`sidebar.content`).
 	var bodyLines []string
 	// Context (upstream feature-plugins/sidebar/context.tsx:21: only shown when usage > 0 or cost > 0).
@@ -64,7 +60,8 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 		pct = footer.ContextUsage.Percent
 		cost = footer.UsageTotals.Cost
 	}
-	if toks > 0 || cost >= 0.005 {
+	hasRevertedAll := st.revert != nil && st.revert.Count > 0 && !s.hasRealTranscriptNodesLocked()
+	if !hasRevertedAll && (toks > 0 || cost >= 0.005) {
 		bodyLines = append(bodyLines, heading("Context"))
 		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("%s tokens", formatTokens(toks))+ansiReset))
 		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("%.0f%% used", pct)+ansiReset))

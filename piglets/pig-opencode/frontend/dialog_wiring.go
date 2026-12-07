@@ -134,11 +134,22 @@ func (s *session) maybeInterceptSlashCommandLocked(rawText string) (handled bool
 // (packages/tui/src/component/dialog-workspaces.tsx:39-407).
 func (s *session) openWorktreesDialogLocked() {
 	dm := s.ensureDialogsLocked()
+	minH := 16
+	if s.rows > 0 {
+		h := s.rows - s.rows/4 - 2
+		if h < 8 {
+			h = 8
+		}
+		if h < minH {
+			minH = h
+		}
+	}
 	dm.PushSelect(DialogSelectConfig{
 		ID:           "dialog-workspaces",
 		Title:        "Worktrees",
 		Placeholder:  "Search",
 		Size:         DialogSizeXLarge,
+		MinHeight:    minH,
 		EmptyMessage: "No worktrees available",
 		Actions: []DialogSelectAction{
 			{

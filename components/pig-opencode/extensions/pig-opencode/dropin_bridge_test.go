@@ -396,6 +396,7 @@ func setDropInTestEnv(t *testing.T, home, xdgConfig, xdgData string) {
 func TestDropInDefaultOnBridgesToPiG(t *testing.T) {
 	home, xdgConfig, xdgData, project := setupOpenCodeDropInFixture(t)
 	setDropInTestEnv(t, home, xdgConfig, xdgData)
+	trustTempProject(t, project)
 
 	// 1. Verify config discovery directly.
 	cfg := LoadOpenCodeConfig(project)

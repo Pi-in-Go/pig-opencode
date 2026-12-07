@@ -89,6 +89,7 @@ func TestStripJSONCAndConfigLoading(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	trustTempProject(t, project)
 	cfg := LoadOpenCodeConfig(project)
 	if cfg.Model != "anthropic/claude-sonnet-4-5" {
 		t.Fatalf("expected global model, got %q", cfg.Model)
@@ -132,6 +133,7 @@ func TestMalformedConfigNonFatal(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "empty-xdg"))
 	t.Setenv("OPENCODE_CONFIG_CONTENT", "{also bad")
 
+	trustTempProject(t, tmp)
 	cfg := LoadOpenCodeConfig(tmp)
 	if len(cfg.Warnings) < 2 {
 		t.Fatalf("expected at least 2 warnings for malformed configs, got %v", cfg.Warnings)
@@ -618,6 +620,7 @@ func TestV243ConfigFieldsPromptFormatterWebsearchSnapshots(t *testing.T) {
 	t.Setenv("OPENCODE_PERMISSION", "")
 	t.Setenv("OPENCODE_DISABLE_PROJECT_CONFIG", "")
 
+	trustTempProject(t, tmp)
 	cfg := LoadOpenCodeConfig(tmp)
 	if len(cfg.Warnings) != 0 {
 		t.Fatalf("expected 0 config warnings, got %v", cfg.Warnings)
@@ -719,6 +722,7 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 	}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	trustTempProject(t, tmp)
 
 	st := newRuntimeState(tmp)
 
