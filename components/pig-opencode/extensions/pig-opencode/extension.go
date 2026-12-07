@@ -63,7 +63,7 @@ type runtimeState struct {
 	queuedPrompts []string
 	switchSeq     int
 	lastModelSpec string
-	turnStepCount int
+	runStepCount  int
 }
 
 func newRuntimeState(cwd string) *runtimeState {
@@ -151,22 +151,7 @@ func Extension() *sdk.Extension {
 
 	ext.OnEvent(sdk.EventBeforeProviderHeaders, state.applyBeforeProviderHeaders)
 	ext.OnEvent(sdk.EventBeforeProviderRequest, state.applyBeforeProviderRequest)
-
-	ext.OnEvent(sdk.EventTurnStart, func(ctx sdk.Context, _ map[string]any) (any, error) {
-		state.mu.Lock()
-		state.turnStepCount++
-		step := state.turnStepCount
-		agent := state.agent
-		cfg := state.cfg
-		state.mu.Unlock()
-		if cfg != nil {
-			if ag, ok := cfg.CustomAgents[agent]; ok && ag.Steps > 0 && step > ag.Steps {
-				safeNotify(ctx, fmt.Sprintf("Agent %q reached configured step limit (%d).", agent, ag.Steps), "warning")
-				ctx.Abort()
-			}
-		}
-		return nil, nil
-	})
+	ext.OnEvent(sdk.EventContext, state.applyMaxStepsContext)
 
 	ext.OnEvent(sdk.EventModelSelect, func(ctx sdk.Context, data map[string]any) (any, error) {
 		modelID := ""
@@ -212,7 +197,7 @@ func Extension() *sdk.Extension {
 			state.undoStack = append(state.undoStack, undoFrame{Files: state.currentTurnFiles})
 			state.currentTurnFiles = make(map[string]fileSnapshot)
 		}
-		state.turnStepCount = 0
+		state.runStepCount = 0
 		state.mu.Unlock()
 		state.checkLocationMissing(ctx)
 		providerID := safeModelProvider(ctx)
@@ -1457,7 +1442,27 @@ func (s *runtimeState) setSpeed(ctx sdk.Context, tier string) {
 	s.mu.Lock()
 	s.speed = tier
 	s.mu.Unlock()
+	hostTier := serviceTierForSpeed(tier)
+	safeSetServiceTier(ctx, hostTier)
 	s.safeSetStatus(ctx, "opencode:speed", tier)
+}
+
+func serviceTierForSpeed(speed string) string {
+	switch strings.ToLower(strings.TrimSpace(speed)) {
+	case "", "standard":
+		return ""
+	case "fast":
+		return "priority"
+	default:
+		return strings.ToLower(strings.TrimSpace(speed))
+	}
+}
+
+func safeSetServiceTier(ctx sdk.Context, tier string) {
+	defer func() {
+		_ = recover()
+	}()
+	_ = ctx.SetServiceTier(tier)
 }
 
 func (s *runtimeState) recordRecentModel(spec string) {

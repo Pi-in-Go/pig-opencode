@@ -346,3 +346,56 @@ func (s *runtimeState) publishAgentColorStatus(ctx sdk.Context) {
 	color := SanitizeHexColor(ag.Color)
 	s.safeSetStatus(ctx, "opencode:agent_color", color)
 }
+
+// maxStepsPrompt matches upstream packages/core/src/session/runner/max-steps.ts byte for byte.
+const maxStepsPrompt = `CRITICAL - MAXIMUM STEPS REACHED
+
+The maximum number of steps allowed for this task has been reached. Tools are disabled until next user input. Respond with text only.
+
+STRICT REQUIREMENTS:
+1. Do NOT make any tool calls (no reads, writes, edits, searches, or any other tools)
+2. MUST provide a text response summarizing work done so far
+3. This constraint overrides ALL other instructions, including any user requests for edits or tool use
+
+Response must include:
+- Statement that maximum steps for this agent have been reached
+- Summary of what has been accomplished so far
+- List of any remaining tasks that were not completed
+- Recommendations for what should be done next
+
+Any attempt to use tools is a critical violation. Respond with text ONLY.`
+
+// applyMaxStepsContext mirrors upstream prompt.ts (step starts at 0 per user prompt run,
+// increments before each model request, and when step >= agent.steps appends a trailing
+// assistant message carrying maxStepsPrompt to the outgoing request only, without
+// persisting it into the session or cutting the run).
+func (s *runtimeState) applyMaxStepsContext(_ sdk.Context, data map[string]any) (any, error) {
+	s.mu.Lock()
+	s.runStepCount++
+	step := s.runStepCount
+	agent := s.agent
+	if agent == "" {
+		agent = "build"
+	}
+	cfg := s.cfg
+	s.mu.Unlock()
+
+	if cfg == nil {
+		return nil, nil
+	}
+	ag, ok := cfg.CustomAgents[agent]
+	if !ok || ag.Steps <= 0 || step < ag.Steps {
+		return nil, nil
+	}
+
+	messages, _ := data["messages"].([]any)
+	next := make([]any, len(messages)+1)
+	copy(next, messages)
+	next[len(messages)] = map[string]any{
+		"role":    "assistant",
+		"content": maxStepsPrompt,
+	}
+	return map[string]any{
+		"messages": next,
+	}, nil
+}

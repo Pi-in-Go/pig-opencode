@@ -333,8 +333,11 @@ func (s *runtimeState) cmdSpeed(ctx sdk.Context, args string) error {
 			target = "fast"
 		}
 	}
-	if target != "standard" && target != "fast" {
-		safeNotify(ctx, fmt.Sprintf("Unknown speed tier %q. Valid options: standard, fast", target), "warning")
+	// Upstream models-dev.ts TIERS: standby, flex, priority (aliased to fast), fast, ultrafast, plus standard.
+	switch target {
+	case "standard", "standby", "flex", "priority", "fast", "ultrafast":
+	default:
+		safeNotify(ctx, fmt.Sprintf("Unknown speed tier %q. Valid options: standard, standby, flex, priority, fast, ultrafast", target), "warning")
 		return nil
 	}
 	s.setSpeed(ctx, target)

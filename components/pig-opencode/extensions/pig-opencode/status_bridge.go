@@ -36,23 +36,141 @@ func safeHasPendingMessages(ctx sdk.Context) (pending bool) {
 	return v
 }
 
-func (s *runtimeState) enqueuePrompt(ctx sdk.Context, text string) {
+func safeGetSteeringMessages(ctx sdk.Context) (msgs []string, ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			msgs, ok = nil, false
+		}
+	}()
+	list, err := ctx.GetSteeringMessages()
+	if err != nil {
+		return nil, false
+	}
+	return list, true
+}
+
+func safeGetFollowUpMessages(ctx sdk.Context) (msgs []string, ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			msgs, ok = nil, false
+		}
+	}()
+	list, err := ctx.GetFollowUpMessages()
+	if err != nil {
+		return nil, false
+	}
+	return list, true
+}
+
+func safeRemoveSteeringMessage(ctx sdk.Context, idx int) (removed bool, ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			removed, ok = false, false
+		}
+	}()
+	v, err := ctx.RemoveSteeringMessage(idx)
+	if err != nil {
+		return false, false
+	}
+	return v, true
+}
+
+func safeRemoveFollowUpMessage(ctx sdk.Context, idx int) (removed bool, ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			removed, ok = false, false
+		}
+	}()
+	v, err := ctx.RemoveFollowUpMessage(idx)
+	if err != nil {
+		return false, false
+	}
+	return v, true
+}
+
+func safeClearSteeringQueue(ctx sdk.Context) (ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			ok = false
+		}
+	}()
+	return ctx.ClearSteeringQueue() == nil
+}
+
+func safeClearFollowUpQueue(ctx sdk.Context) (ok bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			ok = false
+		}
+	}()
+	return ctx.ClearFollowUpQueue() == nil
+}
+
+type queuedItem struct {
+	kind  string // "steer" or "queue"
+	index int    // index within that host queue
+	text  string
+}
+
+// readHostQueues reads the live steering and follow-up queues from the host.
+// Returns (items, true) when the host queue APIs are reachable, or (nil, false)
+// in hostless unit tests where the local fallback slice is used.
+func (s *runtimeState) readHostQueues(ctx sdk.Context) ([]queuedItem, bool) {
+	steer, okS := safeGetSteeringMessages(ctx)
+	follow, okF := safeGetFollowUpMessages(ctx)
+	if !okS && !okF {
+		return nil, false
+	}
+	items := make([]queuedItem, 0, len(steer)+len(follow))
+	for i, msg := range steer {
+		items = append(items, queuedItem{kind: "steer", index: i, text: msg})
+	}
+	for i, msg := range follow {
+		items = append(items, queuedItem{kind: "queue", index: i, text: msg})
+	}
+	return items, true
+}
+
+func (s *runtimeState) syncLocalQueueFromHost(ctx sdk.Context) ([]queuedItem, bool) {
+	items, ok := s.readHostQueues(ctx)
+	if !ok {
+		return nil, false
+	}
+	texts := make([]string, len(items))
+	for i, it := range items {
+		texts[i] = it.text
+	}
 	s.mu.Lock()
-	s.queuedPrompts = append(s.queuedPrompts, text)
+	s.queuedPrompts = texts
 	s.mu.Unlock()
+	return items, true
+}
+
+func (s *runtimeState) enqueuePrompt(ctx sdk.Context, text string) {
+	if _, ok := s.syncLocalQueueFromHost(ctx); !ok {
+		s.mu.Lock()
+		s.queuedPrompts = append(s.queuedPrompts, text)
+		s.mu.Unlock()
+	}
 	s.publishQueuedStatus(ctx)
 }
 
 func (s *runtimeState) popQueuedOnStart(ctx sdk.Context) {
-	s.mu.Lock()
-	if len(s.queuedPrompts) > 0 {
-		s.queuedPrompts = s.queuedPrompts[1:]
+	if _, ok := s.syncLocalQueueFromHost(ctx); !ok {
+		s.mu.Lock()
+		if len(s.queuedPrompts) > 0 {
+			s.queuedPrompts = s.queuedPrompts[1:]
+		}
+		s.mu.Unlock()
 	}
-	s.mu.Unlock()
 	s.publishQueuedStatus(ctx)
 }
 
 func (s *runtimeState) reconcileQueuedPrompts(ctx sdk.Context) {
+	if _, ok := s.syncLocalQueueFromHost(ctx); ok {
+		s.publishQueuedStatus(ctx)
+		return
+	}
 	if !safeHasPendingMessages(ctx) {
 		s.mu.Lock()
 		had := len(s.queuedPrompts) > 0
@@ -119,7 +237,22 @@ func (s *runtimeState) publishInstructionsStatus(ctx sdk.Context) {
 
 func (s *runtimeState) cmdQueue(ctx sdk.Context, args string) error {
 	fields := strings.Fields(strings.TrimSpace(args))
+	items, hostBacked := s.syncLocalQueueFromHost(ctx)
+
 	if len(fields) == 0 || strings.EqualFold(fields[0], "list") {
+		if hostBacked {
+			if len(items) == 0 {
+				safeNotify(ctx, "No queued prompts.", "info")
+				return nil
+			}
+			var b strings.Builder
+			fmt.Fprintf(&b, "Queued prompts (%d):\n", len(items))
+			for i, it := range items {
+				fmt.Fprintf(&b, "  [%d] (%s) %s\n", i, it.kind, truncateSingleLine(it.text, 80))
+			}
+			safeNotify(ctx, strings.TrimRight(b.String(), "\n"), "info")
+			return nil
+		}
 		s.mu.RLock()
 		list := append([]string(nil), s.queuedPrompts...)
 		s.mu.RUnlock()
@@ -139,6 +272,15 @@ func (s *runtimeState) cmdQueue(ctx sdk.Context, args string) error {
 	sub := strings.ToLower(fields[0])
 	switch sub {
 	case "clear":
+		if hostBacked {
+			n := len(items)
+			_ = safeClearSteeringQueue(ctx)
+			_ = safeClearFollowUpQueue(ctx)
+			s.syncLocalQueueFromHost(ctx)
+			s.publishQueuedStatus(ctx)
+			safeNotify(ctx, fmt.Sprintf("Cleared %d queued prompt(s).", n), "info")
+			return nil
+		}
 		s.mu.Lock()
 		n := len(s.queuedPrompts)
 		s.queuedPrompts = nil
@@ -152,6 +294,22 @@ func (s *runtimeState) cmdQueue(ctx sdk.Context, args string) error {
 			return nil
 		}
 		idx, err := strconv.Atoi(fields[1])
+		if hostBacked {
+			if err != nil || idx < 0 || idx >= len(items) {
+				safeNotify(ctx, fmt.Sprintf("Invalid queue index %q (have %d item(s)).", fields[1], len(items)), "warning")
+				return nil
+			}
+			it := items[idx]
+			if it.kind == "steer" {
+				_, _ = safeRemoveSteeringMessage(ctx, it.index)
+			} else {
+				_, _ = safeRemoveFollowUpMessage(ctx, it.index)
+			}
+			s.syncLocalQueueFromHost(ctx)
+			s.publishQueuedStatus(ctx)
+			safeNotify(ctx, fmt.Sprintf("Removed queued prompt [%d]: %s", idx, truncateSingleLine(it.text, 60)), "info")
+			return nil
+		}
 		s.mu.Lock()
 		if err != nil || idx < 0 || idx >= len(s.queuedPrompts) {
 			n := len(s.queuedPrompts)
@@ -171,6 +329,26 @@ func (s *runtimeState) cmdQueue(ctx sdk.Context, args string) error {
 			return nil
 		}
 		idx, err := strconv.Atoi(fields[1])
+		if hostBacked {
+			if err != nil || idx < 0 || idx >= len(items) {
+				safeNotify(ctx, fmt.Sprintf("Invalid queue index %q (have %d item(s)).", fields[1], len(items)), "warning")
+				return nil
+			}
+			it := items[idx]
+			if it.kind == "steer" {
+				safeNotify(ctx, fmt.Sprintf("Prompt [%d] is already queued as steer: %s", idx, truncateSingleLine(it.text, 60)), "info")
+				return nil
+			}
+			_, _ = safeRemoveFollowUpMessage(ctx, it.index)
+			if sendErr := ctx.SendUserMessage(it.text, "steer"); sendErr != nil {
+				safeNotify(ctx, fmt.Sprintf("Failed to steer prompt: %v", sendErr), "warning")
+				return nil
+			}
+			s.syncLocalQueueFromHost(ctx)
+			s.publishQueuedStatus(ctx)
+			safeNotify(ctx, fmt.Sprintf("Steered prompt [%d]: %s", idx, truncateSingleLine(it.text, 60)), "info")
+			return nil
+		}
 		s.mu.Lock()
 		if err != nil || idx < 0 || idx >= len(s.queuedPrompts) {
 			n := len(s.queuedPrompts)
