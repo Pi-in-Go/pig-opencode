@@ -851,13 +851,9 @@ func (pe *PermissionEngine) EvaluateShellCommandForShell(command, shell, cwd str
 }
 
 func defaultRuntimeShell() string {
-	if runtime.GOOS == "windows" {
-		return "powershell.exe"
-	}
-	if sh := os.Getenv("SHELL"); sh != "" {
-		return sh
-	}
-	return "/bin/sh"
+	return ShellSelectResolve("compat", "", &ShellSelectOptions{
+		GitBash: os.Getenv("OPENCODE_GIT_BASH_PATH"),
+	})
 }
 
 // CheckExternalDirectory resolves targetPath relative to cwd (expanding `~` and symlinks

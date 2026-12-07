@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
 UI Scenarios: **99 / 121** identical
-Stub-Provider Turn Scenarios: **28 / 59** identical
-Combined Total: **127 / 180** identical
+Stub-Provider Turn Scenarios: **29 / 59** identical
+Combined Total: **128 / 180** identical
 
 ## UI & Dialog Scenarios
 
@@ -184,10 +184,10 @@ Combined Total: **127 / 180** identical
 | `r5_perm_reject_122x40` | perm prompt reject declines shell tool | 122x40 | 4 | no |
 | `r5_perm_compound_deny_122x40` | perm compound line with denied rm subcommand | 122x40 | 0 | yes |
 | `r5_session_redo_122x40` | session /undo then /redo restores turn | 122x40 | 0 | yes |
-| `r5_btw_no_session_122x40` | inv btw:no-session-guard /btw on home screen | 122x40 | 20 | no |
-| `r5_slash_goal_122x40` | inv slash:/goal sets session goal | 122x40 | 30 | no |
+| `r5_btw_no_session_122x40` | inv btw:no-session-guard /btw on home screen | 122x40 | 0 | yes |
+| `r5_slash_goal_122x40` | inv slash:/goal sets session goal | 122x40 | 16 | no |
 | `r5_slash_cd_dir_122x40` | inv tui-prompt:cmd:session.cd /cd sub | 122x40 | 2 | no |
-| `r5_slash_worktrees_122x40` | inv tui-prompt:cmd:session.move /worktrees | 122x40 | 31 | no |
+| `r5_slash_worktrees_122x40` | inv tui-prompt:cmd:session.move /worktrees | 122x40 | 14 | no |
 | `r5_slash_open_122x40` | inv slash:/open opens session/project picker | 122x40 | 2 | no |
 | `r5_slash_variants_122x40` | inv slash:/variants opens variant picker | 122x40 | 10 | no |
 | `r5_slash_speed_122x40` | inv slash:/speed opens speed picker | 122x40 | 0 | yes |

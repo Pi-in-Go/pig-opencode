@@ -112,8 +112,69 @@ func (s *session) maybeInterceptSlashCommandLocked(rawText string) (handled bool
 			s.openOpenDialogLocked()
 			return true, ""
 		}
+	case "/worktrees":
+		if arg == "" {
+			s.openWorktreesDialogLocked()
+			return true, ""
+		}
+	case "/btw":
+		if !s.hasConversationLocked() {
+			s.ensureDialogsLocked().toasts.Push(ToastItem{
+				Message: "Open a session first",
+				Variant: "warning",
+			})
+			s.scheduleToastTimerLocked()
+			return true, ""
+		}
 	}
 	return false, ""
+}
+
+// openWorktreesDialogLocked opens OpenCode's Worktrees xlarge DialogSelect modal
+// (packages/tui/src/component/dialog-workspaces.tsx:39-407).
+func (s *session) openWorktreesDialogLocked() {
+	dm := s.ensureDialogsLocked()
+	dm.PushSelect(DialogSelectConfig{
+		ID:           "dialog-workspaces",
+		Title:        "Worktrees",
+		Placeholder:  "Search",
+		Size:         DialogSizeXLarge,
+		EmptyMessage: "No worktrees available",
+		Actions: []DialogSelectAction{
+			{
+				Key:      "ctrl+a",
+				MatchKey: "ctrl+a",
+				Title:    "new",
+				Group:    "secondary",
+				OnTrigger: func(_ *DialogSelectOption, _ *dialogManager) DialogActionResult {
+					return DialogActionResult{Handled: true, Close: true, SendCmd: "/worktrees create"}
+				},
+			},
+			{
+				Key:      "ctrl+r",
+				MatchKey: "ctrl+r",
+				Title:    "refresh",
+				Group:    "secondary",
+				OnTrigger: func(_ *DialogSelectOption, _ *dialogManager) DialogActionResult {
+					return DialogActionResult{Handled: true}
+				},
+			},
+			{
+				Key:        "ctrl+d",
+				MatchKey:   "ctrl+d",
+				Title:      "delete",
+				Group:      "primary",
+				RequireSel: true,
+				OnTrigger: func(opt *DialogSelectOption, _ *dialogManager) DialogActionResult {
+					if opt == nil {
+						return DialogActionResult{Handled: true}
+					}
+					return DialogActionResult{Handled: true, Close: true, SendCmd: "/worktrees remove " + opt.Value}
+				},
+			},
+		},
+		Options: nil,
+	})
 }
 
 // maybeUpgradeHostSelectorLocked upgrades a PiG host fe.Selector (such as `/models`)

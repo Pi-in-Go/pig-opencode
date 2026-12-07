@@ -438,6 +438,7 @@ type PermissionEngine struct {
 	managedPolicies []ManagedPolicyStatement
 	unattended      []PermissionRule
 	unattendedSet   bool
+	shellPath       string
 	nestedMu        sync.Mutex
 	nestedParents   map[string]string
 }
@@ -487,8 +488,16 @@ func NewPermissionEngine(agentName string, cfg *OpenCodeConfig) *PermissionEngin
 		restricts:       restricts,
 		saved:           loadSavedPermissions(cwd),
 		managedPolicies: managed,
+		shellPath:       resolveShellForConfig(cfg),
 		nestedParents:   make(map[string]string),
 	}
+}
+
+func (pe *PermissionEngine) resolvedShell() string {
+	if pe != nil && pe.shellPath != "" {
+		return pe.shellPath
+	}
+	return defaultRuntimeShell()
 }
 
 // WithRestrict adds monotone deny rules that cannot be undone by override or fallback.
@@ -766,9 +775,8 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 		}
 	}
 	if normPerm == "shell" {
-		scan := ScanShellCommandForShell(pattern, defaultRuntimeShell(), "")
+		scan := ScanShellCommandForShell(pattern, pe.resolvedShell(), "")
 		if scan.Opaque {
-			// Upstream core/src/shell/permissions.ts:32-41:
 			// If any shell deny rule exists, fail closed with UnverifiableError;
 			// otherwise request external_directory: * and shell on raw command with save: undefined.
 			if pe.ReachableEffects("shell")[ActionDeny] {
@@ -793,9 +801,8 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 
 	action, reason := pe.EvaluateWithReason(normPerm, pattern)
 	if normPerm == "shell" {
-		scan := ScanShellCommandForShell(pattern, defaultRuntimeShell(), "")
+		scan := ScanShellCommandForShell(pattern, pe.resolvedShell(), "")
 		if scan.Opaque {
-			// Opaque without deny rule: evaluate raw command (never auto-allow if rule asks).
 			action, reason = pe.EvaluateWithReason("shell", pattern)
 		} else if len(scan.Commands) == 0 {
 			action = ActionAllow
@@ -816,7 +823,7 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 		return fmt.Errorf("permission denied: %s on %q (agent: %s)", permission, truncateSingleLine(pattern, 80), agentName)
 	case ActionAsk:
 		if ctx.HasUI() {
-			savePatterns := computeSavePatterns(normPerm, pattern)
+			savePatterns := computeSavePatternsForShell(normPerm, pattern, pe.resolvedShell())
 			options := []sdk.FormOption{
 				{Value: "once", Label: "Allow once"},
 			}
@@ -905,14 +912,39 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 }
 
 func computeSavePatterns(normPerm, pattern string) []string {
+	return computeSavePatternsForShell(normPerm, pattern, defaultRuntimeShell())
+}
+
+// computeSavePatternsForShell derives the "Allow always" patterns matching OpenCode v2.4.3:
+//   - shell: ShellParse.scan save patterns (packages/core/src/shell/parse.ts:239-259, 648-654)
+//   - webfetch: Permission.site(url) (packages/core/src/permission.ts:105-109)
+//   - read / edit / write / patch: ["*"] on local machine (packages/core/src/file-access.ts:76,370; file-write.ts:76)
+//   - glob / grep / websearch: ["*"] (tool/plugin/{glob,grep,websearch}.ts)
+//   - external_directory: [pattern] (`<dir>/*`, file-access.ts:64,282)
+//   - subagent / skill: [pattern] (tool/plugin/subagent.ts:106; skill.ts:332-334)
+func computeSavePatternsForShell(normPerm, pattern, shell string) []string {
 	if normPerm == "webfetch" || strings.HasPrefix(pattern, "http://") || strings.HasPrefix(pattern, "https://") {
 		return PermissionSite(pattern)
 	}
+	if normPerm == "shell" || normPerm == "bash" {
+		return ComputeShellSavePatterns(pattern, shell, "")
+	}
+	switch normPerm {
+	case "read", "edit", "write", "patch", "glob", "grep", "websearch", "execute", "todowrite", "question", "doom_loop":
+		return []string{"*"}
+	case "external_directory":
+		if pattern == "" || pattern == "*" {
+			return nil
+		}
+		return []string{pattern}
+	case "subagent", "task", "skill":
+		if pattern == "" {
+			return []string{"*"}
+		}
+		return []string{pattern}
+	}
 	if pattern == "" {
 		return []string{"*"}
-	}
-	if normPerm == "shell" || normPerm == "bash" {
-		return ComputeShellSavePatterns(pattern, defaultRuntimeShell(), "")
 	}
 	return []string{pattern}
 }

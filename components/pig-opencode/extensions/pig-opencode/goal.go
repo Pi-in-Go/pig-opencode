@@ -192,8 +192,8 @@ func (s *runtimeState) cmdGoal(ctx sdk.Context, args string) error {
 		UpdatedAt: time.Now().UnixMilli(),
 	}
 	s.setGoal(ctx, created)
-	safeNotify(ctx, "Goal set: "+truncateSingleLine(text, 80), "info")
-	return ctx.SendUserMessage(formatGoalKickoff(text), "")
+	trigger := true
+	return ctx.SendMessage("opencode-goal-kickoff", formatGoalKickoff(text), false, sdk.SendMessageOptions{TriggerTurn: &trigger})
 }
 
 // goalReviewVerdict represents the structured verdict returned by the goal reviewer.
@@ -228,15 +228,10 @@ func parseGoalReviewVerdict(raw string) *goalReviewVerdict {
 			}
 		}
 	}
-	lower := strings.ToLower(trimmed)
-	switch {
-	case strings.Contains(lower, `"done"`) || strings.HasPrefix(lower, "done"):
-		return &goalReviewVerdict{Verdict: "done", Reason: trimmed}
-	case strings.Contains(lower, `"pause"`) || strings.HasPrefix(lower, "pause"):
-		return &goalReviewVerdict{Verdict: "pause", Reason: trimmed}
-	default:
-		return &goalReviewVerdict{Verdict: "continue", Reason: trimmed}
-	}
+	// Upstream packages/core/src/plugin/goal.ts:36 (`Schema.fromJsonString(Verdict)`):
+	// only structured JSON verdicts are valid; non-JSON text returns nil so the goal pauses
+	// instead of spinning 50 rounds.
+	return nil
 }
 
 // handleGoalBeforeSettle implements the upstream opencode.goal idle reviewer loop

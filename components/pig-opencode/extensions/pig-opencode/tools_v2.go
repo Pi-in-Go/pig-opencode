@@ -157,15 +157,14 @@ func newShellID() string {
 	return "sh_" + hex.EncodeToString(b[:])
 }
 
-func (m *bgShellManager) start(command, workdir string, timeout time.Duration, sessionID string) (*bgShellProc, error) {
+func (m *bgShellManager) start(command, workdir string, timeout time.Duration, sessionID, shellProg string) (*bgShellProc, error) {
 	tmpFile, err := os.CreateTemp("", "opencode-bg-shell-*.log")
 	if err != nil {
 		return nil, err
 	}
 	tmpPath := tmpFile.Name()
 
-	cmd := buildShellCmd(context.Background(), command, workdir, sessionID)
-	setProcAttr(cmd)
+	cmd := buildShellCmdWithShell(context.Background(), command, workdir, sessionID, shellProg)
 	cmd.Stdout = tmpFile
 	cmd.Stderr = tmpFile
 

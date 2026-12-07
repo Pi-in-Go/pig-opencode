@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -747,7 +746,8 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 			return nil, sdk.NewToolError(err.Error())
 		}
 	}
-	scan := ScanShellCommandForShell(command, defaultRuntimeShell(), workdir)
+	shellProg := resolveShellForConfig(s.getConfig())
+	scan := ScanShellCommandForShell(command, shellProg, workdir)
 	if !scan.Opaque {
 		for _, dir := range scan.Directories {
 			if extRes, isExt := CheckExternalDirectory(workdir, dir, true); isExt {
@@ -767,7 +767,7 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 	background := paramBool(params, "background", false)
 	sessionID := safeSessionID(ctx)
 	if background {
-		bg, err := bgShells.start(command, workdir, time.Duration(timeoutMs)*time.Millisecond, sessionID)
+		bg, err := bgShells.start(command, workdir, time.Duration(timeoutMs)*time.Millisecond, sessionID, shellProg)
 		if err != nil {
 			return nil, sdk.NewToolError(fmt.Sprintf("failed to start background command: %v", err))
 		}
@@ -786,7 +786,7 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 	}
 
 	timeout := time.Duration(timeoutMs) * time.Millisecond
-	cmd := buildShellCmd(context.Background(), command, workdir, sessionID)
+	cmd := buildShellCmdWithShell(context.Background(), command, workdir, sessionID, shellProg)
 	setProcAttr(cmd)
 	tmpFile, err := os.CreateTemp("", "opencode-shell-*.log")
 	if err != nil {
@@ -887,23 +887,18 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 }
 
 func buildShellCmd(ctx context.Context, command, workdir, sessionID string) *exec.Cmd {
+	return buildShellCmdWithShell(ctx, command, workdir, sessionID, defaultRuntimeShell())
+}
+
+func buildShellCmdWithShell(ctx context.Context, command, workdir, sessionID, shellProg string) *exec.Cmd {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		psExe := "powershell.exe"
-		if p, err := exec.LookPath("pwsh.exe"); err == nil && p != "" {
-			psExe = p
-		}
-		cmd = exec.CommandContext(ctx, psExe, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command)
-	} else {
-		shell := os.Getenv("SHELL")
-		if shell == "" {
-			shell = "/bin/sh"
-		}
-		cmd = exec.CommandContext(ctx, shell, "-c", command)
+	if strings.TrimSpace(shellProg) == "" {
+		shellProg = defaultRuntimeShell()
 	}
+	args := ShellSelectArgs(shellProg, command)
+	cmd := exec.CommandContext(ctx, shellProg, args...)
 	if workdir != "" {
 		cmd.Dir = workdir
 	}

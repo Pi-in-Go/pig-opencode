@@ -74,6 +74,21 @@ func (s *runtimeState) registerV2Commands(ext *sdk.Extension) {
 }
 
 func (s *runtimeState) cmdBtw(ctx sdk.Context, args string) error {
+	// Upstream packages/tui/src/feature-plugins/prompt/btw.tsx:60-64:
+	// `/btw` requires an active session with messages; on Home screen, warn and return.
+	branch, _ := safeGetBranch(ctx)
+	hasSessionMsg := false
+	for _, entry := range branch {
+		if entry.Type == "message" && (entry.Role == "user" || entry.Role == "assistant") {
+			hasSessionMsg = true
+			break
+		}
+	}
+	if !hasSessionMsg && safeHasUI(ctx) {
+		safeNotify(ctx, "Open a session first", "warning")
+		return nil
+	}
+
 	question := strings.TrimSpace(args)
 	if question == "" {
 		if safeHasUI(ctx) {
@@ -93,7 +108,6 @@ func (s *runtimeState) cmdBtw(ctx sdk.Context, args string) error {
 		return nil
 	}
 
-	branch, _ := safeGetBranch(ctx)
 	var history []map[string]any
 	start := 0
 	if len(branch) > 12 {

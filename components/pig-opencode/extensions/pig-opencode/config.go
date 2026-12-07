@@ -2442,7 +2442,7 @@ func expandHomePath(p string) string {
 	if err != nil || home == "" {
 		return p
 	}
-	if p == "~" {
+	if p == "~" || p == "$HOME" {
 		return home
 	}
 	if strings.HasPrefix(p, "~/") || strings.HasPrefix(p, "~\\") {
