@@ -4,6 +4,7 @@ name: pig-opencode
 description: "An homage to Anomaly's OpenCode v2.4.4 on PiG v0.9.0: OpenCode's 12 default wire tools, drop-in opencode.json coexistence, Build/Plan/Explore/General agents with real child-session subagents, 47 themes, interactive keybinds, slash commands, and native D91 TUI as a single fused Go binary. Unofficial; not affiliated with Anomaly."
 release:
   version: 0.2.0
+  changelog: ./CHANGELOG.md
 build:
   extensionRealization: fused
   targets: [linux/amd64, linux/arm64, darwin/arm64, darwin/amd64, windows/amd64]
@@ -22,9 +23,15 @@ skills: []
 tools: []
 settings:
   quietStartup: true
+  tuiMode: fullscreen
+  startupNoticeStyle: framed
+  startupChangelogMode: summary
+  autocompleteStyle: modern
+  autocompleteMaxVisible: 10
+  clearOnStart: true
 strip:
   extensions: [tool-search, codemode]
-  commands: [/bug, /changelog, /clone, /compact, /copy, /debug, /export, /hotkeys, /import, /logout, /model, /name, /new, /piglet, /scoped-models, /session, /share, /thinking, /tree, /trust]
+  commands: [/bug, /changelog, /clone, /compact, /copy, /debug, /export, /hotkeys, /import, /logout, /model, /name, /new, /piglet, /quit, /resume, /scoped-models, /session, /share, /thinking, /tree, /trust]
 slots:
   frontend:
     member: ./frontend

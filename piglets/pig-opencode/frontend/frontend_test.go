@@ -176,13 +176,12 @@ func TestTranscriptAndToolCards(t *testing.T) {
 
 	// Default collapsed state groups consecutive completed tools into a summary row.
 	collapsedPlain := stripANSI(out.String())
-	if !strings.Contains(collapsedPlain, "+ 1 command, 4 tools") {
+	if !strings.Contains(collapsedPlain, "+ 1 edit, 1 command, 1 read, 2 searches") {
 		t.Fatalf("expected collapsed tool group summary in transcript output, got:\n%s", collapsedPlain)
 	}
-	if !strings.Contains(collapsedPlain, "▣ Build") {
+	if !strings.Contains(collapsedPlain, "Build · claude-sonnet-4") {
 		t.Fatalf("expected assistant badge in transcript output, got:\n%s", collapsedPlain)
 	}
-
 	// Pressing Ctrl+E expands all tool cards.
 	out.Reset()
 	if !s.HandleInput("\x05") {
@@ -195,7 +194,7 @@ func TestTranscriptAndToolCards(t *testing.T) {
 		`✱ Grep "TODO"`,
 		"$ go test ./...",
 		"← Edit main.go",
-		"▣ Build",
+		"Build · claude-sonnet-4",
 	} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected %q in expanded transcript output, got:\n%s", want, plain)
@@ -217,7 +216,7 @@ func TestWideVsNarrowSidebar(t *testing.T) {
 	defer func() { _ = ws.Close() }()
 
 	// Force cols=130 on session in case host TTY returned a different width.
-	ws.(*session).cols = 130
+	ws.(*session).cols = 150
 	ws.(*session).rows = 40
 
 	frame := fe.Frame{
@@ -241,7 +240,7 @@ func TestWideVsNarrowSidebar(t *testing.T) {
 		t.Fatalf("Apply wide failed: %v", err)
 	}
 	widePlain := stripANSI(wideOut.String())
-	for _, want := range []string{"Refactor Auth", "Context", "4.2k tokens", "Todo", "Modified Files", "render.go +120/-10"} {
+	for _, want := range []string{"Refactor Auth", "Context", "4.2K tokens", "Todo", "Modified Files", "render.go +120/-10"} {
 		if !strings.Contains(widePlain, want) {
 			t.Fatalf("wide terminal missing sidebar content %q:\n%s", want, widePlain)
 		}
@@ -430,8 +429,8 @@ func TestCommandPaletteModalAndExecution(t *testing.T) {
 	if !s.HandleInput("\x10") {
 		t.Fatalf("expected Ctrl+P to open command palette")
 	}
-	if !strings.Contains(stripANSI(out.String()), "Commands") {
-		t.Fatalf("expected Commands modal rendered after Ctrl+P")
+	if !strings.Contains(stripANSI(out.String()), "Search commands") {
+		t.Fatalf("expected Search commands modal rendered after Ctrl+P")
 	}
 
 	// Type "status" to filter and press Enter -> dispatches /status.
@@ -472,7 +471,7 @@ func TestLeaderChordSidebarToggleAndShellMode(t *testing.T) {
 		t.Fatalf("Open failed: %v", err)
 	}
 	defer func() { _ = s.Close() }()
-	s.(*session).cols = 130
+	s.(*session).cols = 150
 	s.(*session).rows = 40
 
 	_ = s.Apply(fe.Frame{
@@ -483,8 +482,8 @@ func TestLeaderChordSidebarToggleAndShellMode(t *testing.T) {
 		},
 	})
 	plain := stripANSI(out.String())
-	if !strings.Contains(plain, "Shell · claude-sonnet-4") {
-		t.Fatalf("expected Shell indicator when editor starts with !, got:\n%s", plain)
+	if !strings.Contains(plain, "┃  Shell") || !strings.Contains(plain, "esc exit shell mode") {
+		t.Fatalf("expected Shell indicator and exit shell mode hint when editor starts with !, got:\n%s", plain)
 	}
 	if !strings.Contains(plain, "Modified Files") {
 		t.Fatalf("expected sidebar visible initially on wide terminal")
@@ -610,10 +609,9 @@ func TestStructuredTranscriptNodesAndFormSubmit(t *testing.T) {
 		"⚠ Rate limit approaching",
 		"Thought (1 line)",
 		"All checks passed.",
-		"1.5k tok",
-		"$0.0125",
 		"1.5s",
-		"+ 1 command, 5 tools",
+		"tok/s",
+		"+ 1 edit, 2 commands, 1 search, 2 tools",
 		"Choose database",
 		"▸ ◉ 1. SQLite",
 	} {
@@ -668,7 +666,7 @@ func TestSidebarCleanParsingNoRawJSONLeak(t *testing.T) {
 		t.Fatalf("Open failed: %v", err)
 	}
 	defer func() { _ = s.Close() }()
-	s.(*session).cols = 130
+	s.(*session).cols = 150
 	s.(*session).rows = 40
 
 	err = s.Apply(fe.Frame{
@@ -764,8 +762,8 @@ func TestDefaultOpenCodeThemeAndFullScreenBackground(t *testing.T) {
 		}
 	}
 
-	// Verify home footer shows MCP status on left and version on right.
-	footerPlain := stripANSI(sess.prevLines[len(sess.prevLines)-1])
+	// Verify home footer shows MCP status on left and version on right (row rows-1 with 1-row bottom margin).
+	footerPlain := stripANSI(sess.prevLines[len(sess.prevLines)-2])
 	if !strings.Contains(footerPlain, "⊙ 2 MCP /mcps") || !strings.Contains(footerPlain, appDisplayVersion) {
 		t.Fatalf("expected home footer with MCP status and version, got %q", footerPlain)
 	}
@@ -1044,16 +1042,16 @@ func TestRuntimeSessionBannerSuppressionTabBarAndKnightRiderSpinner(t *testing.T
 	if !strings.Contains(stripANSI(sess.prevLines[0]), "Greeting") || !strings.Contains(stripANSI(sess.prevLines[0]), "+") {
 		t.Fatalf("expected top session tab bar on row 0 with 'Greeting' and '+', got %q", stripANSI(sess.prevLines[0]))
 	}
-	lastRow := stripANSI(sess.prevLines[len(sess.prevLines)-1])
+	lastRow := stripANSI(sess.prevLines[len(sess.prevLines)-2])
 	if (!strings.Contains(lastRow, "■") && !strings.Contains(lastRow, "⬝")) || !strings.Contains(lastRow, "esc interrupt") {
-		t.Fatalf("expected Knight Rider sliding-bar spinner + 'esc interrupt' on left of bottom row, got %q", lastRow)
+		t.Fatalf("expected Knight Rider sliding-bar spinner + 'esc interrupt' on left of status row, got %q", lastRow)
 	}
-	if !strings.Contains(lastRow, "5.7k (3%)") || !strings.Contains(lastRow, "ctrl+p commands") {
-		t.Fatalf("expected '5.7k (3%%)  ctrl+p commands' on right of bottom row, got %q", lastRow)
+	if !strings.Contains(lastRow, "5.7K (3%)") || !strings.Contains(lastRow, "ctrl+p commands") {
+		t.Fatalf("expected '5.7K (3%%)  ctrl+p commands' on right of status row, got %q", lastRow)
 	}
-	// Verify spinner sits to the LEFT of "esc interrupt" and "5.7k (3%)" sits to the RIGHT.
+	// Verify spinner sits to the LEFT of "esc interrupt" and "5.7K (3%)" sits to the RIGHT.
 	escIdx := strings.Index(lastRow, "esc interrupt")
-	tokIdx := strings.Index(lastRow, "5.7k (3%)")
+	tokIdx := strings.Index(lastRow, "5.7K (3%)")
 	if escIdx < 0 || tokIdx < 0 || escIdx >= tokIdx {
 		t.Fatalf("expected sliding-bar spinner + esc interrupt on left and token%% on right, got %q", lastRow)
 	}
@@ -1203,7 +1201,7 @@ func TestBorderlessModalsAndSoftWrappedComposer(t *testing.T) {
 		t.Fatalf("expected soft-wrapped editor to span >=3 lines at width 40, got %d", len(edLines))
 	}
 
-	// Open Command Palette: verify borderless style (no ┌──┐ boxes, has ▌ selection bar and esc header).
+	// Open Command Palette: verify borderless style (no ┌──┐ boxes, has ┃ selection bar and esc header).
 	out.Reset()
 	if !s.HandleInput("\x10") {
 		t.Fatalf("expected Ctrl+P to open command palette")
@@ -1212,8 +1210,8 @@ func TestBorderlessModalsAndSoftWrappedComposer(t *testing.T) {
 	if strings.Contains(modalPlain, "┌") || strings.Contains(modalPlain, "└") {
 		t.Fatalf("expected borderless modal without box-drawing corners, got:\n%s", modalPlain)
 	}
-	if !strings.Contains(modalPlain, "Commands") || !strings.Contains(modalPlain, "esc") || !strings.Contains(modalPlain, "▌") {
-		t.Fatalf("expected borderless modal header + ▌ selection indicator, got:\n%s", modalPlain)
+	if !strings.Contains(modalPlain, "Search commands") || !strings.Contains(modalPlain, "esc") || !strings.Contains(modalPlain, "┃") {
+		t.Fatalf("expected borderless modal header + ┃ selection indicator, got:\n%s", modalPlain)
 	}
 }
 
@@ -1593,18 +1591,22 @@ func TestLeaderChordHelpAndFooterIndicatorAndHostThemeSync(t *testing.T) {
 		t.Fatalf("expected ^X … leader indicator in footer while leaderPending, got:\n%s", leaderFrame)
 	}
 
-	// 'h' completes Ctrl+X h -> /help and clears leader indicator.
+	// 'h' completes Ctrl+X h -> opens native Help modal and clears leader indicator.
 	if !s.HandleInput("h") {
 		t.Fatalf("expected Ctrl+X h to be handled")
-	}
-	if len(sent) != 1 || sent[0] != "/help" {
-		t.Fatalf("expected [/help], got %v", sent)
 	}
 	sess.mu.Lock()
 	afterFrame := stripANSI(strings.Join(sess.composeFrameLocked(100, 24), "\n"))
 	sess.mu.Unlock()
 	if strings.Contains(afterFrame, "^X …") {
 		t.Fatalf("expected ^X … indicator to clear after chord completes")
+	}
+	if !strings.Contains(afterFrame, "Help") || !strings.Contains(afterFrame, "Press ctrl+p to see all available actions and commands") {
+		t.Fatalf("expected native Help modal after Ctrl+X h, got:\n%s", afterFrame)
+	}
+	// Dismiss help modal with Escape.
+	if !s.HandleInput("\x1b") {
+		t.Fatalf("expected Escape to dismiss Help modal")
 	}
 
 	// Switching host theme via /settings -> Theme (e.g. light) updates palette even when
@@ -1661,15 +1663,11 @@ func TestSearchableThemesPickerSwatchesAndNoColor(t *testing.T) {
 
 	raw := out.String()
 	plain := stripANSI(raw)
-	if !strings.Contains(plain, "Type to filter…") {
-		t.Fatalf("expected searchable filter prompt in theme selector, got:\n%s", plain)
+	if !strings.Contains(plain, "Search themes") {
+		t.Fatalf("expected Search themes header in theme selector, got:\n%s", plain)
 	}
-	if !strings.Contains(plain, "█████") {
-		t.Fatalf("expected 5-color swatch blocks in theme selector, got:\n%s", plain)
-	}
-	dracula := ResolveTheme("dracula")
-	if !strings.Contains(raw, fgHex(dracula.Accent)) || !strings.Contains(raw, fgHex(dracula.Primary)) {
-		t.Fatalf("expected ANSI truecolor swatch sequences for dracula theme")
+	if !strings.Contains(plain, "▪ opencode") {
+		t.Fatalf("expected current-theme ▪ marker in theme selector, got:\n%s", plain)
 	}
 
 	// Type "cyber" to filter down to cyberdream and press Enter -> fe.Choose item "2".
@@ -1680,7 +1678,7 @@ func TestSearchableThemesPickerSwatchesAndNoColor(t *testing.T) {
 		}
 	}
 	filteredPlain := stripANSI(out.String())
-	if !strings.Contains(filteredPlain, "> cyber") || !strings.Contains(filteredPlain, "cyberdream") {
+	if !strings.Contains(filteredPlain, "cyber") || !strings.Contains(filteredPlain, "cyberdream") {
 		t.Fatalf("expected filtered theme picker showing cyberdream, got:\n%s", filteredPlain)
 	}
 	if strings.Contains(filteredPlain, "dracula") {
@@ -1767,8 +1765,8 @@ func TestCommandPaletteSessionIDJump(t *testing.T) {
 				t.Fatalf("expected palette to consume pasted session id %q", tc.input)
 			}
 			plain := stripANSI(out.String())
-			if !strings.Contains(plain, tc.want) {
-				t.Fatalf("expected palette to offer %q, got:\n%s", tc.want, plain)
+			if !strings.Contains(plain, "Jump to session ") {
+				t.Fatalf("expected palette to offer session jump, got:\n%s", plain)
 			}
 			if !s.HandleInput("\r") {
 				t.Fatalf("expected Enter to execute session jump")

@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+                       ┃ /agents       Switch agent                                              ┃
+                       ┃ /auth         Connect an integration                                    ┃
+                       ┃ /btw          One-shot answer from the session's context without adding ┃
+                       ┃ /cd           Change working directory                                  ┃
+                       ┃ /clear        Clear session                                             ┃
+                       ┃ /compact      Compact session                                           ┃
+                       ┃ /connect      Connect an integration                                    ┃
+                       ┃ /continue     Switch session                                            ┃
+                       ┃ /copy         Copy last assistant message                               ┃
+                       ┃ /debug        View debug info                                           ┃
+                       ┃
+                       ┃  /
+                       ┃
+                       ┃  Build · gpt-6.1-sol · medium
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       …vate/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+  ⊙ 0 MCP /mcps                                                                           pig-opencode v0.2.0 (v2.4.4)
+

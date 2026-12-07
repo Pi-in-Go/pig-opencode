@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                                 ▄
+                                █▀▀█ ▀█▀ █▀▀▀   █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                █  █  █  █ ▀█ · █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                █▀▀▀ ▀▀▀ ▀▀▀▀   ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
+
+                       ┃
+                       ┃  echo hi
+                       ┃
+                       ┃  Shell
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /private/tmp/fleet-parity/pig-opencode/work             esc exit shell mode
+
+
+
+
+
+
+
+
+
+
+
+  ⊙ 0 MCP /mcps                                                                           pig-opencode v0.2.0 (v2.4.4)
+

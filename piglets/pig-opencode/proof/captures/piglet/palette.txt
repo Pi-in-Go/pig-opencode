@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+                                  Search commands                                  esc
+
+                                  Suggested
+                              ┃   Switch model                                ctrl+x m
+                                  Connect an integration
+                                  Open settings
+
+                                  VCS
+                                  Open diff viewer
+
+                                  System
+                                  Usage statistics
+                                  Plugins
+                                  Show release highlights
+                                  View status                                 ctrl+x s
+                                  Switch theme                                ctrl+x t
+
+
+
+
+
+
+
+
+
+
+
+  ⊙ 0 MCP /mcps                                                                           pig-opencode v0.2.0 (v2.4.4)
+

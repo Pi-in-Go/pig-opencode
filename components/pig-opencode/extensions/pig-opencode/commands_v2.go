@@ -14,38 +14,38 @@ import (
 )
 
 func (s *runtimeState) registerV2Commands(ext *sdk.Extension) {
-	ext.Command("btw", "Ask an ephemeral side question from current context without polluting the session", s.cmdBtw)
-	ext.Command("cd", "Change session working directory and reload OpenCode config", s.cmdCd)
-	ext.Command("clear", "Start a new session (alias for /new)", func(ctx sdk.Context, _ string) error {
+	ext.Command("btw", "One-shot answer from the session's context without adding to it", s.cmdBtw)
+	ext.Command("cd", "Change working directory", s.cmdCd)
+	ext.Command("clear", "Clear session", func(ctx sdk.Context, _ string) error {
 		return s.cmdNew(ctx)
 	})
-	ext.Command("connect", "Inspect or configure provider authentication", s.cmdConnect)
-	ext.Command("auth", "Inspect or configure provider authentication (alias for /connect)", s.cmdConnect)
-	ext.Command("editor", "Edit prompt text in external $VISUAL / $EDITOR", s.cmdEditor)
-	ext.Command("highlights", "Show OpenCode v2.4.4 / pig-opencode release highlights", func(ctx sdk.Context, _ string) error {
+	ext.Command("connect", "Connect an integration", s.cmdConnect)
+	ext.Command("auth", "Connect an integration", s.cmdConnect)
+	ext.Command("editor", "Open editor", s.cmdEditor)
+	ext.Command("highlights", "Show release highlights", func(ctx sdk.Context, _ string) error {
 		return s.cmdHighlights(ctx)
 	})
-	ext.Command("rename", "Rename the current session", s.cmdRename)
-	ext.Command("speed", "Toggle or set model inference speed tier (standard|fast)", s.cmdSpeed)
-	ext.Command("stats", "Show session statistics (turns, tools, modified files, tokens)", func(ctx sdk.Context, _ string) error {
+	ext.Command("rename", "Rename session", s.cmdRename)
+	ext.Command("speed", "Switch model speed", s.cmdSpeed)
+	ext.Command("stats", "Usage statistics", func(ctx sdk.Context, _ string) error {
 		return s.cmdStats(ctx)
 	})
-	ext.Command("timeline", "Browse conversation branch timeline and jump to a turn", func(ctx sdk.Context, _ string) error {
+	ext.Command("timeline", "Jump to message", func(ctx sdk.Context, _ string) error {
 		return s.cmdTimeline(ctx)
 	})
-	ext.Command("usage", "Show model context window utilization, tokens, and active tiers", func(ctx sdk.Context, _ string) error {
+	ext.Command("usage", "View usage", func(ctx sdk.Context, _ string) error {
 		return s.cmdUsage(ctx)
 	})
-	ext.Command("worktrees", "Manage git worktrees (list | create <branch> [path] | remove <path> [--force])", s.cmdWorktrees)
-	ext.Command("open", "Show current project directory info or switch to a directory", s.cmdOpen)
-	ext.Command("plugins", "List configured OpenCode plugins and fused pig-opencode components", func(ctx sdk.Context, _ string) error {
+	ext.Command("worktrees", "Manage workspaces", s.cmdWorktrees)
+	ext.Command("open", "Open session or project", s.cmdOpen)
+	ext.Command("plugins", "Plugins", func(ctx sdk.Context, _ string) error {
 		return s.cmdPlugins(ctx)
 	})
-	ext.Command("debug", "Show OpenCode diagnostic info (cwd, configs, agent, tools, model, theme, MCP, LSP)", func(ctx sdk.Context, _ string) error {
+	ext.Command("debug", "View debug info", func(ctx sdk.Context, _ string) error {
 		return s.cmdDebug(ctx)
 	})
 	ext.Command("dropin", "Show or toggle native OpenCode drop-in discovery (status | on | off [--project])", s.cmdDropIn)
-	ext.Command("background", "Background active blocking shell or subagent tasks (Ctrl+B)", func(ctx sdk.Context, _ string) error {
+	ext.Command("background", "Background active tasks", func(ctx sdk.Context, _ string) error {
 		bgShells.mu.Lock()
 		running := 0
 		for _, p := range bgShells.procs {

@@ -781,7 +781,7 @@ var builtinThemes = map[string]ThemePalette{
 		Accent:            "#a383e2",
 		Background:        "#080808",
 		BackgroundPanel:   "#141414",
-		BackgroundElement: "#181818",
+		BackgroundElement: "#202020",
 		PopupBg:           "#202020",
 		SelectionBg:       "#23344b",
 		SelectionBorder:   "#7699fe",

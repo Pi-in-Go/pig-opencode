@@ -3,6 +3,7 @@ package pigopencode
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -828,27 +829,70 @@ func stripSlashProvenanceTag(desc string) string {
 	return desc
 }
 
+var hiddenSlashAliases = map[string]bool{
+	"agent":      true,
+	"build":      true,
+	"plan":       true,
+	"background": true,
+	"details":    true,
+	"takeover":   true,
+	"dropin":     true,
+}
+
 func sortSlashAutocompleteItems(items []sdk.AutocompleteItem) []sdk.AutocompleteItem {
+	return rankSlashAutocompleteItems(items, "")
+}
+
+func rankSlashAutocompleteItems(items []sdk.AutocompleteItem, query string) []sdk.AutocompleteItem {
 	if len(items) == 0 {
 		return items
 	}
-	out := make([]sdk.AutocompleteItem, len(items))
-	for i, it := range items {
+	q := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(query), "/"))
+	out := make([]sdk.AutocompleteItem, 0, len(items))
+	for _, it := range items {
+		name := strings.ToLower(strings.TrimPrefix(it.Value, "/"))
+		if name == "" {
+			name = strings.ToLower(strings.TrimPrefix(it.Label, "/"))
+		}
+		// Hide non-upstream aliases when browsing bare `/` (still matchable when explicitly typed).
+		if hiddenSlashAliases[name] && (q == "" || !strings.HasPrefix(name, q)) {
+			continue
+		}
 		it.Description = stripSlashProvenanceTag(it.Description)
-		out[i] = it
+		out = append(out, it)
 	}
 	if len(out) <= 1 {
 		return out
 	}
+	slashKey := func(it sdk.AutocompleteItem) string {
+		k := strings.ToLower(strings.TrimPrefix(it.Value, "/"))
+		if k == "" {
+			k = strings.ToLower(strings.TrimPrefix(it.Label, "/"))
+		}
+		return k
+	}
+	// When typing a query like `/th`, if any commands match by prefix, prefer prefix matches
+	// first (matching upstream OpenCode fuzzy ranking where `/themes`, `/thinking` rank ahead of `/auth`).
+	if q != "" {
+		var prefixMatches []sdk.AutocompleteItem
+		for _, it := range out {
+			if strings.HasPrefix(slashKey(it), q) {
+				prefixMatches = append(prefixMatches, it)
+			}
+		}
+		if len(prefixMatches) > 0 {
+			sort.SliceStable(prefixMatches, func(i, j int) bool {
+				ki, kj := slashKey(prefixMatches[i]), slashKey(prefixMatches[j])
+				if ki == kj {
+					return prefixMatches[i].Value < prefixMatches[j].Value
+				}
+				return ki < kj
+			})
+			return prefixMatches
+		}
+	}
 	sort.SliceStable(out, func(i, j int) bool {
-		ki := strings.ToLower(strings.TrimPrefix(out[i].Value, "/"))
-		kj := strings.ToLower(strings.TrimPrefix(out[j].Value, "/"))
-		if ki == "" {
-			ki = strings.ToLower(strings.TrimPrefix(out[i].Label, "/"))
-		}
-		if kj == "" {
-			kj = strings.ToLower(strings.TrimPrefix(out[j].Label, "/"))
-		}
+		ki, kj := slashKey(out[i]), slashKey(out[j])
 		if ki == kj {
 			return out[i].Value < out[j].Value
 		}
@@ -856,15 +900,24 @@ func sortSlashAutocompleteItems(items []sdk.AutocompleteItem) []sdk.Autocomplete
 	})
 	return out
 }
-func isSlashCommandQuery(lines []string, cursorLine, cursorCol int) bool {
+
+func extractSlashCommandQuery(lines []string, cursorLine, cursorCol int) (string, bool) {
 	if cursorLine < 0 || cursorLine >= len(lines) {
-		return false
+		return "", false
 	}
 	line := lines[cursorLine]
 	if cursorCol >= 0 && cursorCol < len(line) {
 		line = line[:cursorCol]
 	}
-	return strings.HasPrefix(line, "/") && !strings.ContainsAny(line, " \t")
+	if strings.HasPrefix(line, "/") && !strings.ContainsAny(line, " \t") {
+		return line, true
+	}
+	return "", false
+}
+
+func isSlashCommandQuery(lines []string, cursorLine, cursorCol int) bool {
+	_, ok := extractSlashCommandQuery(lines, cursorLine, cursorCol)
+	return ok
 }
 
 func alphabeticalSlashAutocompleteFactory(_ sdk.Context, prev *sdk.AutocompleteProvider) (*sdk.AutocompleteProvider, error) {
@@ -883,10 +936,10 @@ func alphabeticalSlashAutocompleteFactory(_ sdk.Context, prev *sdk.AutocompleteP
 			if err != nil || sugg == nil {
 				return sugg, err
 			}
-			if isSlashCommandQuery(lines, cursorLine, cursorCol) {
+			if q, ok := extractSlashCommandQuery(lines, cursorLine, cursorCol); ok {
 				sugg = &sdk.AutocompleteSuggestions{
 					Prefix: sugg.Prefix,
-					Items:  sortSlashAutocompleteItems(sugg.Items),
+					Items:  rankSlashAutocompleteItems(sugg.Items, q),
 				}
 			}
 			return sugg, nil
@@ -968,8 +1021,10 @@ func (s *runtimeState) setCwd(ctx sdk.Context, rawDir string) (string, error) {
 	return abs, nil
 }
 
-// maybeAutoTitleSession derives a concise 3-5 word session title on the first
-// completed turn if the session is still unnamed (OpenCode v2.4.3 agent:title).
+// maybeAutoTitleSession generates a concise 3-5 word session title on the first
+// completed turn if the session is still unnamed (matching OpenCode v2.4.3 agent:title).
+// It uses the active model via ctx.Complete (with a short prompt and no tools) and falls
+// back to deriveSessionTitle when no model/auth is available (e.g. unit tests).
 func (s *runtimeState) maybeAutoTitleSession(ctx sdk.Context) {
 	namePtr, err := safeGetSessionName(ctx)
 	if err == nil && namePtr != nil && strings.TrimSpace(*namePtr) != "" {
@@ -989,11 +1044,82 @@ func (s *runtimeState) maybeAutoTitleSession(ctx sdk.Context) {
 	if firstPrompt == "" {
 		return
 	}
+	if generated := s.generateSessionTitleWithModel(ctx, firstPrompt); generated != "" {
+		_ = safeSetSessionName(ctx, generated)
+		return
+	}
 	title := deriveSessionTitle(firstPrompt)
 	if title == "" {
 		return
 	}
 	_ = safeSetSessionName(ctx, title)
+}
+
+func (s *runtimeState) generateSessionTitleWithModel(ctx sdk.Context, firstPrompt string) string {
+	var providerID, modelID string
+	if info, err := safeGetModelInfo(ctx); err == nil && info != nil && strings.TrimSpace(info.ID) != "" {
+		providerID = strings.TrimSpace(info.Provider)
+		modelID = strings.TrimSpace(info.ID)
+	}
+	if modelID == "" {
+		providerID = safeModelProvider(ctx)
+		modelID = safeModelID(ctx)
+	}
+	if modelID == "" {
+		return ""
+	}
+	resolvedModel := map[string]any{"provider": providerID, "id": modelID}
+	if providerID != "" {
+		if m, err := safeFindModel(ctx, providerID, modelID); err == nil && m != nil {
+			resolvedModel = m
+		}
+	}
+	var auth map[string]any
+	if rawAuth, err := safeGetModelAuthRaw(ctx, providerID, modelID); err == nil && len(rawAuth) > 0 {
+		_ = json.Unmarshal(rawAuth, &auth)
+	}
+	if len(auth) == 0 {
+		auth, _ = safeGetModelAuth(ctx, resolvedModel)
+	}
+	snippet := firstPrompt
+	if len(snippet) > 400 {
+		snippet = snippet[:400]
+	}
+	req := map[string]any{
+		"systemPrompt": "You are a title generator. Output ONLY a concise 2-5 word title (under 40 characters) summarizing the user's request. No quotes, no punctuation, no explanations, no markdown.",
+		"messages": []map[string]any{
+			{
+				"role":    "user",
+				"content": []map[string]any{{"type": "text", "text": snippet}},
+			},
+		},
+		"tools":     nil,
+		"maxTokens": 512,
+	}
+	raw, err := safeComplete(ctx, resolvedModel, req, auth)
+	if err != nil {
+		return ""
+	}
+	text, _ := extractCompletionResult(raw)
+	text = strings.TrimSpace(text)
+	if idx := strings.IndexByte(text, '\n'); idx >= 0 {
+		text = strings.TrimSpace(text[:idx])
+	}
+	text = strings.Trim(text, "`\"'.,:;!?()[]{}")
+	text = strings.TrimSpace(text)
+	if text == "" || len(text) > 50 {
+		return ""
+	}
+	return text
+}
+
+func safeGetModelAuthRaw(ctx sdk.Context, provider, id string) (raw []byte, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("host unavailable: %v", r)
+		}
+	}()
+	return ctx.GetModelAuth(provider, id)
 }
 
 // deriveSessionTitle produces a clean 3-5 word session title from the first user prompt.

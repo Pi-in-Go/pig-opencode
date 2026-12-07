@@ -1,0 +1,40 @@
+   notes.txt line count            notes.txt beta replacement    +
+
+  ┃
+  ┃  Edit notes.txt to replace beta with BETA_EDITED and confirm.
+  ┃
+
+     + 1 edit, 1 thought, 2 reads
+
+     Done. notes.txt now reads:
+
+     alpha
+     BETA_EDITED
+     gamma
+
+     Build · Big Pickle · 6.6s · 272.2 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃
+  ┃
+  ┃  Build · Big Pickle OpenCode
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /private/tmp/fleet-parity/pig-opencode/work                                              13.0K (6%)  ctrl+p commands
+

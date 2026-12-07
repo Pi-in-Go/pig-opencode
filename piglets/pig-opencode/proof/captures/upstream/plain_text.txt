@@ -1,0 +1,40 @@
+
+                                                                  ┃                                                  ┃
+                                                                  ┃  MCP server failed: aws-mcp  › Open MCP servers  ┃
+                                                                  ┃                                                  ┃
+                                                                  ┃  Run /mcps to view details.                      ┃
+                                                                  ┃                                                  ┃
+
+
+
+
+
+
+
+
+                                                                          ▄
+                                         █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                         █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                         ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                                                /update to install v2.4.5
+
+                       ┃
+                       ┃  hello world from parity test
+                       ┃
+                       ┃  Build · Big Pickle OpenCode
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+  ⊙ 1 MCP failed /mcps  ⊙ 2 plugins failed /plugins                                                              2.4.3
+

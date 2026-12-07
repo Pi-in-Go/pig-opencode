@@ -13,10 +13,9 @@ import (
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
-// OpenCodeThemes lists all 47 upstream OpenCode v2.4.4 themes (plus "opencode" alias for oc-2).
+// OpenCodeThemes lists all upstream OpenCode v2.4.4 themes in alphabetical order
+// so the themes picker scrolls to the active theme (`opencode`) in the middle of the list.
 var OpenCodeThemes = []string{
-	"opencode",
-	"oc-2",
 	"alabaster",
 	"amoled",
 	"aura",
@@ -45,8 +44,10 @@ var OpenCodeThemes = []string{
 	"monokai",
 	"nightowl",
 	"nord",
+	"oc-2",
 	"one-dark",
 	"onedarkpro",
+	"opencode",
 	"orng",
 	"osaka-jade",
 	"oxocarbon",
@@ -144,59 +145,60 @@ func (s *runtimeState) openCommandPalette(ctx sdk.Context) error {
 }
 
 func (s *runtimeState) registerCommands(ext *sdk.Extension) {
-	ext.Command("agents", "Switch active OpenCode agent (build, plan, or custom primary agent)", s.cmdAgents)
-	ext.Command("agent", "Switch active OpenCode agent (alias for /agents)", s.cmdAgents)
+	ext.Command("agents", "Switch agent", s.cmdAgents)
+	ext.Command("agent", "Switch agent", s.cmdAgents)
 
-	ext.Command("build", "Switch to build mode (default agent)", func(ctx sdk.Context, _ string) error {
+	ext.Command("build", "Switch to build mode", func(ctx sdk.Context, _ string) error {
 		s.setAgent(ctx, "build")
 		ctx.Notify("Switched to build mode", "info")
 		return nil
 	})
 
-	ext.Command("plan", "Switch to plan mode (read-only)", func(ctx sdk.Context, _ string) error {
+	ext.Command("plan", "Switch to plan mode", func(ctx sdk.Context, _ string) error {
 		s.setAgent(ctx, "plan")
 		ctx.Notify("Switched to plan mode (read-only)", "info")
 		return nil
 	})
 
-	ext.Command("themes", "Switch OpenCode theme (48 built-in themes)", s.cmdThemes)
-	ext.Command("models", "List or switch available models", s.cmdModels)
-	ext.Command("mcps", "List configured and registered MCP servers", func(ctx sdk.Context, _ string) error {
+	ext.Command("themes", "Switch theme", s.cmdThemes)
+	ext.Command("models", "Switch model", s.cmdModels)
+	ext.Command("mcps", "MCP servers", func(ctx sdk.Context, _ string) error {
 		return s.cmdMCPs(ctx)
 	})
-	ext.Command("status", "Show OpenCode status (agent, model, config, skills, MCP, modified files)", func(ctx sdk.Context, _ string) error {
+	ext.Command("status", "View status", func(ctx sdk.Context, _ string) error {
 		return s.cmdStatus(ctx)
 	})
-	ext.Command("sessions", "List or switch OpenCode sessions (optionally jump by session ID)", s.cmdSessions)
-	ext.Command("resume", "Jump to an OpenCode session by ID or pick from saved sessions", s.cmdSessions)
-	ext.Command("takeover", "Discover and take over an upstream OpenCode session without modifying the original", s.cmdTakeover)
-	ext.Command("new", "Start a new OpenCode session", func(ctx sdk.Context, _ string) error {
+	ext.Command("sessions", "Switch session", s.cmdSessions)
+	ext.Command("resume", "Switch session", s.cmdSessions)
+	ext.Command("continue", "Switch session", s.cmdSessions)
+	ext.Command("takeover", "Take over an upstream OpenCode session", s.cmdTakeover)
+	ext.Command("new", "New session", func(ctx sdk.Context, _ string) error {
 		return s.cmdNew(ctx)
 	})
-	ext.Command("compact", "Compact the current session context", func(ctx sdk.Context, _ string) error {
+	ext.Command("compact", "Compact session", func(ctx sdk.Context, _ string) error {
 		return s.cmdCompact(ctx)
 	})
-	ext.Command("find", "Search conversation messages in the current session", s.cmdFind)
-	ext.Command("thinking", "Show, cycle, or set thinking/reasoning level", s.cmdThinking)
-	ext.Command("variants", "Show, cycle, or set reasoning variant (alias for /thinking)", s.cmdThinking)
-	ext.Command("undo", "Revert the last turn's file edits and conversation branch", func(ctx sdk.Context, _ string) error {
+	ext.Command("find", "Find in session", s.cmdFind)
+	ext.Command("thinking", "Switch model variant", s.cmdThinking)
+	ext.Command("variants", "Switch model variant", s.cmdThinking)
+	ext.Command("undo", "Undo previous message", func(ctx sdk.Context, _ string) error {
 		return s.cmdUndo(ctx)
 	})
-	ext.Command("redo", "Restore the last undone turn's file edits and conversation branch", func(ctx sdk.Context, _ string) error {
+	ext.Command("redo", "Redo", func(ctx sdk.Context, _ string) error {
 		return s.cmdRedo(ctx)
 	})
-	ext.Command("copy", "Copy the last assistant response to the clipboard", func(ctx sdk.Context, _ string) error {
+	ext.Command("copy", "Copy last assistant message", func(ctx sdk.Context, _ string) error {
 		return s.cmdCopy(ctx)
 	})
-	ext.Command("export", "Export the current session transcript to Markdown", s.cmdExport)
-	ext.Command("diff", "Show git diff of modified files", func(ctx sdk.Context, _ string) error {
+	ext.Command("export", "Export session transcript", s.cmdExport)
+	ext.Command("diff", "Open diff viewer", func(ctx sdk.Context, _ string) error {
 		return s.cmdDiff(ctx)
 	})
-	ext.Command("skills", "List discovered OpenCode skills", func(ctx sdk.Context, _ string) error {
+	ext.Command("skills", "Skills", func(ctx sdk.Context, _ string) error {
 		return s.cmdSkills(ctx)
 	})
 
-	ext.Command("init", "Generate an AGENTS.md file for this repository", func(ctx sdk.Context, _ string) error {
+	ext.Command("init", "Create/update AGENTS.md", func(ctx sdk.Context, _ string) error {
 		prompt := strings.Join([]string{
 			"Analyze this repository thoroughly and create a concise, accurate AGENTS.md at the workspace root.",
 			"Include:",
@@ -209,7 +211,7 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 		return ctx.SendUserMessage(prompt, "")
 	})
 
-	ext.Command("review", "Review recent changes in the repository", func(ctx sdk.Context, args string) error {
+	ext.Command("review", "Review changes [commit|branch|pr]", func(ctx sdk.Context, args string) error {
 		target := strings.TrimSpace(args)
 		prompt := "Review the current uncommitted git diff (`git status` and `git diff`) for correctness bugs, regressions, edge cases, security issues, and maintainability. Cite exact `file_path:line_number` references for each finding."
 		if target != "" {
@@ -218,7 +220,7 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 		return ctx.SendUserMessage(prompt, "")
 	})
 
-	ext.Command("details", "Toggle tool output details expansion", func(ctx sdk.Context, _ string) error {
+	ext.Command("details", "Toggle tool output details", func(ctx sdk.Context, _ string) error {
 		expanded, err := ctx.GetToolsExpanded()
 		if err != nil {
 			ctx.Notify(fmt.Sprintf("Failed to toggle details: %v", err), "warning")
@@ -233,7 +235,7 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 		return nil
 	})
 
-	ext.Command("help", "Show OpenCode slash commands", func(ctx sdk.Context, _ string) error {
+	ext.Command("help", "Help", func(ctx sdk.Context, _ string) error {
 		return s.cmdHelp(ctx)
 	})
 
@@ -241,8 +243,9 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 		ctx.Shutdown()
 		return nil
 	}
-	ext.Command("exit", "Exit OpenCode", exitFn)
-	ext.Command("q", "Exit OpenCode", exitFn)
+	ext.Command("exit", "Exit the app", exitFn)
+	ext.Command("quit", "Exit the app", exitFn)
+	ext.Command("q", "Exit the app", exitFn)
 }
 
 func (s *runtimeState) cmdAgents(ctx sdk.Context, args string) error {

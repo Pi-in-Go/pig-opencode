@@ -34,7 +34,7 @@ import (
 
 const (
 	appDisplayVersion = "pig-opencode v0.2.0 (v2.4.4)"
-	sidebarMinCols    = 120
+	sidebarMinCols    = 140
 	sidebarWidth      = 38
 )
 
@@ -113,46 +113,52 @@ type treeNode struct {
 }
 
 type paletteItem struct {
+	Category    string
+	Title       string
 	Command     string
+	Shortcut    string
 	Description string
 }
 
 var defaultPaletteItems = []paletteItem{
-	{Command: "/agents", Description: "Switch or inspect active agent"},
-	{Command: "/build", Description: "Switch to Build agent"},
-	{Command: "/plan", Description: "Switch to Plan agent"},
-	{Command: "/themes", Description: "Change OpenCode color theme"},
-	{Command: "/models", Description: "Select model and provider"},
-	{Command: "/status", Description: "Show session status and diagnostics"},
-	{Command: "/diff", Description: "Inspect modified files diff"},
-	{Command: "/undo", Description: "Undo last agent turn"},
-	{Command: "/redo", Description: "Redo previously undone turn"},
-	{Command: "/copy", Description: "Copy last assistant response"},
-	{Command: "/export", Description: "Export session transcript"},
-	{Command: "/find", Description: "Search session history"},
-	{Command: "/sessions", Description: "Browse or switch sessions"},
-	{Command: "/new", Description: "Start a new session"},
-	{Command: "/compact", Description: "Compact conversation context"},
-	{Command: "/mcps", Description: "Manage MCP servers"},
-	{Command: "/skills", Description: "List available skills"},
-	{Command: "/thinking", Description: "Cycle thinking effort level"},
-	{Command: "/btw", Description: "Ask a side question without polluting context"},
-	{Command: "/cd", Description: "Change working directory"},
-	{Command: "/clear", Description: "Clear current session view"},
-	{Command: "/connect", Description: "Connect an AI provider"},
-	{Command: "/editor", Description: "Open prompt in external editor"},
-	{Command: "/highlights", Description: "Toggle syntax highlights"},
-	{Command: "/open", Description: "Open file or workspace item"},
-	{Command: "/plugins", Description: "Manage installed plugins"},
-	{Command: "/rename", Description: "Rename current session"},
-	{Command: "/speed", Description: "Toggle fast / speed mode"},
-	{Command: "/stats", Description: "Show session token and cost statistics"},
-	{Command: "/timeline", Description: "Jump to a turn in the session timeline"},
-	{Command: "/usage", Description: "Show token and billing usage"},
-	{Command: "/worktrees", Description: "Manage git worktrees"},
-	{Command: "/debug", Description: "Show debug diagnostics"},
-	{Command: "/help", Description: "Show available commands and shortcuts"},
-	{Command: "/exit", Description: "Exit OpenCode session"},
+	// Suggested
+	{Category: "Suggested", Title: "Switch model", Command: "/models", Shortcut: "ctrl+x m", Description: "Switch model"},
+	{Category: "Suggested", Title: "Connect an integration", Command: "/connect", Description: "Connect an integration"},
+	{Category: "Suggested", Title: "Open settings", Command: "/settings", Description: "Open settings"},
+	// VCS
+	{Category: "VCS", Title: "Open diff viewer", Command: "/diff", Description: "Open diff viewer"},
+	// System
+	{Category: "System", Title: "Usage statistics", Command: "/stats", Description: "Usage statistics"},
+	{Category: "System", Title: "Plugins", Command: "/plugins", Description: "Plugins"},
+	{Category: "System", Title: "Show release highlights", Command: "/highlights", Description: "Show release highlights"},
+	{Category: "System", Title: "View status", Command: "/status", Shortcut: "ctrl+x s", Description: "View status"},
+	{Category: "System", Title: "Switch theme", Command: "/themes", Shortcut: "ctrl+x t", Description: "Switch theme"},
+	{Category: "System", Title: "View debug info", Command: "/debug", Description: "View debug info"},
+	{Category: "System", Title: "Help", Command: "/help", Shortcut: "ctrl+x h", Description: "Help"},
+	{Category: "System", Title: "Exit the app", Command: "/exit", Description: "Exit the app"},
+	// Agent
+	{Category: "Agent", Title: "Switch agent", Command: "/agents", Shortcut: "ctrl+x a", Description: "Switch agent"},
+	{Category: "Agent", Title: "View usage", Command: "/usage", Description: "View usage"},
+	{Category: "Agent", Title: "MCP servers", Command: "/mcps", Description: "MCP servers"},
+	{Category: "Agent", Title: "Switch model variant", Command: "/thinking", Shortcut: "ctrl+t", Description: "Switch model variant"},
+	{Category: "Agent", Title: "Switch model speed", Command: "/speed", Description: "Switch model speed"},
+	{Category: "Agent", Title: "Skills", Command: "/skills", Description: "Skills"},
+	// Session
+	{Category: "Session", Title: "New session", Command: "/new", Shortcut: "ctrl+x n", Description: "New session"},
+	{Category: "Session", Title: "Switch session", Command: "/sessions", Shortcut: "ctrl+x l", Description: "Switch session"},
+	{Category: "Session", Title: "Compact session", Command: "/compact", Shortcut: "ctrl+x c", Description: "Compact session"},
+	{Category: "Session", Title: "Undo previous message", Command: "/undo", Shortcut: "ctrl+x u", Description: "Undo previous message"},
+	{Category: "Session", Title: "Redo", Command: "/redo", Shortcut: "ctrl+x r", Description: "Redo"},
+	{Category: "Session", Title: "Copy last assistant message", Command: "/copy", Shortcut: "ctrl+x y", Description: "Copy last assistant message"},
+	{Category: "Session", Title: "Export session transcript", Command: "/export", Shortcut: "ctrl+x x", Description: "Export session transcript"},
+	{Category: "Session", Title: "Find in session", Command: "/find", Shortcut: "ctrl+x f", Description: "Find in session"},
+	{Category: "Session", Title: "Jump to message", Command: "/timeline", Shortcut: "ctrl+x g", Description: "Jump to message"},
+	{Category: "Session", Title: "Open editor", Command: "/editor", Shortcut: "ctrl+x e", Description: "Open editor"},
+	{Category: "Session", Title: "Rename session", Command: "/rename", Description: "Rename session"},
+	{Category: "Session", Title: "Change working directory", Command: "/cd", Description: "Change working directory"},
+	{Category: "Session", Title: "Open session or project", Command: "/open", Description: "Open session or project"},
+	{Category: "Session", Title: "Manage workspaces", Command: "/worktrees", Description: "Manage workspaces"},
+	{Category: "Session", Title: "Clear session", Command: "/clear", Description: "Clear session"},
 }
 
 type formState struct {
@@ -200,22 +206,36 @@ type session struct {
 	scrollOffset    int
 	maxScroll       int
 
-	paletteOpen  bool
-	paletteQuery string
-	paletteIdx   int
-
+	paletteOpen       bool
+	paletteQuery      string
+	paletteIdx        int
+	helpOpen          bool
 	themeFilterNodeID string
 	themeFilterQuery  string
 	themeFilterIdx    int
 	form              formState
+
+	// Hardware cursor state (0-based row, col) computed during composeFrameLocked.
+	hwCursorRow int
+	hwCursorCol int
+	hwCursorOK  bool
 }
 
-// Compile-time checks for D91 StructuredTranscriptSession and ScreenSession.
+// Compile-time checks for D91 StructuredTranscriptSession, ScreenSession, and HardwareCursorSession.
 var (
 	_ fe.StructuredTranscriptSession = (*session)(nil)
 	_ fe.ScreenSession               = (*session)(nil)
+	_ fe.HardwareCursorSession       = (*session)(nil)
 )
 
+func (s *session) HardwareCursor() (row, col int, ok bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.suspended || !s.hwCursorOK {
+		return 0, 0, false
+	}
+	return s.hwCursorRow, s.hwCursorCol, true
+}
 func (s *session) Screen() (fe.Screen, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -339,19 +359,35 @@ func (s *session) HandleInput(data string) bool {
 		return false
 	}
 
-	// 1. Command Palette modal (Ctrl+P).
+	// 1. Help modal (/help or Ctrl+X h).
+	if s.helpOpen {
+		if tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Enter) || data == "\n" || tui.MatchesKey(data, tui.Key.Ctrl("c")) {
+			s.helpOpen = false
+			_ = s.paintLocked()
+		}
+		s.mu.Unlock()
+		return true
+	}
+
+	// 1b. Command Palette modal (Ctrl+P).
 	if s.paletteOpen {
 		handled, sendCmd := s.handlePaletteInputLocked(data)
 		if handled {
 			_ = s.paintLocked()
 		}
 		s.mu.Unlock()
+		if sendCmd == "/help" {
+			s.mu.Lock()
+			s.helpOpen = true
+			_ = s.paintLocked()
+			s.mu.Unlock()
+			return true
+		}
 		if sendCmd != "" && s.env.Send != nil {
 			s.env.Send(sendCmd)
 		}
 		return handled
 	}
-
 	// 2. Active inline FormCard in RegionMain.
 	if card, ok := s.findFormCardLocked(); ok {
 		handled, submit := s.handleFormCardInputLocked(card, data)
@@ -401,7 +437,9 @@ func (s *session) HandleInput(data string) bool {
 		case "g":
 			sendCmd = "/timeline"
 		case "h":
-			sendCmd = "/help"
+			s.helpOpen = true
+			_ = s.paintLocked()
+			repainted = true
 		case "l":
 			sendCmd = "/sessions"
 		case "m":
@@ -526,7 +564,35 @@ func (s *session) HandleInput(data string) bool {
 		return true
 	}
 
-	// 7. Shift+Tab (always) or bare Tab (ONLY when editor is empty and no autocomplete dock is visible).
+	// 7. Escape while in shell mode (editor starts with `!`): exit shell mode by clearing leading `!`.
+	if tui.MatchesKey(data, tui.Key.Escape) {
+		if ed, hasEd := s.findEditorLocked(); hasEd && strings.HasPrefix(ed.Text, "!") {
+			edLen := utf16Len(ed.Text)
+			rest := ed.Text[1:]
+			s.mu.Unlock()
+			if s.env.Edit != nil {
+				s.env.Edit(fe.Edit{From: 0, To: edLen, Text: rest, Cursor: utf16Len(rest), Len: edLen})
+			}
+			return true
+		}
+	}
+
+	// 8. Enter on `/help` opens the native Help modal (matching OpenCode v2.4.3 DialogHelp)
+	// without adding a transcript turn.
+	if tui.MatchesKey(data, tui.Key.Enter) || data == "\n" {
+		if ed, hasEd := s.findEditorLocked(); hasEd && strings.TrimSpace(ed.Text) == "/help" {
+			edLen := utf16Len(ed.Text)
+			s.helpOpen = true
+			_ = s.paintLocked()
+			s.mu.Unlock()
+			if s.env.Edit != nil {
+				s.env.Edit(fe.Edit{From: 0, To: edLen, Text: "", Cursor: 0, Len: edLen})
+			}
+			return true
+		}
+	}
+
+	// 9. Shift+Tab (always) or bare Tab (ONLY when editor is empty and no autocomplete dock is visible).
 	isShiftTab := tui.MatchesKey(data, tui.Key.Shift(tui.Key.Tab))
 	isBareTab := tui.MatchesKey(data, tui.Key.Tab)
 	if isShiftTab || isBareTab {
@@ -642,10 +708,20 @@ func (s *session) handleThemeSelectorInputLocked(selID string, sel fe.Selector, 
 		s.themeFilterNodeID = selID
 		s.themeFilterQuery = ""
 		s.themeFilterIdx = 0
+		matchedCurrent := false
 		for i, it := range sel.Items {
-			if it.ID == sel.Selected {
+			if strings.EqualFold(strings.TrimSpace(it.Label), s.theme.Name) {
 				s.themeFilterIdx = i
+				matchedCurrent = true
 				break
+			}
+		}
+		if !matchedCurrent {
+			for i, it := range sel.Items {
+				if it.ID == sel.Selected {
+					s.themeFilterIdx = i
+					break
+				}
 			}
 		}
 	}
@@ -785,12 +861,17 @@ func (s *session) filteredPaletteItemsLocked() []paletteItem {
 	out := make([]paletteItem, 0, len(defaultPaletteItems)+1)
 	if sessID, ok := extractSessionJumpID(raw); ok {
 		out = append(out, paletteItem{
+			Category:    "Session",
+			Title:       "Jump to session " + sessID,
 			Command:     "/resume " + sessID,
 			Description: "Jump to session " + sessID,
 		})
 	}
 	for _, it := range defaultPaletteItems {
-		if strings.Contains(strings.ToLower(it.Command), q) || strings.Contains(strings.ToLower(it.Description), q) {
+		if strings.Contains(strings.ToLower(it.Title), q) ||
+			strings.Contains(strings.ToLower(it.Command), q) ||
+			strings.Contains(strings.ToLower(it.Category), q) ||
+			strings.Contains(strings.ToLower(it.Description), q) {
 			out = append(out, it)
 		}
 	}
@@ -1422,10 +1503,14 @@ func (s *session) paintLocked() error {
 			b.WriteString(line)
 		}
 	}
-
-	// Keep cursor cleanly tucked on final row while rendering inverse-video
-	// editor cursor inline inside the prompt box, and re-enable autowrap.
-	b.WriteString("\x1b[?7h\x1b[?25l\x1b[?2026l")
+	// Re-enable autowrap and end DEC 2026 synchronized update.
+	// Hardware cursor placement is performed by PiG via HardwareCursorSession after Apply,
+	// and also emitted inline here for standalone paints (e.g. HandleInput modal updates).
+	if s.hwCursorOK {
+		fmt.Fprintf(&b, "\x1b[%d;%dH\x1b[?7h\x1b[?25h\x1b[?2026l", s.hwCursorRow+1, s.hwCursorCol+1)
+	} else {
+		b.WriteString("\x1b[?7h\x1b[?25l\x1b[?2026l")
+	}
 	s.prevLines = append(s.prevLines[:0], painted...)
 	s.prevWidth = cols
 	s.prevHeight = rows

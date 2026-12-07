@@ -1,0 +1,40 @@
+
+                                                                  ┃                                                  ┃
+                                                                  ┃  MCP server failed: aws-mcp  › Open MCP servers  ┃
+                                                                  ┃                                                  ┃
+                                                                  ┃  Run /mcps to view details.                      ┃
+                                                                  ┃                                                  ┃
+
+
+
+
+
+
+
+
+                                                                          ▄
+                                         █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                         █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                         ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                                                /update to install v2.4.5
+
+                       ┃
+                       ┃  echo hi
+                       ┃
+                       ┃  Shell
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /private/tmp/fleet-parity/pig-opencode/work             esc exit shell mode
+
+
+
+
+
+
+
+
+
+
+
+  ⊙ 1 MCP failed /mcps  ⊙ 2 plugins failed /plugins                                                              2.4.3
+
