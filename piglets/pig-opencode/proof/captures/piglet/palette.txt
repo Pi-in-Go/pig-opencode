@@ -23,8 +23,8 @@
                        ┃  Ask     Usage statistics
                        ┃          Plugins
                        ┃  Buil    Show release highlights
-                       ╹▀▀▀▀▀▀    View status                                 ctrl+x s    ▀▀▀▀▀▀▀▀
-                       /…/p…/t    Switch theme                                ctrl+x t    commands
+                       ╹▀▀▀▀▀▀    Open settings                                           ▀▀▀▀▀▀▀▀
+                       /…/n7y2    View status                                 ctrl+x s    commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                                                  0.2.0
+                                                                                                                 0.2.0
 

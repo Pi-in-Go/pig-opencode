@@ -1,12 +1,12 @@
 
-                                                          ┃                                                          ┃
-                                                          ┃  2 plugins failed                        › Open plugins  ┃
-                                                          ┃                                                          ┃
-                                                          ┃  ~/.config/opencode/plugins/xxx-chrome-       ┃
-                                                          ┃  devtools-xxx.js, ~/.config/opencode/         ┃
-                                                          ┃  plugins/xxx-gh-xxx.js                                   ┃
-                                                          ┃  Run /plugins to view details.                           ┃
-                                                          ┃                                                          ┃
+
+
+
+
+
+
+
+
 
 
                     Search sessions in work                                                      esc
@@ -20,11 +20,11 @@
                                                 /update to install v2.4.5
 
                        ┃
-                       ┃  Ask anything… "Fix broken tests"
+                       ┃  Ask anything… "Fix a TODO in the codebase"
                        ┃
                        ┃  Build · Big Pickle OpenCode
                        ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       /…/fle…/pig-opencode/cap-OcDialogs2/work  shift+tab agents  ctrl+p commands
+                       /…/n7…/T/oc-proof-upstream-h9zpz0b5/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+                                                                                                                 2.4.3
 

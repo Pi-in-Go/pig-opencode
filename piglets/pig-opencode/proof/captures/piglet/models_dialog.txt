@@ -9,26 +9,24 @@
 
 
 
-                                  Search models                                    esc
+                                  Connect an integration                           esc
 
-                                  gpt-5.3-codex
-                                  gpt-5.4-nano
-                                  gpt-5.6-luna
-                                  gpt-5.6-sol
-                                  gpt-6-astra
-                                  gpt-6-luna
-                                  gpt-6-sol
-                              ┃ ▪ gpt-6.1-sol
-                       ┃          gpt-6.1-terra
-                       ┃  Ask     gpt-6.2-astra
-                       ┃          gpt-6.2-sol
-                       ┃  Buil    grok-4.5
-                       ╹▀▀▀▀▀▀    grok-4.6                                                ▀▀▀▀▀▀▀▀
-                       /…/p…/t    grok-4.7                                                commands
+                                  Search
 
-
-                                  connect provider ctrl+a              favorite ctrl+f
-
+                                  Popular
+                              ┃   OpenCode
+                                  OpenAI
+                                  Anthropic
+                                  Claude Agent
+                                  GitHub Copilot
+                       ┃          Google
+                       ┃  Ask
+                       ┃          Services
+                       ┃  Buil    302.AI
+                       ╹▀▀▀▀▀▀    50X                                                     ▀▀▀▀▀▀▀▀
+                       /…/n7y2    Abacus                                                  commands
+                                  AbliteratedLLM
+                                  abliteration.ai
 
 
 
@@ -36,5 +34,7 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                                                  0.2.0
+
+
+                                                                                                                 0.2.0
 

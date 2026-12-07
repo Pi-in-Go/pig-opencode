@@ -1,12 +1,12 @@
-   notes.txt line c   notes.txt beta r   Replace beta in    Exact FIND_TARGE   TIMELINE_OK repl + New session
-                                                          ┃                                                          ┃
-                                                          ┃  2 plugins failed                        › Open plugins  ┃
-                                                          ┃                                                          ┃
-                                                          ┃  ~/.config/opencode/plugins/xxx-chrome-       ┃
-                                                          ┃  devtools-xxx.js, ~/.config/opencode/         ┃
-                                                          ┃  plugins/xxx-gh-xxx.js                                   ┃
-                                                          ┃  Run /plugins to view details.                           ┃
-                                                          ┃                                                          ┃
+
+
+
+
+
+
+
+
+
 
 
 
@@ -24,7 +24,7 @@
                        ┃
                        ┃  Build · Big Pickle OpenCode
                        ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
+                       /…/n7…/T/oc-proof-upstream-f6ikrek_/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+                                                                                                                 2.4.3
 

@@ -1,40 +1,40 @@
-   TIMELINE_OK exact reply         Exact SWITCH_OK response        notes.txt beta replacement    +
+   Stub Session Title            +
+     BETA
+                                                              All · Base not reported                               0/0
+     ┌─────────────────────────┬─────────────────────────┐
+     │ Step                    │ Status                  │    No changes to show
+     ├─────────────────────────┼─────────────────────────┤
+     │ Edit                    │ done                    │
+     ├─────────────────────────┼─────────────────────────┤
+     │ Shell                   │ ok                      │
+     └─────────────────────────┴─────────────────────────┘
 
-  ┃                                                           All · Base not reported                               0/0
-  ┃  Edit notes.txt to replace beta with BETA_DIFF and
-  ┃  confirm.                                                 No changes to show
-  ┃
+     Build · Stub Model · 385ms · 11538.5 tok/s
 
-     + 1 edit, 1 thought, 2 reads
+     ↳ Explore finished · Check repo
 
-     Done. notes.txt now reads:
+     Summary
+
+     - Updated notes.txt (beta -> BETA)
+     - Ran echo STUB_SHELL_OK
 
      alpha
-     BETA_DIFF
-     gamma
+     BETA
 
-     Build · Big Pickle · 8.2s · 198.9 tok/s
+     ┌─────────────────────────┬─────────────────────────┐
+     │ Step                    │ Status                  │
+     ├─────────────────────────┼─────────────────────────┤
+     │ Edit                    │ done                    │
+     ├─────────────────────────┼─────────────────────────┤
+     │ Shell                   │ ok                      │
+     └─────────────────────────┴─────────────────────────┘
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+     Build · Stub Model · 11ms · 22500.0 tok/s
 
   ┃
   ┃
   ┃
-  ┃  Build · Big Pickle OpenCode
+  ┃  Build · Stub Model Stub
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/pig…/cap-OcSession2/work  13.1K (7%)  ctrl+p commands    ctrl+x ← focus prompt                           ? see all
+  /…/oc-proof-upstream-82…/work  165 (0%)  ctrl+p commands    ctrl+x ← focus prompt                           ? see all
 

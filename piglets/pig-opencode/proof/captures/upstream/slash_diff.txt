@@ -1,12 +1,12 @@
   All · Base not reported                                                                                          0/0 ?
-                                                          ┃                                                          ┃
-                                                          ┃  2 plugins failed                        › Open plugins  ┃
-  No changes to show                                      ┃                                                          ┃
-                                                          ┃  ~/.config/opencode/plugins/xxx-chrome-       ┃
-                                                          ┃  devtools-xxx.js, ~/.config/opencode/         ┃
-                                                          ┃  plugins/xxx-gh-xxx.js                                   ┃
-                                                          ┃  Run /plugins to view details.                           ┃
-                                                          ┃                                                          ┃
+
+
+  No changes to show
+
+
+
+
+
 
 
 

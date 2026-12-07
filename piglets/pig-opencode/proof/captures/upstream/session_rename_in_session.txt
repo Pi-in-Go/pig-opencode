@@ -1,4 +1,4 @@
-   TIMELINE_OK reply check       + New session
+
 
 
 
@@ -24,7 +24,7 @@
                        ┃
                        ┃  Build · Big Pickle OpenCode
                        ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       /…/fle…/pig-opencode/cap-OcDialogs2/work  shift+tab agents  ctrl+p commands
+                       /…/n7…/T/oc-proof-upstream-netnsnjd/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+                                                                                                                 2.4.3
 

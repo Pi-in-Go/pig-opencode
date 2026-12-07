@@ -1,12 +1,12 @@
 
-                                                          ┃                                                          ┃
-                                                          ┃  2 plugins failed                        › Open plugins  ┃
-                                                          ┃                                                          ┃
-                                                          ┃  ~/.config/opencode/plugins/xxx-chrome-       ┃
-                                                          ┃  devtools-xxx.js, ~/.config/opencode/         ┃
-                                                          ┃  plugins/xxx-gh-xxx.js                                   ┃
-                                                          ┃  Run /plugins to view details.                           ┃
-                                                          ┃                                                          ┃
+
+
+
+
+
+
+
+
 
 
                                   Connect an integration                           esc
@@ -24,7 +24,7 @@
                        ┃          Services
                        ┃  Buil    302.AI
                        ╹▀▀▀▀▀▀    50X                                                     ▀▀▀▀▀▀▀▀
-                       /…/fle…    Abacus                                                  commands
+                       /…/n7…/    Abacus                                                  commands
                                   AbliteratedLLM
                                   abliteration.ai
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+                                                                                                                 2.4.3
 

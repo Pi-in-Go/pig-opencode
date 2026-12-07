@@ -1,40 +1,40 @@
-   Exact Response Request          +
-                                                                        ┃ Switched to plan mode (read-only)          ┃
-  ┃
-  ┃  Reply with exactly: SWITCH_OK
-  ┃
 
-     SWITCH_OK
+                                                          ┃                                                          ┃
+                                                          ┃  No API key found for the selected model.             x  ┃
+                                                          ┃                                                          ┃
+                                                          ┃  Use /login to log into a provider via OAuth or API      ┃
+                                                          ┃  key. See:                                               ┃
+                                                          ┃    /var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/oc-  ┃
+                                                          ┃  proof-piglet-wn73olyo/home/.config/pig/docs/bundle-     ┃
+                                                          ┃  7d3a2ff04578567d/providers.md                           ┃
+                                                          ┃    /var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/oc-  ┃
+                                                          ┃  proof-piglet-wn73olyo/home/.config/pig/docs/bundle-     ┃
+                                                          ┃  7d3a2ff04578567d/models.md                              ┃
+                                                          ┃                                                          ┃
 
-     Plan · gpt-6.1-sol · 3.0s · 2.3 tok/s
+                                                                                 ▄
+                                █▀▀█ ▀█▀ █▀▀▀   █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                █  █  █  █ ▀█ · █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                █▀▀▀ ▀▀▀ ▀▀▀▀   ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
 
-  ┃ ℹ Switched to plan mode (read-only)
+                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
 
-     Switched agent from Build to Plan
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Plan · unknown
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/n7y2…/T/oc-proof-piglet-wn73olyo/work  shift+tab agents  ctrl+p commands
 
 
 
 
-  ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
-  ┃
-  ┃  Plan · gpt-6.1-sol · medium
-  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
+
+
+
+
+
+
+
+                                                                                                                 0.2.0
 

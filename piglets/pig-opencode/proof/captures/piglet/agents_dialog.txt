@@ -1,4 +1,3 @@
-/agents
 
 
 
@@ -10,6 +9,22 @@
 
 
 
+                                  Search agents                                    esc
+
+                              ┃ ▪ build The default agent. Executes tools based on con
+                                  plan Read-only agent for exploring the codebase and
+
+                                █  █  █  █ ▀█ · █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                █▀▀▀ ▀▀▀ ▀▀▀▀   ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · unknown
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/n7y2…/T/oc-proof-piglet-1qzxafys/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -21,20 +36,5 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                                                                                                                 0.2.0
 

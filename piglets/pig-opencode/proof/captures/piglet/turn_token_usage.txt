@@ -1,13 +1,13 @@
-   Exact Token Reply          +
+ ▗ New session             +
 
   ┃
   ┃  Reply with exactly: TOKENS_OK
   ┃
 
-     TOKENS_OK
+     ▗ 1 command, 1 edit, 1 read, 1 tool
 
-     Build · gpt-6.1-sol · 1.9s · 3.6 tok/s
-     + Tokens: 1 step · latest: 21 new · 3,472 cached · 3,493 total
+
+
 
 
 
@@ -32,9 +32,9 @@
 
 
   ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
   ┃
-  ┃  Build · gpt-6.1-sol · medium
+  ┃
+  ┃  Build · Stub Model · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
+   ⬝⬝⬝⬝⬝⬝⬝⬝  esc interrupt                                                                   155 (0%)  ctrl+p commands
 

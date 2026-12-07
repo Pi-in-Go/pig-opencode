@@ -1,33 +1,4 @@
 
-                                                          ┃                                                          ┃
-                                                          ┃  2 plugins failed                        › Open plugins  ┃
-                                                          ┃                                                          ┃
-                                                          ┃  ~/.config/opencode/plugins/xxx-chrome-       ┃
-                                                          ┃  devtools-xxx.js, ~/.config/opencode/         ┃
-                                                          ┃  plugins/xxx-gh-xxx.js                                   ┃
-                                                          ┃  Run /plugins to view details.                           ┃
-                                                          ┃                                                          ┃
-
-
-                    Search sessions                                                              esc
-
-                    Today
-                ┃   TIMELINE_OK reply check
-                    Exact FIND_TARGET_ALPHA reply
-                    Replace beta in notes.txt
-                    notes.txt beta replacement
-                    notes.txt line count
-
-                    Tue Dec 01 2026
-                    Greeting
-                    Greeting
-
-                    Mon Nov 30 2026
-                    Greeting
-
-
-
-                    current directory ctrl+a                           delete ctrl+d   rename ctrl+r
 
 
 
@@ -36,5 +7,34 @@
 
 
 
-  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+
+
+                    Search sessions in work                                                      esc
+
+                    No sessions available
+
+
+                    all projects ctrl+a                                delete ctrl+d   rename ctrl+r
+
+
+                                                /update to install v2.4.5
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · Big Pickle OpenCode
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/n7…/T/oc-proof-upstream-cl9_hjcz/work  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                                 2.4.3
 

@@ -1,6 +1,30 @@
-   New session           +
-                                                                        ┃ Reloaded keybindings, extensions, skills,  ┃
-  ┃ ℹ Reloaded keybindings, extensions, skills, prompts, themes, and con┃ prompts, themes, and context files         ┃
+
+                                                          ┃                                                          ┃
+                                                          ┃  Reloaded keybindings, extensions, skills, prompts,   x  ┃
+                                                          ┃  themes, and context files                               ┃
+                                                          ┃                                                          ┃
+
+
+
+
+
+
+
+
+
+                                                                                 ▄
+                                █▀▀█ ▀█▀ █▀▀▀   █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                █  █  █  █ ▀█ · █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                █▀▀▀ ▀▀▀ ▀▀▀▀   ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · unknown
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/n7y2…/T/oc-proof-piglet-nr6rjq6l/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -12,29 +36,5 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-  ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
-  ┃
-  ┃  Build · gpt-6.1-sol · medium
-  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                        shift+tab agents  ctrl+p commands
+                                                                                                                 0.2.0
 

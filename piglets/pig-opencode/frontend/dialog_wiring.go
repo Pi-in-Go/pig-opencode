@@ -1253,17 +1253,19 @@ func (s *session) openPluginsDialogLocked() {
 			},
 		})
 	}
+	var hints []DialogFooterHint
+	if len(opts) > 0 {
+		hints = append(hints, DialogFooterHint{Title: "view error", Label: "enter", Group: "primary"})
+	}
+	hints = append(hints, DialogFooterHint{Title: "show internal", Label: "ctrl+a", Group: "secondary"})
 	dm.PushSelect(DialogSelectConfig{
 		ID:           "dialog-plugins",
 		Title:        "Plugins",
 		Placeholder:  "Search",
 		Size:         DialogSizeLarge,
-		EmptyMessage: "No user plugins installed",
+		EmptyMessage: "No items available",
 		Options:      opts,
-		FooterHints: []DialogFooterHint{
-			{Title: "view error", Label: "enter", Group: "primary"},
-			{Title: "show internal", Label: "ctrl+a", Group: "secondary"},
-		},
+		FooterHints:  hints,
 	})
 }
 

@@ -1,16 +1,16 @@
-   Replace beta in notes          +
+ ▗ New session             +
 
   ┃                                                           All · Base not reported                               0/1
   ┃  Edit notes.txt to replace beta with BETA_DIFF and
   ┃  confirm.                                                 notes.txt                                           +1 -1
   ┃                                                             1   alpha
                                                                 2 - beta
-     + 1 edit, 1 read                                           2 + BETA_DIFF
+     ▗ 1 command, 1 edit, 1 read, 1 tool                        2 + BETA
                                                                 3   gamma
-     Updated notes.txt: replaced beta with
-     BETA_DIFF.
 
-     Build · gpt-6.1-sol · 2.9s · 6.5 tok/s
+
+
+
 
 
 
@@ -32,9 +32,9 @@
 
 
   ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
   ┃
-  ┃  Build · gpt-6.1-sol · medium
+  ┃
+  ┃  Build · Stub Model · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /…/fleet-…/pig-opencode/work  3.7K (0%)  ctrl+p commands    ctrl+x ← focus prompt                           ? see all
+   ⬝⬝⬝⬝⬝⬝⬝⬝  esc interrupt       155 (0%)  ctrl+p commands    ctrl+x ← focus prompt                           ? see all
 

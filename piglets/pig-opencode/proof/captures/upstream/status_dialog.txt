@@ -1,30 +1,30 @@
-   notes.txt line c   notes.txt beta r   Replace beta in    Exact FIND_TARGE   TIMELINE_OK repl + New session
-                                                          ┃                                                          ┃
-                                                          ┃  2 plugins failed                        › Open plugins  ┃
-                                                          ┃                                                          ┃
-                                                          ┃  ~/.config/opencode/plugins/xxx-chrome-       ┃
-                                                          ┃  devtools-xxx.js, ~/.config/opencode/         ┃
-                                                          ┃  plugins/xxx-gh-xxx.js                                   ┃
-                                                          ┃  Run /plugins to view details.                           ┃
-                                                          ┃                                                          ┃
+
+
+
+
+
+
+
+
+
 
 
                                  Status                                             esc
 
-                                 1 MCP server
-                                 • demo-mc Connected
+                                 No MCP servers
 
+                                         █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
                                          █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
                                          ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
 
                                                 /update to install v2.4.5
 
                        ┃
-                       ┃  Ask anything… "What is the tech stack of this project?"
+                       ┃  Ask anything… "Fix broken tests"
                        ┃
                        ┃  Build · Big Pickle OpenCode
                        ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
+                       /…/n7…/T/oc-proof-upstream-ackfph02/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+                                                                                                                 2.4.3
 

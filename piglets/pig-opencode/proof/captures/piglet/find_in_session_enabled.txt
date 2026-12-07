@@ -1,12 +1,7 @@
-   Exact Phrase Repetition          +
 
-  ┃
-  ┃  Reply with exactly: FIND_TARGET_ALPHA and FIND_TARGET_ALPHA
-  ┃
-
-     FIND_TARGET_ALPHA and FIND_TARGET_ALPHA
-
-     Build · gpt-6.1-sol · 1.7s · 7.0 tok/s
+                                                          ┃                                                          ┃
+                                                          ┃  Usage: /find <query>                                 x  ┃
+                                                          ┃                                                          ┃
 
 
 
@@ -17,6 +12,19 @@
 
 
 
+                                                                                 ▄
+                                █▀▀█ ▀█▀ █▀▀▀   █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                █  █  █  █ ▀█ · █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                █▀▀▀ ▀▀▀ ▀▀▀▀   ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · Stub Model · medium
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/n7y2…/T/oc-proof-piglet-0gq42bri/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -28,13 +36,5 @@
 
 
 
-
-
-
-  ┃
-  ┃  FIND_TARGET
-  ┃
-  ┃  Find · 1 of 4
-  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                                                                           enter next  shift+enter previous  esc close
+                                                                                                                 0.2.0
 

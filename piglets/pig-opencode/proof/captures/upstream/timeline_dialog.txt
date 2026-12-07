@@ -1,40 +1,40 @@
-   notes.txt line count    notes.txt beta replac   Replace beta in note   Exact FIND_TARGET_AL   TIMELINE_OK reply ch +
+   Stub Session Title            +
+     BETA
+
+     ┌───────────────────────────────────────────────────────┬───────────────────────────────────────────────────────┐
+     │ Step                                                  │ Status                                                │
+     ├───────────────────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+     │ Edit                                                  │ done                                                  │
+     ├───────────────────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+     │ Shell                                                 │ ok                                                    │
+     └───────────────────────────────────────────────────────┴───────────────────────────────────────────────────────┘
+
+     Build · Stu    Search timeline                                                              esc
+
+     ↳ Explore f┃   Reply with exactly: TIMELINE_OK                                          9:09 AM
+
+     Summary
+
+     - Updated notes.txt (beta -> BETA)
+     - Ran echo STUB_SHELL_OK
+
+     alpha
+     BETA
+
+     ┌───────────────────────────────────────────────────────┬───────────────────────────────────────────────────────┐
+     │ Step                                                  │ Status                                                │
+     ├───────────────────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+     │ Edit                                                  │ done                                                  │
+     ├───────────────────────────────────────────────────────┼───────────────────────────────────────────────────────┤
+     │ Shell                                                 │ ok                                                    │
+     └───────────────────────────────────────────────────────┴───────────────────────────────────────────────────────┘
+
+     Build · Stub Model · 14ms · 22500.0 tok/s
 
   ┃
-  ┃  Reply with exactly: TIMELINE_OK
-  ┃
-
-     + 1 thought
-
-     TIMELINE_OK
-
-     Build · Big
-                    Search timeline                                                              esc
-
-                ┃   Reply with exactly: TIMELINE_OK                                          6:22 PM
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
   ┃
   ┃
-  ┃
-  ┃  Build · Big Pickle OpenCode
+  ┃  Build · Stub Model Stub
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                              12.9K (6%)  ctrl+p commands
+  /private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/oc-proof-upstream-t1x3zxr_/work   165 (0%)  ctrl+p commands
 

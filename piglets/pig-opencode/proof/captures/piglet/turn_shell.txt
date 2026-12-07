@@ -1,14 +1,14 @@
-   Run Shell Echo Command          +
+ ▘ New session             +
 
   ┃
   ┃  Run echo SHELL_OK using the shell tool and report the output briefly.
   ┃
 
-     + 1 command
+     ▘ 1 command, 1 edit, 1 read, 1 tool
 
-     Output: SHELL_OK
 
-     Build · gpt-6.1-sol · 2.2s · 5.1 tok/s
+
+
 
 
 
@@ -32,9 +32,9 @@
 
 
   ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
   ┃
-  ┃  Build · gpt-6.1-sol · medium
+  ┃
+  ┃  Build · Stub Model · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.6K (0%)  ctrl+p commands
+   ■■■■■⬝⬝⬝  esc interrupt                                                                   155 (0%)  ctrl+p commands
 

@@ -1,14 +1,14 @@
-   Replace Beta in Notes          +
+ ▖ New session             +
 
   ┃
   ┃  Edit notes.txt to replace beta with BETA_EDITED and confirm.
   ┃
 
-     + 1 edit, 1 read
+     ▖ 1 command, 1 edit, 1 read, 1 tool
 
-     Updated notes.txt: replaced beta with BETA_EDITED.
 
-     Build · gpt-6.1-sol · 2.1s · 9.3 tok/s
+
+
 
 
 
@@ -32,9 +32,9 @@
 
 
   ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
   ┃
-  ┃  Build · gpt-6.1-sol · medium
+  ┃
+  ┃  Build · Stub Model · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.7K (0%)  ctrl+p commands
+   ⬝⬝■■■■■■  esc interrupt                                                                   155 (0%)  ctrl+p commands
 

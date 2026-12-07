@@ -1,17 +1,17 @@
-   Exact Timeline Confirmation          +
+ ▝ New session             +
 
   ┃
   ┃  Reply with exactly: TIMELINE_OK
   ┃
 
-     TIMELINE_OK
+     ▝ 1 command, 1 edit, 1 read, 1 tool
 
-     Build · gpt-6.1-sol · 4.5s · 1.8 tok/s
+
 
 
                     Search timeline                                                              esc
 
-                ┃   Reply with exactly: TIMELINE_OK                                          8:07 PM
+                ┃   Reply with exactly: TIMELINE_OK                                          9:13 AM
 
 
 
@@ -32,9 +32,9 @@
 
 
   ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
   ┃
-  ┃  Build · gpt-6.1-sol · medium
+  ┃
+  ┃  Build · Stub Model · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
+   ⬝⬝⬝⬝■■■■  esc interrupt                                                                   155 (0%)  ctrl+p commands
 

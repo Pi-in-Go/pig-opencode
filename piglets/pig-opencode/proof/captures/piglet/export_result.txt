@@ -11,20 +11,20 @@
 
                                  Session exported                                   esc
 
-                                 Saved to /private/tmp/fleet-parity/pig-opencode/work/o
-                                 pencode-session-session.md
+                                 Saved to /private/var/folders/_l/n7y26ltj6bzf554x9_k3b
+                                 0w80000gp/T/oc-proof-piglet-60yxqhic/work/opencode-ses
+                                 sion-session.md
 
 
                                                                             copy path c
 
-                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
 
                        ┃
                        ┃  Ask anything… "Fix a TODO in the codebase"
                        ┃
-                       ┃  Build · gpt-6.1-sol · medium
+                       ┃  Build · Stub Model · medium
                        ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
+                       /…/n7y2…/T/oc-proof-piglet-60yxqhic/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                                                  0.2.0
+                                                                                                                 0.2.0
 

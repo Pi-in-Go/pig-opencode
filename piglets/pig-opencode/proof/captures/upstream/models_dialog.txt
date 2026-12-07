@@ -1,12 +1,12 @@
 
-                                                          ┃                                                          ┃
-                                                          ┃  2 plugins failed                        › Open plugins  ┃
-                                                          ┃                                                          ┃
-                                                          ┃  ~/.config/opencode/plugins/xxx-chrome-       ┃
-                                                          ┃  devtools-xxx.js, ~/.config/opencode/         ┃
-                                                          ┃  plugins/xxx-gh-xxx.js                                   ┃
-                                                          ┃  Run /plugins to view details.                           ┃
-                                                          ┃                                                          ┃
+
+
+
+
+
+
+
+
 
 
                                   Free models                                      esc
@@ -24,7 +24,7 @@
                        ┃          Iceman Free
                        ┃  Buil    Flint 40B Free
                        ╹▀▀▀▀▀▀    Nemotron 3.5 Super VL Free                              ▀▀▀▀▀▀▀▀
-                       /…/fle…    MiMo-V2.6-Flash Free                                    commands
+                       /…/n7…/    MiMo-V2.6-Flash Free                                    commands
                                   Nemotron 3.5 Lightning Free
 
                                   Text · 200K
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 0 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+                                                                                                                 2.4.3
 

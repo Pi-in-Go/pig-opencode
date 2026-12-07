@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
-UI Scenarios: **65 / 90** identical
-Stub-Provider Turn Scenarios: **4 / 13** identical
-Combined Total: **69 / 103** identical
+UI Scenarios: **80 / 92** identical
+Stub-Provider Turn Scenarios: **6 / 13** identical
+Combined Total: **86 / 105** identical
 
 ## UI & Dialog Scenarios
 
@@ -12,16 +12,16 @@ Combined Total: **69 / 103** identical
 | `home_empty_80x24` | `(none)` | 80x24 | 0 | yes |
 | `home_repo_122x40` | `(none)` | 122x40 | 0 | yes |
 | `home_repo_80x24` | `(none)` | 80x24 | 0 | yes |
-| `home_user_122x40` | `(none)` | 122x40 | 42 | no |
-| `home_user_80x24` | `(none)` | 80x24 | 27 | no |
+| `home_user_122x40` | `(none)` | 122x40 | 0 | yes |
+| `home_user_80x24` | `(none)` | 80x24 | 0 | yes |
 | `slash_menu` | `/` | 122x40 | 0 | yes |
 | `slash_menu_scroll` | `/ Down Down Down Down` | 122x40 | 0 | yes |
 | `slash_filter_th` | `/ t h` | 122x40 | 6 | no |
 | `mention_file` | `@ n o` | 122x40 | 4 | no |
 | `shell_mode` | `!` | 122x40 | 0 | yes |
 | `agent_cycle_tab` | `BTab` | 122x40 | 0 | yes |
-| `command_palette` | `C-p` | 122x40 | 2 | no |
-| `palette_move_down` | `C-p Down Down Down` | 122x40 | 2 | no |
+| `command_palette` | `C-p` | 122x40 | 0 | yes |
+| `palette_move_down` | `C-p Down Down Down` | 122x40 | 0 | yes |
 | `palette_close_esc` | `C-p Escape` | 122x40 | 0 | yes |
 | `dialog_models` | `/models Enter` | 122x40 | 36 | no |
 | `dialog_models_nav` | `/models Enter Down Down` | 122x40 | 36 | no |
@@ -34,42 +34,42 @@ Combined Total: **69 / 103** identical
 | `dialog_speed` | `/speed Enter` | 122x40 | 2 | no |
 | `dialog_connect` | `/connect Enter` | 122x40 | 0 | yes |
 | `dialog_help` | `/help Enter` | 122x40 | 0 | yes |
-| `dialog_status` | `/status Enter` | 122x40 | 5 | no |
-| `dialog_mcp` | `/mcps Enter` | 122x40 | 6 | no |
+| `dialog_status` | `/status Enter` | 122x40 | 0 | yes |
+| `dialog_mcp` | `/mcps Enter` | 122x40 | 0 | yes |
 | `dialog_plugins` | `/plugins Enter` | 122x40 | 0 | yes |
 | `dialog_settings` | `/settings Enter` | 122x40 | 0 | yes |
-| `dialog_skills` | `/skills Enter` | 122x40 | 2 | no |
+| `dialog_skills` | `/skills Enter` | 122x40 | 4 | no |
 | `theme_dracula` | `/themes Enter dracula Enter` | 122x40 | 0 | yes |
 | `theme_nord` | `/themes Enter nord Enter` | 122x40 | 0 | yes |
 | `palette_80x24` | `C-p` | 80x24 | 0 | yes |
 | `help_80x24` | `/help Enter` | 80x24 | 0 | yes |
-| `status_80x24` | `/status Enter` | 80x24 | 6 | no |
+| `status_80x24` | `/status Enter` | 80x24 | 0 | yes |
 | `dialog_sessions_nav` | `/sessions Enter Down Down` | 122x40 | 0 | yes |
-| `dialog_sessions_esc` | `/sessions Enter Escape` | 122x40 | 2 | no |
+| `dialog_sessions_esc` | `/sessions Enter Escape` | 122x40 | 0 | yes |
 | `dialog_connect_nav` | `/connect Enter Down Down` | 122x40 | 0 | yes |
 | `dialog_connect_esc` | `/connect Enter Escape` | 122x40 | 0 | yes |
 | `dialog_settings_nav` | `/settings Enter Down Down` | 122x40 | 0 | yes |
 | `dialog_settings_esc` | `/settings Enter Escape` | 122x40 | 0 | yes |
 | `dialog_plugins_esc` | `/plugins Enter Escape` | 122x40 | 0 | yes |
-| `dialog_skills_nav` | `/skills Enter Down Down` | 122x40 | 2 | no |
+| `dialog_skills_nav` | `/skills Enter Down Down` | 122x40 | 4 | no |
 | `dialog_skills_esc` | `/skills Enter Escape` | 122x40 | 0 | yes |
 | `dialog_mcp_esc` | `/mcps Enter Escape` | 122x40 | 0 | yes |
 | `dialog_help_close` | `/help Enter Escape` | 122x40 | 0 | yes |
 | `key_leader_help` | `C-x h` | 122x40 | 0 | yes |
 | `key_leader_themes` | `C-x t` | 122x40 | 0 | yes |
-| `key_leader_agents` | `C-x a` | 122x40 | 2 | no |
-| `key_leader_status` | `C-x s` | 122x40 | 5 | no |
+| `key_leader_agents` | `C-x a` | 122x40 | 0 | yes |
+| `key_leader_status` | `C-x s` | 122x40 | 0 | yes |
 | `key_leader_sessions` | `C-x l` | 122x40 | 0 | yes |
 | `shell_mode_esc` | `! Escape` | 122x40 | 0 | yes |
 | `themes_80x24` | `/themes Enter` | 80x24 | 0 | yes |
 | `agents_80x24` | `/agents Enter` | 80x24 | 0 | yes |
 | `connect_80x24` | `/connect Enter` | 80x24 | 0 | yes |
-| `plugins_80x24` | `/plugins Enter` | 80x24 | 2 | no |
+| `plugins_80x24` | `/plugins Enter` | 80x24 | 0 | yes |
 | `settings_80x24` | `/settings Enter` | 80x24 | 0 | yes |
 | `mcp_80x24` | `/mcps Enter` | 80x24 | 0 | yes |
 | `sessions_80x24` | `/sessions Enter` | 80x24 | 0 | yes |
 | `home_repo_100x30` | `(none)` | 100x30 | 0 | yes |
-| `palette_100x30` | `C-p` | 100x30 | 2 | no |
+| `palette_100x30` | `C-p` | 100x30 | 0 | yes |
 | `themes_100x30` | `/themes Enter` | 100x30 | 0 | yes |
 | `agents_100x30` | `/agents Enter` | 100x30 | 0 | yes |
 | `sessions_100x30` | `/sessions Enter` | 100x30 | 0 | yes |
@@ -80,9 +80,9 @@ Combined Total: **69 / 103** identical
 | `help_100x30` | `/help Enter` | 100x30 | 0 | yes |
 | `skills_100x30` | `/skills Enter` | 100x30 | 0 | yes |
 | `slash_menu_100x30` | `/` | 100x30 | 0 | yes |
-| `dialog_connect_filter` | `/connect Enter a n t` | 122x40 | 2 | no |
+| `dialog_connect_filter` | `/connect Enter a n t` | 122x40 | 0 | yes |
 | `dialog_themes_filter` | `/themes Enter n o r` | 122x40 | 0 | yes |
-| `dialog_settings_filt` | `/settings Enter s i d` | 122x40 | 2 | no |
+| `dialog_settings_filt` | `/settings Enter s i d` | 122x40 | 0 | yes |
 | `palette_filter_the` | `C-p t h e` | 122x40 | 6 | no |
 | `slash_open_dialog` | `/open Enter` | 122x40 | 22 | no |
 | `slash_open_esc` | `/open Enter Escape` | 122x40 | 0 | yes |
@@ -95,24 +95,26 @@ Combined Total: **69 / 103** identical
 | `connect_100x30_nav` | `/connect Enter Down Down` | 100x30 | 0 | yes |
 | `settings_100x30_nav` | `/settings Enter Down Down` | 100x30 | 0 | yes |
 | `sessions_100x30_nav` | `/sessions Enter Down Down` | 100x30 | 0 | yes |
-| `palette_100x30_nav` | `C-p Down Down Down` | 100x30 | 14 | no |
+| `palette_100x30_nav` | `C-p Down Down Down` | 100x30 | 0 | yes |
 | `palette_80x24_esc` | `C-p Escape` | 80x24 | 0 | yes |
 | `themes_80x24_esc` | `/themes Enter Escape` | 80x24 | 0 | yes |
+| `mcp_fixture_status` | `/status Enter` | 122x40 | 10 | no |
+| `mcp_fixture_dialog` | `/mcps Enter` | 122x40 | 8 | no |
 
 ## Stub-Provider Turn & Connected-Model Scenarios
 
 | Scenario | Description | Size | Diff Lines | Identical |
 |---|---|---|---|---|
-| `turn_rich_122x40` | rich turn (read+grep, edit, shell, todo, subagent, md) | 122x40 | 24 | no |
+| `turn_rich_122x40` | rich turn (read+grep, edit, shell, todo, subagent, md) | 122x40 | 20 | no |
 | `turn_rich_100x30` | rich turn at 100x30 | 100x30 | 4 | no |
 | `turn_rich_80x24` | rich turn at 80x24 | 80x24 | 0 | yes |
 | `turn_question_open_122x40` | question prompt open | 122x40 | 10 | no |
-| `turn_question_answered_122x40` | question prompt answered | 122x40 | 2 | no |
+| `turn_question_answered_122x40` | question prompt answered | 122x40 | 0 | yes |
 | `turn_perm_open_122x40` | permission prompt open | 122x40 | 14 | no |
 | `turn_perm_moved_always_122x40` | permission prompt moved to Always allow | 122x40 | 14 | no |
 | `turn_fail_and_turn2_122x40` | failing shell command + second turn | 122x40 | 0 | yes |
 | `turn_interrupt_122x40` | two-press Escape interrupt mid-stream | 122x40 | 8 | no |
 | `turn_long_output_122x40` | 120-line shell output | 122x40 | 0 | yes |
-| `turn_multi_edit_122x40` | multi-file edit (notes.txt + extra.txt) | 122x40 | 6 | no |
+| `turn_multi_edit_122x40` | multi-file edit (notes.txt + extra.txt) | 122x40 | 0 | yes |
 | `turn_queue_followup_122x40` | follow-up queued while streaming | 122x40 | 0 | yes |
 | `models_connected_122x40` | /models with connected stub provider | 122x40 | 30 | no |

@@ -552,7 +552,7 @@ func OpenMCPDialog(
 		Size:             DialogSizeMedium,
 		SearchInTitle:    true,
 		TitlePlaceholder: "Search MCP servers",
-		EmptyMessage:     "No MCP servers configured",
+		EmptyMessage:     "No items available",
 		Options:          buildOpts(),
 		FooterHints:      footerHints,
 		Actions: []DialogSelectAction{

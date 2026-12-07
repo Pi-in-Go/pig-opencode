@@ -24,7 +24,7 @@
                        ┃
                        ┃  Shell
                        ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       /private/tmp/fleet-parity/pig-opencode/work             esc exit shell mode
+                       /…/n7y26ltj6bzf554x9_…/T/oc-proof-piglet-xulnp6p7/work  esc exit shell mode
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                                                  0.2.0
+                                                                                                                 0.2.0
 

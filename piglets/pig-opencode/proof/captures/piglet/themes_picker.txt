@@ -24,7 +24,7 @@
                        ┃          osaka-jade
                        ┃  Buil    palenight
                        ╹▀▀▀▀▀▀    rosepine                                                ▀▀▀▀▀▀▀▀
-                       /…/p…/t    solarized                                               commands
+                       /…/n7y2    solarized                                               commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                                                  0.2.0
+                                                                                                                 0.2.0
 

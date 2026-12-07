@@ -24,10 +24,9 @@
                        ┃          Services
                        ┃  Buil    302.AI
                        ╹▀▀▀▀▀▀    50X                                                     ▀▀▀▀▀▀▀▀
-                       /…/p…/t    Abacus                                                  commands
+                       /…/n7y2    Abacus                                                  commands
                                   AbliteratedLLM
                                   abliteration.ai
-                                  above.dev
 
 
 
@@ -36,5 +35,6 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                                                  0.2.0
+
+                                                                                                                 0.2.0
 

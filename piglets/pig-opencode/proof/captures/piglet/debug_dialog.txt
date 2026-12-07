@@ -9,22 +9,22 @@
 
 
 
-                                  Debug                                            esc
+                   Debug                                                                          esc
+                   Share this when reporting an issue
 
-                                  Version    pig-opencode v0.2.0 (v2.4.4)
-                                  Date       2026-12-07T03:14:50Z
-                                  Terminal   xterm-256color
-                                  Session    none
-                                  Model      gpt-6.1-sol
+                   Version    0.2.0
+                   Date       2026-12-07T16:10:49Z
+                   Terminal   xterm-256color
+                   Session ID none
+                   Model      unknown
 
-                                                                                   ok
+                                                                                              copy c
 
-                       ┃
                        ┃  Ask anything… "Fix a TODO in the codebase"
                        ┃
-                       ┃  Build · gpt-6.1-sol · medium
+                       ┃  Build · unknown
                        ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
+                       /…/n7y2…/T/oc-proof-piglet-jtm46eti/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                                                  0.2.0
+                                                                                                                 0.2.0
 

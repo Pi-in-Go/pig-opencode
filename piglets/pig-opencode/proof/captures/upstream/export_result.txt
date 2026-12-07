@@ -1,22 +1,3 @@
-   TIMELINE_OK reply check       +
-
-  ┃
-  ┃  Reply with exactly: TIMELINE_OK
-  ┃
-
-     + 1 thought
-
-     TIMELINE_OK
-
-     Build · Big Pickle · 2.4s
-                                 Session exported                                   esc
-
-                                 Saved to /private/tmp/fleet-parity/pig-opencode/cap-
-                                 OcDialogs2/work/session-e120a2e2-bf5e-4efe-a548-
-                                 b75107c9f74b.md
-
-
-                                                                            copy path c
 
 
 
@@ -31,10 +12,29 @@
 
 
 
-  ┃
-  ┃
-  ┃
-  ┃  Build · Big Pickle OpenCode
-  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                              12.9K (6%)  ctrl+p commands
+                                                                          ▄
+                                         █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                         █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                         ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                                                /update to install v2.4.5
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · Stub Model Stub
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/n7…/T/oc-proof-upstream-8ppnvje_/work  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+                                                                                                                 2.4.3
 

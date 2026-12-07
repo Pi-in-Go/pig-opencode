@@ -1,12 +1,12 @@
-   Exact Phrase Repetition          +
+ ▝ New session             +
 
   ┃
   ┃  Reply with exactly: FIND_TARGET_ALPHA and FIND_TARGET_ALPHA
   ┃
 
-     FIND_TARGET_ALPHA and FIND_TARGET_ALPHA
+     ▝ 1 command, 1 edit, 1 read, 1 tool
 
-     Build · gpt-6.1-sol · 2.3s · 5.3 tok/s
+
 
 
 
@@ -34,7 +34,7 @@
   ┃
   ┃  FIND_TARGET
   ┃
-  ┃  Build · gpt-6.1-sol · medium
+  ┃  Build · Stub Model · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
+   ⬝⬝⬝⬝⬝⬝⬝⬝  esc interrupt                                                                   155 (0%)  ctrl+p commands
 

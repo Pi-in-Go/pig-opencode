@@ -100,15 +100,6 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 		}
 		bodyLines = append(bodyLines, row(""))
 	}
-	// Modified Files (upstream sidebar does not have a Modified Files section when empty;
-	// keep hidden when empty).
-	if len(st.modified) > 0 {
-		bodyLines = append(bodyLines, heading("Modified Files"))
-		for _, mf := range st.modified {
-			bodyLines = append(bodyLines, row(fgHex(s.theme.Text)+bgHex(bg)+clipPlainToWidth(sanitizeSingleRow(mf), innerW)+ansiReset))
-		}
-		bodyLines = append(bodyLines, row(""))
-	}
 	// MCP section (collapsible when > 2 servers, per-server status rows matching OpenCode sidebar/mcp.tsx).
 	mcpServers := parseMcpSidebarServers(st.mcp)
 	if len(mcpServers) > 2 {

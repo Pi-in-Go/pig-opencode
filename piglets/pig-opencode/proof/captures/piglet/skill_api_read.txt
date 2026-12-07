@@ -1,40 +1,40 @@
-   Read Five Virtual Files          +
 
-  ┃
-  ┃  Use the read tool to read these 5 virtual paths: skill://opencode/api.md, skill://opencode/api/agent.md,
-  ┃  skill://opencode/api/session/index.md, skill://opencode/api/model.md, skill://opencode/api/worktree.md. Then
-  ┃  reply with the count of files you successfully read.
-  ┃
+                                                          ┃                                                          ┃
+                                                          ┃  No API key found for the selected model.             x  ┃
+                                                          ┃                                                          ┃
+                                                          ┃  Use /login to log into a provider via OAuth or API      ┃
+                                                          ┃  key. See:                                               ┃
+                                                          ┃    /var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/oc-  ┃
+                                                          ┃  proof-piglet-6s3az56f/home/.config/pig/docs/bundle-     ┃
+                                                          ┃  7d3a2ff04578567d/providers.md                           ┃
+                                                          ┃    /var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/oc-  ┃
+                                                          ┃  proof-piglet-6s3az56f/home/.config/pig/docs/bundle-     ┃
+                                                          ┃  7d3a2ff04578567d/models.md                              ┃
+                                                          ┃                                                          ┃
 
-     + 5 reads
+                                                                                 ▄
+                                █▀▀█ ▀█▀ █▀▀▀   █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                █  █  █  █ ▀█ · █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                █▀▀▀ ▀▀▀ ▀▀▀▀   ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
 
-     Successfully read 5 files.
+                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
 
-     Build · gpt-6.1-sol · 22.2s · 0.4 tok/s
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · unknown
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/n7y2…/T/oc-proof-piglet-6s3az56f/work  shift+tab agents  ctrl+p commands
 
 
 
 
-  ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
-  ┃
-  ┃  Build · gpt-6.1-sol · medium
-  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               5.2K (0%)  ctrl+p commands
+
+
+
+
+
+
+
+                                                                                                                 0.2.0
 

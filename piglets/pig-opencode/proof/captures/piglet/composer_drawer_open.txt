@@ -1,12 +1,12 @@
-   Exact Response Request          +
+ ▗ New session             +
 
   ┃
   ┃  Reply with exactly: DRAWER_OK
   ┃
 
-     DRAWER_OK
+     ▗ 1 command, 1 edit, 1 read, 1 tool
 
-     Build · gpt-6.1-sol · 2.6s · 2.7 tok/s
+
 
 
 
@@ -27,9 +27,9 @@
 
 
   ┃
-  ┃  Subagents  Shell  Terminals                                                                                 esc
+  ┃  Subagents (1)  Shell                                                                                        esc
   ┃
-  ┃  No active subagents
+  ┃  @explore  Check repo  (running)
   ┃
   ┃
   ┃

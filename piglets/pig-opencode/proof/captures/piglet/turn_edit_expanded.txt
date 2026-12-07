@@ -1,22 +1,22 @@
-   Replace beta in notes          +
+ ▝ New session             +
 
   ┃
   ┃  Edit notes.txt to replace beta with BETA_EDITED and confirm.
   ┃
 
-     → Read /private/tmp/fleet-parity/pig-opencode/work/notes.txt
+     → Read notes.txt
+     ✱ Grep "beta" (3 matches)
   ┃
   ┃  ← Edit notes.txt
   ┃
   ┃    1   alpha
   ┃    2 - beta
-  ┃    2 + BETA_EDITED
+  ┃    2 + BETA
   ┃    3   gamma
   ┃
-     Updated notes.txt: replaced beta with BETA_EDITED.
-
-     Build · gpt-6.1-sol · 1.7s · 11.6 tok/s
-
+  ┃  $ echo STUB_SHELL_OK
+  ┃  STUB_SHELL_OK
+     ▝ Explore Subagent — Check repo
 
 
 
@@ -32,9 +32,9 @@
 
 
   ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
   ┃
-  ┃  Build · gpt-6.1-sol · medium
+  ┃
+  ┃  Build · Stub Model · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.7K (0%)  ctrl+p commands
+   ■■■■■⬝⬝⬝  esc interrupt                                                                   155 (0%)  ctrl+p commands
 

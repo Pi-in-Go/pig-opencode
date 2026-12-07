@@ -1,12 +1,12 @@
-   Exact Reply Request          +
+ ▖ New session             +
 
   ┃
   ┃  Reply with exactly: PARITY_OK
   ┃
 
-     PARITY_OK
+     ▖ 1 command, 1 edit, 1 read, 1 tool
 
-     Build · gpt-6.1-sol · 2.5s · 2.8 tok/s
+
 
 
 
@@ -32,9 +32,9 @@
 
 
   ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
   ┃
-  ┃  Build · gpt-6.1-sol · medium
+  ┃
+  ┃  Build · Stub Model · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
+   ■■■■⬝⬝⬝⬝  esc interrupt                                                                   155 (0%)  ctrl+p commands
 

@@ -1,14 +1,14 @@
-   Count Notes File Lines          +
+ ▝ New session             +
 
   ┃
   ┃  Read notes.txt and reply with its line count.
   ┃
 
-     + 1 read
+     ▝ 1 command, 1 edit, 1 read, 1 tool
 
-     3 lines.
 
-     Build · gpt-6.1-sol · 2.7s · 2.6 tok/s
+
+
 
 
 
@@ -32,9 +32,9 @@
 
 
   ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
   ┃
-  ┃  Build · gpt-6.1-sol · medium
+  ┃
+  ┃  Build · Stub Model · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.6K (0%)  ctrl+p commands
+   ■■■■■■⬝⬝  esc interrupt                                                                   155 (0%)  ctrl+p commands
 

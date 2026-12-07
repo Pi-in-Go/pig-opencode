@@ -1,26 +1,9 @@
-   Exact Reply Request          +
-                                                                        ┃ /btw what is 2+2? Reply with just 4.       ┃
-  ┃                                                                     ┃ 4                                          ┃
-  ┃  Reply with exactly: BTW_BASE
-  ┃
 
-     BTW_BASE
-
-     Build · gpt-6.1-sol · 1.7s · 3.6 tok/s
-
-  ┃ ℹ /btw what is 2+2? Reply with just 4.
-  ┃
-  ┃   4
-
-
-
-
-                    Answer                                                                       esc
-                    what is 2+2? Reply with just 4.
-
-                    4
-
-                    c copy  esc close
+                                                          ┃                                                          ┃
+                                                          ┃  /btw unavailable (Model not found: unknown/          x  ┃
+                                                          ┃  unknown). Ask in the main thread or verify              ┃
+                                                          ┃  authentication with /connect.                           ┃
+                                                          ┃                                                          ┃
 
 
 
@@ -29,12 +12,29 @@
 
 
 
+                                                                                 ▄
+                                █▀▀█ ▀█▀ █▀▀▀   █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                █  █  █  █ ▀█ · █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                █▀▀▀ ▀▀▀ ▀▀▀▀   ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · unknown
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/n7y2…/T/oc-proof-piglet-zndfasrz/work  shift+tab agents  ctrl+p commands
 
 
-  ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
-  ┃
-  ┃  Build · gpt-6.1-sol · medium
-  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
+
+
+
+
+
+
+
+
+
+                                                                                                                 0.2.0
 

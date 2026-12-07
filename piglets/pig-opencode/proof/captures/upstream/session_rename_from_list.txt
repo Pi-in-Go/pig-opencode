@@ -1,4 +1,3 @@
-   TIMELINE_OK reply check       + New session
 
 
 
@@ -9,13 +8,14 @@
 
 
 
-                                 Rename session                                     esc
 
-                                 Exact FIND_TARGET_ALPHA reply
+                    Search sessions in work                                                      esc
 
-                                                                                Submit
+                    No sessions available
 
-                                         ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                    all projects ctrl+a                                delete ctrl+d   rename ctrl+r
+
 
                                                 /update to install v2.4.5
 
@@ -24,7 +24,7 @@
                        ┃
                        ┃  Build · Big Pickle OpenCode
                        ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       /…/fle…/pig-opencode/cap-OcDialogs2/work  shift+tab agents  ctrl+p commands
+                       /…/n7…/T/oc-proof-upstream-a6pkezpe/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+                                                                                                                 2.4.3
 

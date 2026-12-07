@@ -9,12 +9,12 @@
 
 
 
-                    Search sessions in work                                                      esc
+                    Search sessions                                                              esc
 
                     No sessions available
 
 
-                    all projects ctrl+a                                delete ctrl+d   rename ctrl+r
+                    current directory ctrl+a                           delete ctrl+d   rename ctrl+r
 
 
                                  PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
@@ -22,9 +22,9 @@
                        ┃
                        ┃  Ask anything… "Fix a TODO in the codebase"
                        ┃
-                       ┃  Build · gpt-6.1-sol · medium
+                       ┃  Build · unknown
                        ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
+                       /…/n7y2…/T/oc-proof-piglet-5vd3j_h9/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                                                  0.2.0
+                                                                                                                 0.2.0
 

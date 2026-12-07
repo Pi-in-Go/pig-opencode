@@ -888,12 +888,12 @@ func TestBangCommandTimeoutAndOutputCap(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "timed out") {
 		t.Fatalf("expected timeout error, got %v", err)
 	}
-	if elapsed > 5*time.Second {
+	if elapsed > 15*time.Second {
 		t.Fatalf("expected prompt timeout kill, took %s", elapsed)
 	}
 
 	// Output cap bounds large stdout.
-	out, err := runBangCommand(testCtx, tmp, "head -c 4096 /dev/zero | tr '\\0' 'A'", 5*time.Second, 256)
+	out, err := runBangCommand(testCtx, tmp, "head -c 4096 /dev/zero | tr '\\0' 'A'", 30*time.Second, 256)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

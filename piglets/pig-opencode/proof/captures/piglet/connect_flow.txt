@@ -1,5 +1,3 @@
-/connect
-Anthropic
 
 
 
@@ -11,6 +9,22 @@ Anthropic
 
 
 
+                                  Connect Anthropic                                esc
+
+                                  Search
+
+                              ┃   Sign in with browser Authenticate via OAuth
+                                  API key Enter an API key
+
+
+                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · unknown
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/n7y2…/T/oc-proof-piglet-14c88nyi/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -22,19 +36,5 @@ Anthropic
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+                                                                                                                 0.2.0
 

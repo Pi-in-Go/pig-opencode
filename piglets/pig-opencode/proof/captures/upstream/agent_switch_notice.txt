@@ -1,4 +1,4 @@
-   TIMELINE_OK exact reply         New session                   +
+   SWITCH_OK exact reply         +
 
   ┃
   ┃  Reply with exactly: SWITCH_OK
@@ -6,7 +6,7 @@
 
      SWITCH_OK
 
-     Build · Big Pickle · 2.2s · 3428.6 tok/s
+     Build · Big Pickle · 3.7s · 1666.7 tok/s
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Plan · Big Pickle OpenCode
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/cap-OcSession2/work                               11.4K (6%)  ctrl+p commands
+  /private/var/folders/_l/n7y26ltj6bzf554x9_k3b0w80000gp/T/oc-proof-upstream-9zz_0xo0/work  6.6K (3%)  ctrl+p commands
 

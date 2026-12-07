@@ -9,22 +9,22 @@
 
 
 
-                       ┃ /themes     Switch theme                                                ┃
-                       ┃ /thinking   Switch model variant                                        ┃
-                       ┃ /auth       Connect an integration                                      ┃
-                       ┃ /login      Configure provider authentication                           ┃
-                       ┃ /agents     Switch agent                                                ┃
-                       ┃ /continue   Switch session                                              ┃
-                       ┃ /effort     Switch model variant                                        ┃
-                       ┃ /fast       Switch model speed                                          ┃
-                       ┃ /models     Switch model                                                ┃
-                       ┃ /resume     Switch session                                              ┃
+                       ┃ /themes       Switch theme                                              ┃
+                       ┃ /thinking     Switch model variant                                      ┃
+                       ┃ /exit         Exit the app                                              ┃
+                       ┃ /q            Exit the app                                              ┃
+                       ┃ /quit         Exit the app                                              ┃
+                       ┃ /btw          One-shot answer from the session's context without adding ┃
+                       ┃ /reload       Reload keybindings, extensions, skills, prompts, themes,  ┃
+                       ┃ /auth         Connect an integration                                    ┃
+                       ┃ /automation   create an automation, or list, pause, resume and delete t ┃
+                       ┃ /login        Configure provider authentication                         ┃
                        ┃
                        ┃  /th
                        ┃
-                       ┃  Build · gpt-6.1-sol · medium
+                       ┃  Build · unknown
                        ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
+                       /…/n7y2…/T/oc-proof-piglet-m9zj6ct9/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                                                  0.2.0
+                                                                                                                 0.2.0
 

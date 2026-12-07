@@ -388,6 +388,9 @@ func (s *session) isPiGStartupNoiseToast(toast fe.Toast) bool {
 	if strings.HasPrefix(text, "MCP servers need attention:") {
 		return true
 	}
+	if strings.HasPrefix(text, "No models available. Use /login") {
+		return true
+	}
 	return false
 }
 
@@ -658,7 +661,8 @@ func (s *session) renderSplashLocked(cols, rows int, st opencodeStatus, footer f
 	leftBudget := availCols - visibleWidth(rightStr) - 2
 	var leftParts []string
 	if showHomeFooter {
-		if st.mcp != "" {
+		// Upstream feature-plugins/home/footer.tsx:23: <Show when={list().length}> — hide when 0 MCP servers.
+		if st.mcp != "" && !strings.HasPrefix(strings.TrimSpace(st.mcp), "0 ") {
 			mcpLabel := formatHomeMCPStatus(st.mcp)
 			mcpDotColor := s.theme.TextMuted
 			if strings.Contains(strings.ToLower(mcpLabel), "failed") || strings.Contains(strings.ToLower(mcpLabel), "error") {
@@ -682,16 +686,6 @@ func (s *session) renderSplashLocked(cols, rows int, st opencodeStatus, footer f
 				seg += " " + styleFg(s.theme.TextMuted, "/plugins")
 			}
 			leftParts = append(leftParts, seg)
-		}
-		if len(leftParts) == 0 && hasFooter && footer.Cwd != "" {
-			leftStr := abbreviateHomePath(footer.Cwd)
-			if footer.GitBranch != "" {
-				leftStr += ":" + footer.GitBranch
-			}
-			if leftBudget > 4 && visibleWidth(leftStr) > leftBudget {
-				leftStr = truncateFilePath(leftStr, leftBudget)
-			}
-			leftParts = append(leftParts, styleFg(s.theme.TextMuted, leftStr))
 		}
 	}
 	leftStyled := strings.Join(leftParts, "  ")
@@ -1166,6 +1160,8 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 			// Upstream routes/session/index.tsx:2087 BackgroundToolHint for running shell tool.
 			if (strings.EqualFold(strings.TrimSpace(node.Name), "shell") || strings.EqualFold(strings.TrimSpace(node.Name), "bash")) && (node.Status == fe.ToolRunning || node.Status == fe.ToolPending) {
 				transcriptLines = append(transcriptLines, "", mPad+"   "+fgHex(s.theme.TextMuted)+"Press "+fgHex(s.theme.Text)+"ctrl+b"+fgHex(s.theme.TextMuted)+" to move running work to the background"+ansiReset)
+			} else if strings.EqualFold(strings.TrimSpace(node.Name), "question") {
+				transcriptLines = append(transcriptLines, "")
 			}
 		case fe.Lines:
 			if tn.id == "header" || tn.id == "banner" || s.isPiGStartupBannerLines(node.Lines) {
