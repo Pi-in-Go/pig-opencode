@@ -10,12 +10,7 @@ import (
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
-func safeIsIdle(ctx sdk.Context) (idle bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			idle = true
-		}
-	}()
+func safeIsIdle(ctx sdk.Context) bool {
 	v, err := ctx.IsIdle()
 	if err != nil {
 		return true
@@ -23,12 +18,7 @@ func safeIsIdle(ctx sdk.Context) (idle bool) {
 	return v
 }
 
-func safeHasPendingMessages(ctx sdk.Context) (pending bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			pending = false
-		}
-	}()
+func safeHasPendingMessages(ctx sdk.Context) bool {
 	v, err := ctx.HasPendingMessages()
 	if err != nil {
 		return false
@@ -36,12 +26,7 @@ func safeHasPendingMessages(ctx sdk.Context) (pending bool) {
 	return v
 }
 
-func safeGetSteeringMessages(ctx sdk.Context) (msgs []string, ok bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			msgs, ok = nil, false
-		}
-	}()
+func safeGetSteeringMessages(ctx sdk.Context) ([]string, bool) {
 	list, err := ctx.GetSteeringMessages()
 	if err != nil {
 		return nil, false
@@ -49,12 +34,7 @@ func safeGetSteeringMessages(ctx sdk.Context) (msgs []string, ok bool) {
 	return list, true
 }
 
-func safeGetFollowUpMessages(ctx sdk.Context) (msgs []string, ok bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			msgs, ok = nil, false
-		}
-	}()
+func safeGetFollowUpMessages(ctx sdk.Context) ([]string, bool) {
 	list, err := ctx.GetFollowUpMessages()
 	if err != nil {
 		return nil, false
@@ -62,12 +42,7 @@ func safeGetFollowUpMessages(ctx sdk.Context) (msgs []string, ok bool) {
 	return list, true
 }
 
-func safeRemoveSteeringMessage(ctx sdk.Context, idx int) (removed bool, ok bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			removed, ok = false, false
-		}
-	}()
+func safeRemoveSteeringMessage(ctx sdk.Context, idx int) (bool, bool) {
 	v, err := ctx.RemoveSteeringMessage(idx)
 	if err != nil {
 		return false, false
@@ -75,12 +50,7 @@ func safeRemoveSteeringMessage(ctx sdk.Context, idx int) (removed bool, ok bool)
 	return v, true
 }
 
-func safeRemoveFollowUpMessage(ctx sdk.Context, idx int) (removed bool, ok bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			removed, ok = false, false
-		}
-	}()
+func safeRemoveFollowUpMessage(ctx sdk.Context, idx int) (bool, bool) {
 	v, err := ctx.RemoveFollowUpMessage(idx)
 	if err != nil {
 		return false, false
@@ -88,21 +58,11 @@ func safeRemoveFollowUpMessage(ctx sdk.Context, idx int) (removed bool, ok bool)
 	return v, true
 }
 
-func safeClearSteeringQueue(ctx sdk.Context) (ok bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			ok = false
-		}
-	}()
+func safeClearSteeringQueue(ctx sdk.Context) bool {
 	return ctx.ClearSteeringQueue() == nil
 }
 
-func safeClearFollowUpQueue(ctx sdk.Context) (ok bool) {
-	defer func() {
-		if r := recover(); r != nil {
-			ok = false
-		}
-	}()
+func safeClearFollowUpQueue(ctx sdk.Context) bool {
 	return ctx.ClearFollowUpQueue() == nil
 }
 
@@ -402,7 +362,6 @@ func (s *runtimeState) registerFlags(ext *sdk.Extension) {
 }
 
 func safeGetFlag(ctx sdk.Context, name string) any {
-	defer func() { _ = recover() }()
 	v, err := ctx.GetFlag(name)
 	if err != nil {
 		return nil

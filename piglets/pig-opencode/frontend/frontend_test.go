@@ -616,9 +616,11 @@ func TestStructuredTranscriptNodesAndFormSubmit(t *testing.T) {
 		"All checks passed.",
 		"1.5s",
 		"tok/s",
-		"+ 1 command, 1 edit, 4 tools",
+		"+ 1 command, 1 tool",
+		"→ Asked 1 question",
+		"+ 1 edit, 2 tools",
 		"Choose database",
-		"▸ ◉ 1. SQLite",
+		"1. SQLite",
 	} {
 		if !strings.Contains(collapsedPlain, want) {
 			t.Fatalf("expected %q in collapsed output, got:\n%s", want, collapsedPlain)
@@ -691,7 +693,7 @@ func TestSidebarCleanParsingNoRawJSONLeak(t *testing.T) {
 		t.Fatalf("Apply failed: %v", err)
 	}
 	plain := stripANSI(out.String())
-	for _, want := range []string{"[✓] Ship v2.4.3", "[ ] Tag release", "frontend.go", "render.go", "github", "linear", "Connected"} {
+	for _, want := range []string{"[✓] Ship v2.4.3", "[ ] Tag release", "frontend.go", "render.go", "github", "linear", "Connecting"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected %q in sidebar, got:\n%s", want, plain)
 		}

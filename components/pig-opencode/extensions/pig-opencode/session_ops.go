@@ -105,12 +105,7 @@ func (s *runtimeState) cmdFork(ctx sdk.Context, args string) error {
 	return nil
 }
 
-func safeSessionName(ctx sdk.Context) (name string) {
-	defer func() {
-		if r := recover(); r != nil {
-			name = ""
-		}
-	}()
+func safeSessionName(ctx sdk.Context) string {
 	return ctx.SessionName()
 }
 

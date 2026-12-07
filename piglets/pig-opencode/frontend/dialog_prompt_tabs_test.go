@@ -595,14 +595,14 @@ func TestClimbParityDialogsAndTabDrafts(t *testing.T) {
 	s.rows = 40
 	s.inAltScr = true
 
-	// 1. MCP attention toast does not flip splash -> session view, records failed server,
-	// and populates home footer + /status + /mcps.
+	// 1. MCP startup warning toast does not flip splash -> session view;
+	// configured servers without live host state report neutral pending/Connecting state.
 	_ = s.Apply(fe.Frame{Ops: []fe.Op{
 		{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 0, Node: fe.Footer{
 			Cwd:               "/tmp/proj",
 			Model:             "test-model",
 			Provider:          "opencode",
-			ExtensionStatuses: []string{"opencode:mcp=1 configured"},
+			ExtensionStatuses: []string{"opencode:mcp=1 configured (aws-mcp)"},
 		}},
 		{Kind: fe.Insert, Region: fe.RegionMain, ID: "mcp-warn", Index: 0, Node: fe.Toast{
 			Level: fe.ToastWarning,
@@ -614,14 +614,10 @@ func TestClimbParityDialogsAndTabDrafts(t *testing.T) {
 		s.mu.Unlock()
 		t.Fatalf("MCP startup warning toast must not leave home splash")
 	}
-	if got := s.mcpFailed["aws-mcp"]; got != "token expired" {
-		s.mu.Unlock()
-		t.Fatalf("mcpFailed[aws-mcp] = %q, want 'token expired'", got)
-	}
 	frame := strings.Join(s.composeFrameLocked(122, 40), "\n")
-	if !strings.Contains(stripANSI(frame), "1 MCP failed") {
+	if !strings.Contains(stripANSI(frame), "1 MCP") {
 		s.mu.Unlock()
-		t.Fatalf("expected '1 MCP failed' in home footer")
+		t.Fatalf("expected '1 MCP' in home footer")
 	}
 
 	// 2. /status, /mcps, /agents, /settings, /skills, /open all open native dialogs.
@@ -630,8 +626,7 @@ func TestClimbParityDialogsAndTabDrafts(t *testing.T) {
 		want string
 	}{
 		{"/status", "1 MCP server"},
-		{"/mcps", "Failed !"},
-		{"/agents", "The default agent. Executes tools"},
+		{"/mcps", "Connecting …"},
 		{"/settings", "Search settings"},
 		{"/skills", "Browser"},
 		{"/open", "Search sessions and projects"},

@@ -178,7 +178,7 @@ var homePaletteItems = []paletteItem{
 	{Category: "System", Title: "View debug info", Command: "/debug", Description: "View debug info"},
 	{Category: "System", Title: "Switch theme", Command: "/themes", Description: "Switch theme"},
 	{Category: "System", Title: "Help", Command: "/help", Description: "Help"},
-	{Category: "System", Title: "Exit the app", Command: "/exit", Description: "Exit the app"},
+	{Category: "System", Title: "Exit the app", Command: "/exit", Shortcut: "ctrl+c, ctrl+d, ctrl+x q", Description: "Exit the app"},
 	// Session
 	{Category: "Session", Title: "Switch session", Command: "/sessions", Shortcut: "ctrl+x l", Description: "Switch session"},
 	{Category: "Session", Title: "New session", Command: "/new", Shortcut: "ctrl+x n", Description: "New session"},
@@ -249,7 +249,7 @@ var sessionPaletteItems = []paletteItem{
 	{Category: "System", Title: "View debug info", Command: "/debug", Description: "View debug info"},
 	{Category: "System", Title: "Switch theme", Command: "/themes", Description: "Switch theme"},
 	{Category: "System", Title: "Help", Command: "/help", Description: "Help"},
-	{Category: "System", Title: "Exit the app", Command: "/exit", Description: "Exit the app"},
+	{Category: "System", Title: "Exit the app", Command: "/exit", Shortcut: "ctrl+c, ctrl+d, ctrl+x q", Description: "Exit the app"},
 	// Agent
 	{Category: "Agent", Title: "Switch model", Command: "/models", Shortcut: "ctrl+x m", Description: "Switch model"},
 	{Category: "Agent", Title: "Switch agent", Command: "/agents", Shortcut: "ctrl+x a", Description: "Switch agent"},
@@ -345,8 +345,6 @@ type session struct {
 	jumpRow              int
 	queuedDockStartRow   int
 	queuedDockEndRow     int
-	// Failed MCP servers captured from PiG host "MCP servers need attention:" toasts (name -> error).
-	mcpFailed map[string]string
 	// Live queued messages from PiG Frame.QueuedMessages (PiG >= 50547432fc).
 	frameQueued []string
 	toastTimer  *time.Timer
@@ -1256,9 +1254,16 @@ func (s *session) filteredPaletteItemsLocked() []paletteItem {
 	if q == "" {
 		return catalog
 	}
-	out := make([]paletteItem, 0, len(catalog)+1)
+	// Upstream command-palette.tsx:37-50: when searching, include both commands (deduped, without Suggested)
+	// and Settings items (with SearchFooter "Settings · <Category>"), scored via fuzzysort with threshold 0.7.
+	type candidate struct {
+		item       paletteItem
+		searchText string
+	}
+	var cands []candidate
+	var jumpItems []paletteItem
 	if sessID, ok := extractSessionJumpID(raw); ok {
-		out = append(out, paletteItem{
+		jumpItems = append(jumpItems, paletteItem{
 			Category:    "Session",
 			Title:       "Jump to session " + sessID,
 			Command:     "/resume " + sessID,
@@ -1267,7 +1272,6 @@ func (s *session) filteredPaletteItemsLocked() []paletteItem {
 	}
 	seen := make(map[string]bool)
 	for _, it := range catalog {
-		// Avoid duplicate matches when searching across Suggested + category sections.
 		if it.Category == "Suggested" {
 			continue
 		}
@@ -1275,13 +1279,92 @@ func (s *session) filteredPaletteItemsLocked() []paletteItem {
 		if seen[key] {
 			continue
 		}
-		if strings.Contains(strings.ToLower(it.Title), q) ||
-			strings.Contains(strings.ToLower(it.Command), q) ||
-			strings.Contains(strings.ToLower(it.Category), q) ||
-			strings.Contains(strings.ToLower(it.Description), q) {
-			seen[key] = true
-			out = append(out, it)
+		seen[key] = true
+		// Upstream command-palette.tsx:25: searchText is [command.id, command.description]
+		// (where description is only set when distinct from title, not duplicating title).
+		st := ""
+		if it.Description != "" && it.Description != it.Title {
+			st = it.Description
 		}
+		cands = append(cands, candidate{item: it, searchText: st})
+	}
+	// Add upstream settings items (dialog-config.tsx / command-palette.tsx:37-46).
+	paletteSettings := []struct {
+		title, cat, keywords string
+	}{
+		{"Theme", "Appearance", "color scheme colors"},
+		{"Color mode", "Appearance", "dark mode light mode system theme"},
+		{"Animations", "Appearance", "motion effects"},
+		{"Sidebar", "Session", "side panel"},
+		{"Scrollbar", "Session", "scroll bar"},
+		{"Scroll on send", "Session", "submit scroll position jump to latest follow"},
+		{"Thinking", "Session", "reasoning chain of thought"},
+		{"Markdown", "Session", "syntax concealment rendering"},
+		{"Tool grouping", "Session", "transcript messages reads searches"},
+		{"Verbosity", "Session", "detail activity summary transcript"},
+		{"Transcript images", "Session", "images inline"},
+		{"TPS", "Session", "tokens per second speed"},
+		{"New session location", "Session", "launch directory workspace"},
+		{"Permissions", "Session", "auto accept approval"},
+		{"Mode", "Tabs", ""},
+		{"Scope", "Tabs", ""},
+		{"Layout", "Tabs", "sidebar orientation left"},
+		{"Indicators", "Tabs", "tab numbers number mode status icons"},
+		{"Layout", "Diffs", "diff layout split diff unified diff"},
+		{"Wrapping", "Diffs", "diff wrap word wrap line wrap"},
+		{"File tree", "Diffs", "diff files"},
+		{"Window title", "Terminal", "terminal title tab title"},
+		{"Copy behavior", "Terminal", "selection clipboard"},
+		{"Developer tools", "Debug", "debug bar developer tools"},
+	}
+	for _, ps := range paletteSettings {
+		cands = append(cands, candidate{
+			item: paletteItem{
+				Category:    "Settings · " + ps.cat,
+				Title:       ps.title,
+				Command:     "/settings",
+				Description: ps.title,
+			},
+			searchText: ps.keywords,
+		})
+	}
+	type scored struct {
+		item  paletteItem
+		score float64
+		orig  int
+	}
+	var hits []scored
+	for i, c := range cands {
+		ts, tok := fuzzysortSingle(raw, c.item.Title)
+		cat := c.item.Category
+		if strings.HasPrefix(cat, "Settings · ") {
+			cat = strings.TrimPrefix(cat, "Settings · ")
+		}
+		cs, cok := fuzzysortSingle(raw, cat)
+		ss, sok := fuzzysortSingle(raw, c.searchText)
+		if !tok && !cok && !sok {
+			continue
+		}
+		total := ts*2.0 + cs + ss
+		if total < 0.7 {
+			continue
+		}
+		// Upstream dialog-select.tsx:230-231: scoreFn returns r[0].score*2 + r[1].score + r[2].score.
+		hits = append(hits, scored{item: c.item, score: total, orig: i})
+	}
+	for i := 1; i < len(hits); i++ {
+		cur := hits[i]
+		j := i - 1
+		for j >= 0 && hits[j].score < cur.score {
+			hits[j+1] = hits[j]
+			j--
+		}
+		hits[j+1] = cur
+	}
+	out := make([]paletteItem, 0, len(jumpItems)+len(hits))
+	out = append(out, jumpItems...)
+	for _, h := range hits {
+		out = append(out, h.item)
 	}
 	return out
 }
@@ -1907,7 +1990,6 @@ func (s *session) applyOpLocked(op fe.Op) {
 				s.scrollOffset = 0
 			}
 			if toast, ok := op.Node.(fe.Toast); ok {
-				s.captureMCPAttentionToastLocked(toast)
 				s.enqueueHostToastLocked(toast)
 			}
 		}

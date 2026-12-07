@@ -239,12 +239,7 @@ func (s *runtimeState) cmdRestart(ctx sdk.Context, _ string) error {
 	return nil
 }
 
-func safeHostReload(ctx sdk.Context) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("reload unavailable: %v", r)
-		}
-	}()
+func safeHostReload(ctx sdk.Context) error {
 	return ctx.Reload()
 }
 
@@ -288,111 +283,9 @@ func (s *runtimeState) cmdShell(ctx sdk.Context, args string) error {
 	return nil
 }
 
-// fuzzyMatchScore ports fuzzysort's substring/subsequence scoring (normalized 0..1):
-// exact substring match (especially at a word boundary) scores higher than scattered
-// subsequence matches, and shorter targets rank above longer ones for equal match quality.
+// fuzzyMatchScore delegates to the exact fuzzysort v3.1.0 port (fuzzysort.go).
 func fuzzyMatchScore(query, target string) (float64, bool) {
-	q := strings.ToLower(strings.TrimSpace(query))
-	if q == "" {
-		return 1.0, true
-	}
-	t := strings.ToLower(target)
-	if t == "" {
-		return 0, false
-	}
-	qRunes := []rune(q)
-	tRunes := []rune(t)
-	if len(qRunes) > len(tRunes) {
-		return 0, false
-	}
-	isBoundary := func(idx int) bool {
-		if idx == 0 {
-			return true
-		}
-		prev := tRunes[idx-1]
-		return prev == ' ' || prev == '/' || prev == '-' || prev == '_' || prev == '.'
-	}
-	// 1. Prefer exact contiguous substring match (earliest word-boundary hit wins).
-	bestSub := -1
-	bestSubBoundary := false
-	for i := 0; i <= len(tRunes)-len(qRunes); i++ {
-		ok := true
-		for j := range qRunes {
-			if tRunes[i+j] != qRunes[j] {
-				ok = false
-				break
-			}
-		}
-		if ok {
-			b := isBoundary(i)
-			if bestSub < 0 || (b && !bestSubBoundary) {
-				bestSub = i
-				bestSubBoundary = b
-				if b {
-					break
-				}
-			}
-		}
-	}
-	if bestSub >= 0 {
-		base := 0.80
-		if bestSubBoundary {
-			base = 0.92
-		}
-		lenPenalty := float64(len(tRunes)-len(qRunes)) * 0.002
-		posPenalty := float64(bestSub) * 0.003
-		score := base - lenPenalty - posPenalty
-		if score < 0.50 {
-			score = 0.50
-		}
-		return score, true
-	}
-	// 2. Fallback: greedy subsequence match.
-	qi := 0
-	firstMatch := -1
-	lastMatch := -1
-	consecutive := 0
-	maxConsecutive := 0
-	wordBoundaryHits := 0
-	for ti := 0; ti < len(tRunes) && qi < len(qRunes); ti++ {
-		if tRunes[ti] == qRunes[qi] {
-			if firstMatch < 0 {
-				firstMatch = ti
-			}
-			if lastMatch >= 0 && ti == lastMatch+1 {
-				consecutive++
-			} else {
-				consecutive = 1
-			}
-			if consecutive > maxConsecutive {
-				maxConsecutive = consecutive
-			}
-			if isBoundary(ti) {
-				wordBoundaryHits++
-			}
-			lastMatch = ti
-			qi++
-		}
-	}
-	if qi < len(qRunes) {
-		return 0, false
-	}
-	span := float64(lastMatch - firstMatch + 1)
-	if span < 1 {
-		span = 1
-	}
-	density := float64(len(qRunes)) / span
-	contigBonus := float64(maxConsecutive) / float64(len(qRunes))
-	boundaryBonus := float64(wordBoundaryHits) / float64(len(qRunes))
-	lenPenalty := float64(len(tRunes)) * 0.001
-	score := 0.25*density + 0.20*contigBonus + 0.15*boundaryBonus - lenPenalty
-	if score > 0.49 {
-		score = 0.49
-	}
-	if score < 0.001 {
-		score = 0.001
-	}
-	return score, true
+	return fuzzysortSingle(query, target)
 }
 
 // vcsAdapterInfo captures VCS status for Git or Mercurial repositories

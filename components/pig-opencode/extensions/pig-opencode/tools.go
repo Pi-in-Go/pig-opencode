@@ -342,7 +342,6 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 }
 
 func safeSessionID(ctx sdk.Context) string {
-	defer func() { _ = recover() }()
 	if id, err := ctx.GetSessionID(); err == nil && id != "" {
 		return id
 	}

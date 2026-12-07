@@ -1383,29 +1383,14 @@ func extractMatchSnippet(text, query string, maxLen int) string {
 	return snippet
 }
 
-func safeGetBranch(ctx sdk.Context) (branch []sdk.BranchEntry, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetBranch(ctx sdk.Context) ([]sdk.BranchEntry, error) {
 	return ctx.GetBranch()
 }
 
-func safeGetThinkingLevel(ctx sdk.Context) (lvl string, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetThinkingLevel(ctx sdk.Context) (string, error) {
 	return ctx.GetThinkingLevel()
 }
 
-func safeGetMcpServers(ctx sdk.Context) (srvs []sdk.RegisteredMcpServer, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetMcpServers(ctx sdk.Context) ([]sdk.RegisteredMcpServer, error) {
 	return ctx.GetMcpServers()
 }

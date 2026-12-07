@@ -250,27 +250,32 @@ func (s *session) renderPermissionCardLocked(card fe.FormCard, width int) []stri
 
 	opts := permissionCardOptions(card)
 	action, pattern, icon := permissionCardActionAndPattern(card)
-	bd := s.theme.Warning
+	bd := s.theme.Secondary
 	bar := fgHex(bd) + bgHex(bg) + "┃" + ansiReset
+	// Upstream permission.tsx:525 outer box has paddingLeft=1, inner header/body have paddingLeft=1 => 2 spaces after ┃.
 	row := func(content string) string {
-		return bar + bgHex(bg) + " " + ansiReset + padRightBg(content, bg, innerW)
+		return bar + bgHex(bg) + "  " + ansiReset + padRightBg(content, bg, innerW-1)
 	}
 	rowWithBg := func(lineBg string) string {
-		return fgHex(bd) + bgHex(lineBg) + "┃" + ansiReset + bgHex(lineBg) + " " + ansiReset
+		return fgHex(bd) + bgHex(lineBg) + "┃" + ansiReset + bgHex(lineBg) + "  " + ansiReset
 	}
 
 	var out []string
+	// Top padding row inside card (upstream permission.tsx:525 paddingTop={1}).
+	out = append(out, row(""))
 	// Header: `△ Permission required` (upstream permission.tsx:206 hides the action subtitle for shell).
-	out = append(out, row(fgHex(s.theme.Warning)+bgHex(bg)+"△ "+fgHex(s.theme.Text)+ansiBold+"Permission required"+ansiReset))
+	out = append(out, row(fgHex(s.theme.Warning)+bgHex(bg)+"△ "+fgHex(s.theme.Text)+"Permission required"+ansiReset))
 	if action != "" && !strings.EqualFold(action, "shell") && !strings.EqualFold(action, "bash") {
 		sub := "  " + fgHex(s.theme.TextMuted) + bgHex(bg) + icon + " " + fgHex(s.theme.Text) + sanitizeSingleRow(action) + ansiReset
 		out = append(out, row(sub))
 	}
+	// Gap between header and body (upstream permission.tsx:525 gap={1}).
+	out = append(out, row(""))
 	// Body: when focused on "always", show permissionAlwaysLines rule preview;
 	// otherwise show EditBody diff preview (if diff present) or pattern lines.
 	selectedOpt := opts[s.permCard.optionIdx]
 	if selectedOpt.value == "always" {
-		out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+"  This will always allow the following patterns for this project."+ansiReset))
+		out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+"This will always allow the following patterns for this project."+ansiReset))
 		rulePreview := selectedOpt.description
 		if rulePreview == "" {
 			rulePreview = pattern
@@ -278,24 +283,31 @@ func (s *session) renderPermissionCardLocked(card fe.FormCard, width int) []stri
 		if rulePreview == "" {
 			rulePreview = action + " *"
 		}
-		out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+"  - "+sanitizeSingleRow(rulePreview)+ansiReset))
+		for _, rp := range strings.Split(rulePreview, ",") {
+			rp = strings.TrimSpace(rp)
+			if rp == "" {
+				continue
+			}
+			out = append(out, row(""))
+			out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+"- "+sanitizeSingleRow(rp)+ansiReset))
+		}
 	} else if pattern != "" {
 		if strings.Contains(pattern, "@@") || strings.Contains(pattern, "\n+") || strings.Contains(pattern, "\n-") {
 			useSplit := s.diffViewMode == "split" || (s.diffViewMode != "unified" && s.cols > 120)
-			out = append(out, s.renderPatchDiffLocked(pattern, "", innerW, useSplit, s.permCard.fullscreen, rowWithBg)...)
+			out = append(out, s.renderPatchDiffLocked(pattern, "", innerW-1, useSplit, s.permCard.fullscreen, rowWithBg)...)
 		} else if strings.EqualFold(action, "external_directory") {
-			out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+"  Patterns"+ansiReset))
+			out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+"Patterns"+ansiReset))
 			for _, pl := range strings.Split(strings.ReplaceAll(pattern, "\r\n", "\n"), "\n") {
 				if strings.TrimSpace(pl) != "" {
-					out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+"  "+sanitizeSingleRow(pl)+ansiReset))
+					out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+sanitizeSingleRow(pl)+ansiReset))
 				}
 			}
 		} else {
 			for _, pl := range strings.Split(strings.ReplaceAll(pattern, "\r\n", "\n"), "\n") {
 				if strings.TrimSpace(pl) != "" {
-					prefix := "  "
+					prefix := ""
 					if strings.EqualFold(action, "shell") || strings.EqualFold(action, "bash") {
-						prefix = "  $ "
+						prefix = "$ "
 					}
 					out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+prefix+sanitizeSingleRow(pl)+ansiReset))
 				}
@@ -303,7 +315,13 @@ func (s *session) renderPermissionCardLocked(card fe.FormCard, width int) []stri
 		}
 	}
 
-	// Horizontal option pills: [ Allow once ]  [ Always allow ]  [ Reject ]
+	// Bottom padding of body (paddingBottom=1) + top padding of footer bar (paddingTop=1)
+	// (upstream permission.tsx:525,545).
+	out = append(out, row(""))
+	footerBg := bg
+	out = append(out, rowWithBg(footerBg)+padRightBg("", footerBg, innerW-1))
+
+	// Horizontal option pills + right-aligned hints on one row when wide (upstream permission.tsx:541-613).
 	var pillParts []string
 	for i, opt := range opts {
 		lbl := opt.label
@@ -322,15 +340,26 @@ func (s *session) renderPermissionCardLocked(card fe.FormCard, width int) []stri
 			pillParts = append(pillParts, fgHex(s.theme.TextMuted)+bgHex(s.theme.BackgroundElement)+" "+lbl+" "+ansiReset)
 		}
 	}
-	out = append(out, row("  "+strings.Join(pillParts, bgHex(bg)+"  ")))
-
-	// Footer hints matching upstream PermissionPrompt.
-	hints := fgHex(s.theme.Text) + bgHex(bg) + "ctrl+f " + fgHex(s.theme.TextMuted) + "fullscreen  " +
+	pills := strings.Join(pillParts, bgHex(footerBg)+" ")
+	hints := fgHex(s.theme.Text) + bgHex(footerBg) + "ctrl+f " + fgHex(s.theme.TextMuted) + "fullscreen  " +
 		fgHex(s.theme.Text) + "⇆ " + fgHex(s.theme.TextMuted) + "select  " +
-		fgHex(s.theme.Text) + "enter " + fgHex(s.theme.TextMuted) + "confirm  " +
-		fgHex(s.theme.Text) + "r " + fgHex(s.theme.TextMuted) + "reject with reason  " +
-		fgHex(s.theme.Text) + "esc " + fgHex(s.theme.TextMuted) + "reject" + ansiReset
-	out = append(out, row(hints))
+		fgHex(s.theme.Text) + "enter " + fgHex(s.theme.TextMuted) + "confirm" + ansiReset
+	if s.cols > 0 && s.cols < 80 {
+		out = append(out, rowWithBg(footerBg)+padRightBg(pills, footerBg, innerW-1))
+		out = append(out, rowWithBg(footerBg)+padRightBg(hints, footerBg, innerW-1))
+	} else {
+		pw := visibleWidth(pills)
+		hw := visibleWidth(hints)
+		gap := (innerW - 1) - pw - hw
+		if gap < 1 {
+			gap = 1
+		}
+		// Upstream permission.tsx:546 paddingLeft={2} puts pills at col 3 (┃ + 2 spaces + pill's leading space).
+		combined := pills + bgHex(footerBg) + strings.Repeat(" ", gap) + hints
+		out = append(out, rowWithBg(footerBg)+padRightBg(clipANSI(combined, innerW-1), footerBg, innerW-1))
+	}
+	// Bottom padding of footer bar (upstream permission.tsx:548 paddingBottom={1}).
+	out = append(out, rowWithBg(footerBg)+padRightBg("", footerBg, innerW-1))
 	return out
 }
 

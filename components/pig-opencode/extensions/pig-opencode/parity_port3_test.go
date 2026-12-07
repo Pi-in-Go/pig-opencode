@@ -20,7 +20,7 @@ func TestSlashCommandsV3RegisteredAndExecutable(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "xdg"))
 	st := newRuntimeState(tmp)
-	var ctx sdk.Context
+	ctx := newTestSDKContext(t, "")
 	if err := st.cmdAutomation(ctx, "create Nightly check | 0 2 * * * | run tests"); err != nil {
 		t.Fatalf("cmdAutomation create: %v", err)
 	}
@@ -161,7 +161,7 @@ func TestProviderHooksVerbosityAndOverlays(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := newRuntimeState(tmp)
-	var ctx sdk.Context
+	ctx := newTestSDKContext(t, "")
 
 	// Test before_provider_request with GPT-6 model: verbosity default + provider/model/variant/agent overlays.
 	payload := map[string]any{"model": "gpt-6.1-sol"}
@@ -292,7 +292,7 @@ func TestHomeMemoryAndMCPCodeModePromptWiring(t *testing.T) {
 	}
 
 	// 3. FormatMCPInstructionsXML and SummarizeCodeModeCatalog + RenderToolTypeScriptSignature wired in production paths.
-	var ctx sdk.Context
+	ctx := newTestSDKContext(t, "")
 	mcpXML := st.buildMCPInstructionsPrompt(ctx, cfg)
 	if !strings.Contains(mcpXML, "<mcp_instructions>") || !strings.Contains(mcpXML, `name="docs"`) {
 		t.Fatalf("expected <mcp_instructions> XML, got %q", mcpXML)

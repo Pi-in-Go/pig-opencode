@@ -507,35 +507,19 @@ func extractLastAssistantText(msgs []map[string]any) string {
 	return ""
 }
 
-func safeCreateAgentSession(ctx sdk.Context, opts sdk.CreateAgentSessionOptions) (sess *sdk.AgentSession, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeCreateAgentSession(ctx sdk.Context, opts sdk.CreateAgentSessionOptions) (*sdk.AgentSession, error) {
 	return ctx.CreateAgentSession(opts)
 }
 
-func safeFindModel(ctx sdk.Context, providerID, modelID string) (m map[string]any, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeFindModel(ctx sdk.Context, providerID, modelID string) (map[string]any, error) {
 	return ctx.ModelRegistry().Find(providerID, modelID)
 }
 
-func safeGetModelAuth(ctx sdk.Context, model map[string]any) (a map[string]any, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetModelAuth(ctx sdk.Context, model map[string]any) (map[string]any, error) {
 	return ctx.ModelRegistry().GetApiKeyAndHeaders(model)
 }
 
 func safeModelID(ctx sdk.Context) string {
-	defer func() { _ = recover() }()
 	return ctx.Model()
 }
 

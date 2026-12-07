@@ -362,12 +362,10 @@ func (s *runtimeState) syncActiveTools(ctx sdk.Context, modelID string) {
 		modelID = safeModelID(ctx)
 	}
 	active := activeToolListForModel(modelID, s.getConfig())
-	defer func() { _ = recover() }()
 	ctx.SetActiveTools(active)
 }
 
 func safeModelQualified(ctx sdk.Context) string {
-	defer func() { _ = recover() }()
 	return ctx.ModelQualified()
 }
 
@@ -396,7 +394,6 @@ func (s *runtimeState) effectiveCwd(ctx sdk.Context) string {
 	if cwd != "" {
 		return cwd
 	}
-	defer func() { _ = recover() }()
 	if c := ctx.Cwd(); c != "" {
 		return c
 	}
@@ -617,12 +614,7 @@ func (s *runtimeState) markRead(absPath string) {
 	s.mu.Unlock()
 }
 
-func safeGetModelDisplayName(ctx sdk.Context) (name string) {
-	defer func() {
-		if recover() != nil {
-			name = ""
-		}
-	}()
+func safeGetModelDisplayName(ctx sdk.Context) string {
 	info, err := ctx.GetModelInfo()
 	if err != nil || info == nil {
 		return ""
@@ -688,7 +680,6 @@ func (s *runtimeState) publishStatus(ctx sdk.Context) {
 }
 
 func (s *runtimeState) safeSetStatus(ctx sdk.Context, key, val string) {
-	defer func() { _ = recover() }()
 	if strings.HasPrefix(key, "opencode:") {
 		if val == "" {
 			ctx.ClearStatus(key)
@@ -1110,24 +1101,21 @@ func rankSlashAutocompleteItemsWithCustom(items []sdk.AutocompleteItem, query st
 		for _, it := range out {
 			key := slashKey(it)
 			nameTarget := "/" + key
-			best := 0.0
-			matched := false
-			if sc, ok := fuzzyMatchScore(q, nameTarget); ok {
-				best = sc
-				matched = true
-				if strings.HasPrefix(nameTarget, "/"+q) {
-					best *= 2.0
-				}
+			// Upstream autocomplete.tsx:561-581: fuzzysort over [nameTarget, description],
+			// score is max of field scores (with multi-match bonus) * 2 if nameTarget starts with "/" + q.
+			ns, nok := fuzzyMatchScore(q, nameTarget)
+			ds, dok := fuzzyMatchScore(q, it.Description)
+			if !nok && !dok {
+				continue
 			}
-			if sc, ok := fuzzyMatchScore(q, it.Description); ok {
-				if !matched || sc > best {
-					best = sc
-					matched = true
-				}
+			best := ns
+			if ds > best {
+				best = ds
 			}
-			if matched {
-				scored = append(scored, scoredItem{item: it, score: best, key: key})
+			if nok && strings.HasPrefix(nameTarget, "/"+q) {
+				best *= 2.0
 			}
+			scored = append(scored, scoredItem{item: it, score: best, key: key})
 		}
 		if len(scored) > 0 {
 			sort.SliceStable(scored, func(i, j int) bool {
@@ -1434,12 +1422,7 @@ func (s *runtimeState) autocompleteFactory(_ sdk.Context, prev *sdk.Autocomplete
 	}, nil
 }
 
-func isActiveSessionContext(ctx sdk.Context) (active bool) {
-	defer func() {
-		if recover() != nil {
-			active = false
-		}
-	}()
+func isActiveSessionContext(ctx sdk.Context) bool {
 	branch, err := ctx.GetBranch()
 	if err != nil {
 		return false
@@ -1482,9 +1465,6 @@ func serviceTierForSpeed(speed string) string {
 }
 
 func safeSetServiceTier(ctx sdk.Context, tier string) {
-	defer func() {
-		_ = recover()
-	}()
 	_ = ctx.SetServiceTier(tier)
 }
 
@@ -1642,12 +1622,7 @@ func (s *runtimeState) generateSessionTitleWithModel(ctx sdk.Context, firstPromp
 	return text
 }
 
-func safeGetModelAuthRaw(ctx sdk.Context, provider, id string) (raw []byte, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetModelAuthRaw(ctx sdk.Context, provider, id string) ([]byte, error) {
 	return ctx.GetModelAuth(provider, id)
 }
 
@@ -1725,20 +1700,10 @@ func GenerateSessionSummary(branch []sdk.BranchEntry, modifiedFiles []string) st
 	return strings.TrimRight(b.String(), "\n")
 }
 
-func safeGetSessionName(ctx sdk.Context) (name *string, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetSessionName(ctx sdk.Context) (*string, error) {
 	return ctx.GetSessionName()
 }
 
-func safeSetSessionName(ctx sdk.Context, name string) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeSetSessionName(ctx sdk.Context, name string) error {
 	return ctx.SetSessionName(name)
 }

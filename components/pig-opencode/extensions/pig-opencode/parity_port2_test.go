@@ -316,7 +316,7 @@ func TestBuiltinSkillAPIDocsAll34URIs(t *testing.T) {
 	if len(uris) != 34 {
 		t.Fatalf("expected 34 skill://opencode/api* URIs (index + 33 groups), got %d", len(uris))
 	}
-	var ctx sdk.Context
+	ctx := newTestSDKContext(t, "")
 	for _, uri := range uris {
 		res, err := state.handleRead(ctx, map[string]any{"path": uri})
 		if err != nil {
@@ -388,7 +388,7 @@ func TestWebSearchFirecrawlAndTinyFishAndTavilyKeyless(t *testing.T) {
 	defer srv.Close()
 
 	state := newRuntimeState(t.TempDir())
-	var ctx sdk.Context
+	ctx := newTestSDKContext(t, "")
 
 	for _, prov := range []string{"firecrawl", "tinyfish", "tavily"} {
 		state.mu.Lock()
@@ -411,7 +411,7 @@ func TestWebSearchFirecrawlAndTinyFishAndTavilyKeyless(t *testing.T) {
 
 func TestQueuedPromptsAndSwitchBridge(t *testing.T) {
 	state := newRuntimeState(t.TempDir())
-	var ctx sdk.Context
+	ctx := newTestSDKContext(t, "")
 	state.enqueuePrompt(ctx, "first follow-up")
 	state.enqueuePrompt(ctx, "second follow-up")
 	if len(state.queuedPrompts) != 2 {

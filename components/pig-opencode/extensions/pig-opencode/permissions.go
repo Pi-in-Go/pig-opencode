@@ -886,7 +886,71 @@ func computeSavePatterns(normPerm, pattern string) []string {
 	if pattern == "" {
 		return []string{"*"}
 	}
+	if normPerm == "shell" || normPerm == "bash" {
+		// Upstream core/src/shell/parse.ts:648-654 splits compound shell commands on &&, ||, ;, |
+		// and saves `<cmd> *` per subcommand.
+		parts := splitShellSubcommands(pattern)
+		if len(parts) > 0 {
+			seen := make(map[string]struct{}, len(parts))
+			out := make([]string, 0, len(parts))
+			for _, p := range parts {
+				toks := strings.Fields(p)
+				if len(toks) == 0 {
+					continue
+				}
+				pat := toks[0] + " *"
+				if _, dup := seen[pat]; !dup {
+					seen[pat] = struct{}{}
+					out = append(out, pat)
+				}
+			}
+			if len(out) > 0 {
+				return out
+			}
+		}
+	}
 	return []string{pattern}
+}
+
+func splitShellSubcommands(cmd string) []string {
+	var parts []string
+	var cur strings.Builder
+	inSingle, inDouble := false, false
+	for i := 0; i < len(cmd); i++ {
+		c := cmd[i]
+		if c == '\'' && !inDouble {
+			inSingle = !inSingle
+			cur.WriteByte(c)
+			continue
+		}
+		if c == '"' && !inSingle {
+			inDouble = !inDouble
+			cur.WriteByte(c)
+			continue
+		}
+		if !inSingle && !inDouble {
+			if (c == '&' && i+1 < len(cmd) && cmd[i+1] == '&') || (c == '|' && i+1 < len(cmd) && cmd[i+1] == '|') {
+				if s := strings.TrimSpace(cur.String()); s != "" {
+					parts = append(parts, s)
+				}
+				cur.Reset()
+				i++
+				continue
+			}
+			if c == ';' || c == '|' {
+				if s := strings.TrimSpace(cur.String()); s != "" {
+					parts = append(parts, s)
+				}
+				cur.Reset()
+				continue
+			}
+		}
+		cur.WriteByte(c)
+	}
+	if s := strings.TrimSpace(cur.String()); s != "" {
+		parts = append(parts, s)
+	}
+	return parts
 }
 
 // isMutatingBashCommand detects common mutating shell commands in plan mode.

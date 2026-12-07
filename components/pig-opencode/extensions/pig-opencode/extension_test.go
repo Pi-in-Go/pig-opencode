@@ -142,6 +142,7 @@ func TestMalformedConfigNonFatal(t *testing.T) {
 }
 
 func TestPermissionEngineLastMatchWinsAndPlanMode(t *testing.T) {
+	testCtx := newTestSDKContext(t, "")
 	cfg := &OpenCodeConfig{
 		PermissionRules: []PermissionRule{
 			{Permission: "bash", Pattern: "*", Action: ActionDeny},
@@ -170,15 +171,16 @@ func TestPermissionEngineLastMatchWinsAndPlanMode(t *testing.T) {
 	if got := planEng.Evaluate("edit", ".opencode/plans/design.md"); got != ActionAllow {
 		t.Fatalf("expected plan mode to allow edit on .opencode/plans/design.md, got %s", got)
 	}
-	if err := planEng.Check(sdk.Context{}, "bash", "rm -rf build/", "plan"); err == nil {
+	if err := planEng.Check(testCtx, "bash", "rm -rf build/", "plan"); err == nil {
 		t.Fatalf("expected plan mode to deny mutating bash command")
 	}
-	if err := planEng.Check(sdk.Context{}, "bash", "git status", "plan"); err != nil {
+	if err := planEng.Check(testCtx, "bash", "git status", "plan"); err != nil {
 		t.Fatalf("expected plan mode to allow read-only bash command, got %v", err)
 	}
 }
 
 func TestReadToolFileDirOffsetAndAgentsMD(t *testing.T) {
+	testCtx := newTestSDKContext(t, "")
 	tmp := t.TempDir()
 	sub := filepath.Join(tmp, "pkg")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
@@ -194,7 +196,7 @@ func TestReadToolFileDirOffsetAndAgentsMD(t *testing.T) {
 
 	st := newRuntimeState(tmp)
 
-	res, err := st.handleRead(sdk.Context{}, map[string]any{
+	res, err := st.handleRead(testCtx, map[string]any{
 		"path":   filePath,
 		"offset": 2,
 		"limit":  2,
@@ -214,7 +216,7 @@ func TestReadToolFileDirOffsetAndAgentsMD(t *testing.T) {
 	}
 
 	// Negative offset tail read (v2.4.3).
-	tailRes, err := st.handleRead(sdk.Context{}, map[string]any{
+	tailRes, err := st.handleRead(testCtx, map[string]any{
 		"path":   filePath,
 		"offset": -2,
 	})
@@ -226,7 +228,7 @@ func TestReadToolFileDirOffsetAndAgentsMD(t *testing.T) {
 	}
 
 	// Directory listing.
-	dirRes, err := st.handleRead(sdk.Context{}, map[string]any{"path": tmp})
+	dirRes, err := st.handleRead(testCtx, map[string]any{"path": tmp})
 	if err != nil {
 		t.Fatalf("dir read failed: %v", err)
 	}
@@ -237,12 +239,13 @@ func TestReadToolFileDirOffsetAndAgentsMD(t *testing.T) {
 }
 
 func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
+	testCtx := newTestSDKContext(t, "")
 	tmp := t.TempDir()
 	st := newRuntimeState(tmp)
 
 	// 1. write
 	target := filepath.Join(tmp, "src", "app.ts")
-	wRes, err := st.handleWrite(sdk.Context{}, map[string]any{
+	wRes, err := st.handleWrite(testCtx, map[string]any{
 		"filePath": target,
 		"content":  "function greet() {\n    console.log('hi');\n    return 1;\n}\n",
 	})
@@ -254,7 +257,7 @@ func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
 	}
 
 	// 2. edit (fuzzy indentation + replaceAll)
-	eRes, err := st.handleEdit(sdk.Context{}, map[string]any{
+	eRes, err := st.handleEdit(testCtx, map[string]any{
 		"filePath":  target,
 		"oldString": "  console.log('hi');",
 		"newString": "    console.log('hello');",
@@ -267,7 +270,7 @@ func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
 	}
 
 	// 3. glob
-	gRes, err := st.handleGlob(sdk.Context{}, map[string]any{
+	gRes, err := st.handleGlob(testCtx, map[string]any{
 		"pattern": "**/*.ts",
 		"path":    tmp,
 	})
@@ -279,7 +282,7 @@ func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
 	}
 
 	// 4. grep with brace include
-	grRes, err := st.handleGrep(sdk.Context{}, map[string]any{
+	grRes, err := st.handleGrep(testCtx, map[string]any{
 		"pattern": "hello",
 		"path":    tmp,
 		"include": "*.{ts,tsx}",
@@ -292,7 +295,7 @@ func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
 	}
 
 	// 5. bash
-	bRes, err := st.handleBash(sdk.Context{}, map[string]any{
+	bRes, err := st.handleBash(testCtx, map[string]any{
 		"command": "echo ok-bash",
 		"workdir": tmp,
 	})
@@ -304,7 +307,7 @@ func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
 	}
 
 	// 6. todowrite
-	tRes, err := st.handleTodoWrite(sdk.Context{}, map[string]any{
+	tRes, err := st.handleTodoWrite(testCtx, map[string]any{
 		"todos": []map[string]any{
 			{"content": "Ship pig-opencode", "status": "in_progress", "priority": "high"},
 		},
@@ -317,7 +320,7 @@ func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
 	}
 
 	// 6b. todowrite with optional id and priority fields (exact scripted turn payload).
-	tRes2, err := st.handleTodoWrite(sdk.Context{}, map[string]any{
+	tRes2, err := st.handleTodoWrite(testCtx, map[string]any{
 		"todos": []any{
 			map[string]any{"id": "1", "content": "Update notes.txt", "status": "completed", "priority": "high"},
 			map[string]any{"id": "2", "content": "Verify output", "status": "pending", "priority": "medium"},
@@ -336,7 +339,7 @@ func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
 		BaseDir:    tmp,
 		SourcePath: filepath.Join(tmp, "SKILL.md"),
 	}
-	skRes, err := st.handleSkill(sdk.Context{}, map[string]any{"name": "demo"})
+	skRes, err := st.handleSkill(testCtx, map[string]any{"name": "demo"})
 	if err != nil {
 		t.Fatalf("skill failed: %v", err)
 	}
@@ -354,7 +357,7 @@ func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	wfRes, err := st.handleWebFetch(sdk.Context{}, map[string]any{
+	wfRes, err := st.handleWebFetch(testCtx, map[string]any{
 		"url":    srv.URL,
 		"format": "markdown",
 	})
@@ -367,6 +370,7 @@ func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
 }
 
 func TestOpenCodeV243ToolsPatchExecuteUndoAndModelPolicy(t *testing.T) {
+	testCtx := newTestSDKContext(t, "")
 	ext := Extension()
 	if ext == nil || ext.Name() != "pig-opencode" {
 		t.Fatalf("expected extension named pig-opencode")
@@ -399,7 +403,7 @@ func TestOpenCodeV243ToolsPatchExecuteUndoAndModelPolicy(t *testing.T) {
 	tmp := t.TempDir()
 	st := newRuntimeState(tmp)
 	patchText := "*** Begin Patch\n*** Add File: p.txt\n+alpha\n+beta\n*** End Patch"
-	if _, err := st.handlePatch(sdk.Context{}, map[string]any{"patchText": patchText}); err != nil {
+	if _, err := st.handlePatch(testCtx, map[string]any{"patchText": patchText}); err != nil {
 		t.Fatalf("patch add failed: %v", err)
 	}
 	data, err := os.ReadFile(filepath.Join(tmp, "p.txt"))
@@ -407,7 +411,7 @@ func TestOpenCodeV243ToolsPatchExecuteUndoAndModelPolicy(t *testing.T) {
 		t.Fatalf("unexpected patched file: %q err=%v", string(data), err)
 	}
 	updatePatch := "*** Begin Patch\n*** Update File: p.txt\n@@\n alpha\n-beta\n+BETA\n*** End Patch"
-	if _, err := st.handlePatch(sdk.Context{}, map[string]any{"patchText": updatePatch}); err != nil {
+	if _, err := st.handlePatch(testCtx, map[string]any{"patchText": updatePatch}); err != nil {
 		t.Fatalf("patch update failed: %v", err)
 	}
 	data, _ = os.ReadFile(filepath.Join(tmp, "p.txt"))
@@ -418,7 +422,7 @@ func TestOpenCodeV243ToolsPatchExecuteUndoAndModelPolicy(t *testing.T) {
 	// 3. Edit single-pass replaceAll (must not recurse when newString contains oldString).
 	repPath := filepath.Join(tmp, "rep.txt")
 	_ = os.WriteFile(repPath, []byte("foo bar foo\n"), 0o644)
-	if _, err := st.handleEdit(sdk.Context{}, map[string]any{
+	if _, err := st.handleEdit(testCtx, map[string]any{
 		"path":       repPath,
 		"oldString":  "foo",
 		"newString":  "foobar",
@@ -432,7 +436,7 @@ func TestOpenCodeV243ToolsPatchExecuteUndoAndModelPolicy(t *testing.T) {
 	}
 
 	// 4. Execute Code Mode tool.
-	execRes, err := st.handleExecute(sdk.Context{}, map[string]any{
+	execRes, err := st.handleExecute(testCtx, map[string]any{
 		"code": `JSON.stringify(search("models"))`,
 	})
 	if err != nil {
@@ -445,7 +449,7 @@ func TestOpenCodeV243ToolsPatchExecuteUndoAndModelPolicy(t *testing.T) {
 	// 5. Grep long-line windowing centered around match.
 	longLine := strings.Repeat("a", 1500) + "NEEDLE_TOKEN" + strings.Repeat("b", 1500)
 	_ = os.WriteFile(filepath.Join(tmp, "long.txt"), []byte(longLine+"\n"), 0o644)
-	gRes, err := st.handleGrep(sdk.Context{}, map[string]any{
+	gRes, err := st.handleGrep(testCtx, map[string]any{
 		"pattern": "NEEDLE_TOKEN",
 		"path":    tmp,
 		"literal": true,
@@ -505,6 +509,7 @@ func TestBrandingLoginAndSpriteDefinitions(t *testing.T) {
 }
 
 func TestSlashAutocompleteAlphabeticalSorting(t *testing.T) {
+	testCtx := newTestSDKContext(t, "")
 	unsorted := []sdk.AutocompleteItem{
 		{Value: "/worktrees", Description: "worktrees"},
 		{Value: "/agents", Description: "agents"},
@@ -531,21 +536,22 @@ func TestSlashAutocompleteAlphabeticalSorting(t *testing.T) {
 			}, nil
 		},
 	}
-	wrapped, err := alphabeticalSlashAutocompleteFactory(sdk.Context{}, prev)
+	wrapped, err := alphabeticalSlashAutocompleteFactory(testCtx, prev)
 	if err != nil || wrapped == nil {
 		t.Fatalf("factory failed: %v", err)
 	}
-	slashRes, err := wrapped.GetSuggestions(sdk.Context{}, []string{"/"}, 0, 1, false)
+	slashRes, err := wrapped.GetSuggestions(testCtx, []string{"/"}, 0, 1, false)
 	if err != nil || slashRes == nil || slashRes.Items[0].Value != "/agents" {
 		t.Fatalf("expected slash suggestions sorted starting with /agents, got %+v err=%v", slashRes, err)
 	}
-	fileRes, err := wrapped.GetSuggestions(sdk.Context{}, []string{"@src/"}, 0, 5, false)
+	fileRes, err := wrapped.GetSuggestions(testCtx, []string{"@src/"}, 0, 5, false)
 	if err != nil || fileRes == nil || fileRes.Items[0].Value != "/worktrees" {
 		t.Fatalf("expected non-slash suggestions preserved verbatim, got %+v err=%v", fileRes, err)
 	}
 }
 
 func TestV243ConfigFieldsPromptFormatterWebsearchSnapshots(t *testing.T) {
+	testCtx := newTestSDKContext(t, "")
 	tmp := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(tmp, ".git"), 0o755); err != nil {
 		t.Fatal(err)
@@ -653,7 +659,7 @@ func TestV243ConfigFieldsPromptFormatterWebsearchSnapshots(t *testing.T) {
 	// Snapshots=false skips snapshot capture; formatter runs post-write.
 	st := newRuntimeState(tmp)
 	notePath := filepath.Join(tmp, "note.txt")
-	if _, err := st.handleWrite(sdk.Context{}, map[string]any{"path": notePath, "content": "hello\n"}); err != nil {
+	if _, err := st.handleWrite(testCtx, map[string]any{"path": notePath, "content": "hello\n"}); err != nil {
 		t.Fatalf("write failed: %v", err)
 	}
 	if len(st.currentTurnFiles) != 0 {
@@ -665,7 +671,7 @@ func TestV243ConfigFieldsPromptFormatterWebsearchSnapshots(t *testing.T) {
 	}
 
 	// Websearch honors cfg.Websearch (brave + base_url + api_key).
-	wsRes, err := st.handleWebSearch(sdk.Context{}, map[string]any{"query": "opencode"})
+	wsRes, err := st.handleWebSearch(testCtx, map[string]any{"query": "opencode"})
 	if err != nil {
 		t.Fatalf("websearch failed: %v", err)
 	}
@@ -675,6 +681,7 @@ func TestV243ConfigFieldsPromptFormatterWebsearchSnapshots(t *testing.T) {
 }
 
 func TestV243CommandsAndCodeModeBridge(t *testing.T) {
+	testCtx := newTestSDKContext(t, "")
 	tmp := t.TempDir()
 	sub := filepath.Join(tmp, "subdir")
 	if err := os.MkdirAll(sub, 0o755); err != nil {
@@ -717,40 +724,40 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 	st := newRuntimeState(tmp)
 
 	// Test slash commands execute cleanly in hostless context.
-	if err := st.cmdSpeed(sdk.Context{}, "fast"); err != nil {
+	if err := st.cmdSpeed(testCtx, "fast"); err != nil {
 		t.Fatalf("cmdSpeed failed: %v", err)
 	}
 	if st.getSpeed() != "fast" {
 		t.Fatalf("expected speed=fast, got %q", st.getSpeed())
 	}
-	if err := st.cmdSpeed(sdk.Context{}, ""); err != nil {
+	if err := st.cmdSpeed(testCtx, ""); err != nil {
 		t.Fatalf("cmdSpeed toggle failed: %v", err)
 	}
 	if st.getSpeed() != "standard" {
 		t.Fatalf("expected toggled speed=standard, got %q", st.getSpeed())
 	}
-	if err := st.cmdHighlights(sdk.Context{}); err != nil {
+	if err := st.cmdHighlights(testCtx); err != nil {
 		t.Fatalf("cmdHighlights failed: %v", err)
 	}
-	if err := st.cmdPlugins(sdk.Context{}); err != nil {
+	if err := st.cmdPlugins(testCtx); err != nil {
 		t.Fatalf("cmdPlugins failed: %v", err)
 	}
-	if err := st.cmdDebug(sdk.Context{}); err != nil {
+	if err := st.cmdDebug(testCtx); err != nil {
 		t.Fatalf("cmdDebug failed: %v", err)
 	}
-	if err := st.cmdStats(sdk.Context{}); err != nil {
+	if err := st.cmdStats(testCtx); err != nil {
 		t.Fatalf("cmdStats failed: %v", err)
 	}
-	if err := st.cmdUsage(sdk.Context{}); err != nil {
+	if err := st.cmdUsage(testCtx); err != nil {
 		t.Fatalf("cmdUsage failed: %v", err)
 	}
-	if err := st.cmdBtw(sdk.Context{}, "what changed?"); err != nil {
+	if err := st.cmdBtw(testCtx, "what changed?"); err != nil {
 		t.Fatalf("cmdBtw offline fallback failed: %v", err)
 	}
-	if err := st.cmdRename(sdk.Context{}, "my title"); err != nil {
+	if err := st.cmdRename(testCtx, "my title"); err != nil {
 		t.Fatalf("cmdRename hostless failed: %v", err)
 	}
-	if err := st.cmdWorktrees(sdk.Context{}, "list"); err != nil {
+	if err := st.cmdWorktrees(testCtx, "list"); err != nil {
 		t.Fatalf("cmdWorktrees list failed: %v", err)
 	}
 	// /models --recent with recorded history.
@@ -760,25 +767,25 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 	if len(recent) != 2 || recent[0] != "openai/gpt-5" || recent[1] != "anthropic/claude-sonnet-4-5" {
 		t.Fatalf("unexpected recent models: %v", recent)
 	}
-	if err := st.cmdModels(sdk.Context{}, "--recent"); err != nil {
+	if err := st.cmdModels(testCtx, "--recent"); err != nil {
 		t.Fatalf("cmdModels --recent failed: %v", err)
 	}
 	// /cd changes effectiveCwd.
-	if err := st.cmdCd(sdk.Context{}, "subdir"); err != nil {
+	if err := st.cmdCd(testCtx, "subdir"); err != nil {
 		t.Fatalf("cmdCd failed: %v", err)
 	}
 	wantSub, _ := filepath.EvalSymlinks(sub)
-	gotCwd, _ := filepath.EvalSymlinks(st.effectiveCwd(sdk.Context{}))
+	gotCwd, _ := filepath.EvalSymlinks(st.effectiveCwd(testCtx))
 	if gotCwd != wantSub {
 		t.Fatalf("after /cd subdir, cwd=%q want %q", gotCwd, wantSub)
 	}
 	// Change back to repo root for worktree & Code Mode tests.
-	if _, err := st.setCwd(sdk.Context{}, tmp); err != nil {
+	if _, err := st.setCwd(testCtx, tmp); err != nil {
 		t.Fatalf("setCwd back failed: %v", err)
 	}
 
 	// Verify direct Go-backed Code Mode handlers.
-	modelsRes, err := st.dispatchCodeModeCall(sdk.Context{}, "opencode.models", map[string]any{
+	modelsRes, err := st.dispatchCodeModeCall(testCtx, "opencode.models", map[string]any{
 		"provider": "openai",
 		"query":    "gpt",
 		"limit":    5,
@@ -792,16 +799,16 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 		t.Fatalf("expected 1 filtered openai model, got %+v", mMap)
 	}
 
-	if _, err := st.dispatchCodeModeCall(sdk.Context{}, "opencode.session_rename", map[string]any{"title": "test-title"}); err != nil {
+	if _, err := st.dispatchCodeModeCall(testCtx, "opencode.session_rename", map[string]any{"title": "test-title"}); err != nil {
 		t.Fatalf("codeMode session_rename failed: %v", err)
 	}
-	if _, err := st.dispatchCodeModeCall(sdk.Context{}, "opencode.session_read", map[string]any{"limit": 5}); err != nil {
+	if _, err := st.dispatchCodeModeCall(testCtx, "opencode.session_read", map[string]any{"limit": 5}); err != nil {
 		t.Fatalf("codeMode session_read failed: %v", err)
 	}
-	if _, err := st.dispatchCodeModeCall(sdk.Context{}, "opencode.session_search", map[string]any{"query": "hello"}); err != nil {
+	if _, err := st.dispatchCodeModeCall(testCtx, "opencode.session_search", map[string]any{"query": "hello"}); err != nil {
 		t.Fatalf("codeMode session_search failed: %v", err)
 	}
-	wtListRes, err := st.dispatchCodeModeCall(sdk.Context{}, "opencode.worktree_list", nil)
+	wtListRes, err := st.dispatchCodeModeCall(testCtx, "opencode.worktree_list", nil)
 	if err != nil {
 		t.Fatalf("codeMode worktree_list failed: %v", err)
 	}
@@ -813,13 +820,13 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 	// Create & remove a real git worktree via Code Mode dispatch.
 	wtPath := filepath.Join(tmp, "..", "wt-test-feature")
 	defer os.RemoveAll(wtPath)
-	if _, err := st.dispatchCodeModeCall(sdk.Context{}, "opencode.worktree_create", map[string]any{
+	if _, err := st.dispatchCodeModeCall(testCtx, "opencode.worktree_create", map[string]any{
 		"branch": "feature-test",
 		"path":   wtPath,
 	}); err != nil {
 		t.Fatalf("codeMode worktree_create failed: %v", err)
 	}
-	if _, err := st.dispatchCodeModeCall(sdk.Context{}, "opencode.worktree_remove", map[string]any{
+	if _, err := st.dispatchCodeModeCall(testCtx, "opencode.worktree_remove", map[string]any{
 		"path":  wtPath,
 		"force": true,
 	}); err != nil {
@@ -828,7 +835,7 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 
 	// End-to-end JS Code Mode HTTP bridge execution (if node or bun is available).
 	if _, bunErr := exec.LookPath("bun"); bunErr == nil {
-		res, err := st.handleExecute(sdk.Context{}, map[string]any{
+		res, err := st.handleExecute(testCtx, map[string]any{
 			"code": `const m = await tools.opencode.models({ provider: "openai" }); const w = await tools.opencode.worktree_list(); const c = await tools.cd({ path: "subdir" }); return { models: m.total, worktrees: w.length, cwd: c.cwd };`,
 		})
 		if err != nil {
@@ -838,7 +845,7 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 		if !strings.Contains(content, `"models": 1`) || !strings.Contains(content, `"worktrees": 1`) {
 			t.Fatalf("unexpected JS bridge output: %s", content)
 		}
-		gotAfterJS, _ := filepath.EvalSymlinks(st.effectiveCwd(sdk.Context{}))
+		gotAfterJS, _ := filepath.EvalSymlinks(st.effectiveCwd(testCtx))
 		if gotAfterJS != wantSub {
 			t.Fatalf("expected JS tools.cd to mutate runtimeState.cwd to %q, got %q", wantSub, gotAfterJS)
 		}
@@ -868,6 +875,7 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 }
 
 func TestBangCommandTimeoutAndOutputCap(t *testing.T) {
+	testCtx := newTestSDKContext(t, "")
 	if runtime.GOOS == "windows" {
 		t.Skip("unix sleep test")
 	}
@@ -875,7 +883,7 @@ func TestBangCommandTimeoutAndOutputCap(t *testing.T) {
 
 	// Timeout kills long-running command promptly.
 	start := time.Now()
-	_, err := runBangCommand(sdk.Context{}, tmp, "sleep 30", 150*time.Millisecond, 64*1024)
+	_, err := runBangCommand(testCtx, tmp, "sleep 30", 150*time.Millisecond, 64*1024)
 	elapsed := time.Since(start)
 	if err == nil || !strings.Contains(err.Error(), "timed out") {
 		t.Fatalf("expected timeout error, got %v", err)
@@ -885,7 +893,7 @@ func TestBangCommandTimeoutAndOutputCap(t *testing.T) {
 	}
 
 	// Output cap bounds large stdout.
-	out, err := runBangCommand(sdk.Context{}, tmp, "head -c 4096 /dev/zero | tr '\\0' 'A'", 5*time.Second, 256)
+	out, err := runBangCommand(testCtx, tmp, "head -c 4096 /dev/zero | tr '\\0' 'A'", 5*time.Second, 256)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -895,6 +903,7 @@ func TestBangCommandTimeoutAndOutputCap(t *testing.T) {
 }
 
 func TestPermissionBypassesFixed(t *testing.T) {
+	testCtx := newTestSDKContext(t, "")
 	// P1 #8a: shell command must NOT match via filepath.Base fallback (`#/git status` vs `git status*`).
 	cfg := &OpenCodeConfig{
 		PermissionRules: []PermissionRule{
@@ -912,7 +921,7 @@ func TestPermissionBypassesFixed(t *testing.T) {
 
 	// P1 #8b: execute tool must be denied in Plan mode and when shell/edit is denied.
 	planPE := NewPermissionEngine("plan", &OpenCodeConfig{})
-	if err := planPE.Check(sdk.Context{}, "execute", "*", "plan"); err == nil {
+	if err := planPE.Check(testCtx, "execute", "*", "plan"); err == nil {
 		t.Fatalf("expected execute tool to be denied in plan mode")
 	}
 	denyShellCfg := &OpenCodeConfig{
@@ -921,7 +930,7 @@ func TestPermissionBypassesFixed(t *testing.T) {
 		},
 	}
 	buildDenyPE := NewPermissionEngine("build", denyShellCfg)
-	if err := buildDenyPE.Check(sdk.Context{}, "execute", "*", "build"); err == nil {
+	if err := buildDenyPE.Check(testCtx, "execute", "*", "build"); err == nil {
 		t.Fatalf("expected execute tool to be denied when shell is denied")
 	}
 }
@@ -1143,6 +1152,7 @@ func TestUpstreamOpenCodeSessionDiscoveryAndTranslation(t *testing.T) {
 }
 
 func TestExecuteJSRuntimeSkipsBrokenBunShim(t *testing.T) {
+	testCtx := newTestSDKContext(t, "")
 	if runtime.GOOS == "windows" {
 		t.Skip("POSIX shell shim test")
 	}
@@ -1173,7 +1183,7 @@ func TestExecuteJSRuntimeSkipsBrokenBunShim(t *testing.T) {
 	}
 
 	st := newRuntimeState(tmp)
-	res, err := st.handleExecute(sdk.Context{}, map[string]any{
+	res, err := st.handleExecute(testCtx, map[string]any{
 		"code": "console.log('EXECUTE_V2_OK')",
 	})
 	if err != nil {

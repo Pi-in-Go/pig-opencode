@@ -964,7 +964,7 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 		if cnt == 1 {
 			unit = "question"
 		}
-		return renderInline("→", fmt.Sprintf("Asked %d %s", cnt, unit), "Asking questions…", isRunning)
+		return renderInline("→", fmt.Sprintf("Asked %d %s", cnt, unit), "Asking questions…", false)
 
 	case "shell", "bash":
 		cmd := argStr("command")
@@ -984,7 +984,9 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 			}
 			out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+hdr+ansiReset))
 		} else if isRunning {
+			out = append(out, row(""))
 			out = append(out, row(fgHex(s.theme.Primary)+bgHex(bg)+spinGlyph+" "+fgHex(s.theme.Text)+sanitizeSingleRow(prefix+cmd)+ansiReset))
+			out = append(out, row(""))
 		} else {
 			out = append(out, row(fgHex(s.theme.Primary)+bgHex(bg)+"$ "+fgHex(s.theme.Text)+sanitizeSingleRow(prefix+cmd)+ansiReset))
 		}

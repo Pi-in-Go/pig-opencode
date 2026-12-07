@@ -218,12 +218,7 @@ func (s *runtimeState) registerConfiguredMCPServers(ctx sdk.Context, cfg *OpenCo
 	return registered
 }
 
-func safeRegisterMCP(ctx sdk.Context, name string, mc sdk.McpServerConfig) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeRegisterMCP(ctx sdk.Context, name string, mc sdk.McpServerConfig) error {
 	return ctx.RegisterMcpServer(name, mc)
 }
 
@@ -432,35 +427,24 @@ func inferAPIForProviderPackage(pkg, npm string) string {
 }
 
 func safeModelProvider(ctx sdk.Context) string {
-	defer func() { _ = recover() }()
 	return ctx.ModelProvider()
 }
 
-func safeGetRegisteredProviderIDs(ctx sdk.Context) (ids []string, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetRegisteredProviderIDs(ctx sdk.Context) ([]string, error) {
 	return ctx.ModelRegistry().GetRegisteredProviderIDs()
 }
 
-func safeRegisterProvider(ctx sdk.Context, name string, pc sdk.ProviderConfig) (err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeRegisterProvider(ctx sdk.Context, name string, pc sdk.ProviderConfig) error {
 	return ctx.ModelRegistry().RegisterProvider(name, pc)
 }
 
 // formatMCPStatus returns human-readable MCP status (never raw JSON).
 func formatMCPStatus(cfg *OpenCodeConfig, registered []string) string {
 	if len(registered) > 0 {
-		return fmt.Sprintf("%d connected (%s)", len(registered), strings.Join(registered, ", "))
+		return fmt.Sprintf("%d configured (%s)", len(registered), strings.Join(registered, ", "))
 	}
 	if cfg == nil || len(cfg.MCP) == 0 {
-		return "0 connected"
+		return "0 configured"
 	}
 	names := make([]string, 0, len(cfg.MCP))
 	for name, entry := range cfg.MCP {
@@ -471,7 +455,7 @@ func formatMCPStatus(cfg *OpenCodeConfig, registered []string) string {
 	}
 	sort.Strings(names)
 	if len(names) == 0 {
-		return "0 connected"
+		return "0 configured"
 	}
 	return fmt.Sprintf("%d configured (%s)", len(names), strings.Join(names, ", "))
 }

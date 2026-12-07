@@ -588,28 +588,38 @@ func (s *session) discoverMCPServersLocked() []MCPServerItem {
 			continue
 		}
 		for name, cfg := range doc.MCP {
-			status := "connected"
+			status := "pending"
 			if cfg.Enabled != nil && !*cfg.Enabled {
 				status = "disabled"
 			}
 			byName[name] = MCPServerItem{Name: name, Status: status}
 		}
 	}
-	// 2. Also inspect opencode:mcp status line if it lists JSON server names.
+	// 2. Also inspect opencode:mcp status line if it lists JSON server names or configured names.
 	st := s.parseStatusesLocked()
 	if strings.HasPrefix(strings.TrimSpace(st.mcp), "[") {
 		var names []string
 		if json.Unmarshal([]byte(st.mcp), &names) == nil {
 			for _, n := range names {
 				if _, ok := byName[n]; !ok {
-					byName[n] = MCPServerItem{Name: n, Status: "connected"}
+					byName[n] = MCPServerItem{Name: n, Status: "pending"}
 				}
 			}
 		}
-	}
-	// 3. Apply live failed MCP server errors captured from host startup attention toasts.
-	for name, errMsg := range s.mcpFailed {
-		byName[name] = MCPServerItem{Name: name, Status: "failed", Error: errMsg}
+	} else {
+		for _, srv := range parseMcpSidebarServers(st.mcp) {
+			name := srv
+			status := "pending"
+			if idx := strings.IndexByte(srv, ':'); idx > 0 {
+				name = strings.TrimSpace(srv[:idx])
+				status = strings.ToLower(strings.TrimSpace(srv[idx+1:]))
+			}
+			if name != "" {
+				if _, ok := byName[name]; !ok {
+					byName[name] = MCPServerItem{Name: name, Status: status}
+				}
+			}
+		}
 	}
 	names := make([]string, 0, len(byName))
 	for n := range byName {
@@ -1191,6 +1201,8 @@ func (s *session) openStatusDialogLocked() {
 				}
 			case "disabled":
 				desc = "Disabled in configuration"
+			case "pending", "connecting", "":
+				desc = "pending"
 			}
 			lines = append(lines, fmt.Sprintf("• %s %s", srv.Name, desc))
 		}
@@ -1255,49 +1267,6 @@ func (s *session) openPluginsDialogLocked() {
 	})
 }
 
-// captureMCPAttentionToastLocked parses PiG's startup "MCP servers need attention:" toast
-// into s.mcpFailed so home footer, DialogStatus, and DialogMcp reflect real failed servers
-// and emit an upstream-style floating MCP error toast.
-func (s *session) captureMCPAttentionToastLocked(toast fe.Toast) {
-	text := strings.TrimSpace(toast.Text)
-	if text == "" && len(toast.Lines) > 0 {
-		text = strings.TrimSpace(stripANSI(strings.Join(toast.Lines, "\n")))
-	}
-	if !strings.HasPrefix(text, "MCP servers need attention:") {
-		return
-	}
-	if s.mcpFailed == nil {
-		s.mcpFailed = make(map[string]string)
-	}
-	for _, rawLine := range strings.Split(text, "\n")[1:] {
-		line := strings.TrimSpace(rawLine)
-		if line == "" || strings.HasPrefix(line, "Run /mcp") {
-			continue
-		}
-		colon := strings.IndexByte(line, ':')
-		if colon <= 0 {
-			continue
-		}
-		name := strings.TrimSpace(line[:colon])
-		rest := strings.TrimSpace(line[colon+1:])
-		rest = strings.TrimPrefix(rest, "failed:")
-		rest = strings.TrimSpace(rest)
-		if name == "" {
-			continue
-		}
-		s.mcpFailed[name] = rest
-		s.ensureDialogsLocked().PushToast(ToastItem{
-			Title:       "MCP server failed: " + name,
-			Message:     "Run /mcps to view details.",
-			Variant:     ToastError,
-			Duration:    5 * time.Second,
-			ActionLabel: "Open MCP servers",
-			ActionCmd:   "/mcps",
-		})
-		s.scheduleToastTimerLocked()
-	}
-}
-
 // scheduleToastTimerLocked arms a one-shot timer for the current toast's expiry so
 // the screen repaints automatically once the toast auto-dismisses (upstream toast.tsx:150).
 func (s *session) scheduleToastTimerLocked() {
@@ -1359,11 +1328,11 @@ func (s *session) openSettingsDialogLocked() {
 		themeName = "opencode"
 	}
 	opts := []DialogSelectOption{
-		{Value: "theme.name", Title: "Theme", Category: "Appearance", Choice: &DialogSelectChoiceSpec{Value: themeName, Open: true}, FooterOverhang: 2, Detail: "Color theme used across the interface", OnSelect: func(dm *dialogManager) DialogActionResult {
+		{Value: "theme.name", Title: "Theme", Category: "Appearance", SearchText: "color scheme colors", Choice: &DialogSelectChoiceSpec{Value: themeName, Open: true}, FooterOverhang: 2, Detail: "Color theme used across the interface", OnSelect: func(dm *dialogManager) DialogActionResult {
 			s.OpenThemeListDialog(dm, nil)
 			return DialogActionResult{Handled: true}
 		}},
-		{Value: "theme.mode", Title: "Color mode", Category: "Appearance", Choice: &DialogSelectChoiceSpec{Value: modeLabel}, FooterOverhang: 2, Detail: "Dark or light variant, or follow the system", OnSelect: func(_ *dialogManager) DialogActionResult {
+		{Value: "theme.mode", Title: "Color mode", Category: "Appearance", SearchText: "dark mode light mode system theme", Choice: &DialogSelectChoiceSpec{Value: modeLabel}, FooterOverhang: 2, Detail: "Dark or light variant, or follow the system", OnSelect: func(_ *dialogManager) DialogActionResult {
 			nextMode := ThemeModeLight
 			if s.theme.Mode == ThemeModeLight {
 				nextMode = ThemeModeDark
@@ -1373,35 +1342,35 @@ func (s *session) openSettingsDialogLocked() {
 			}
 			return DialogActionResult{Handled: true, Close: true}
 		}},
-		{Value: "animations", Title: "Animations", Category: "Appearance", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether spinners and transitions animate"},
-		{Value: "session.sidebar", Title: "Sidebar", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: sidebarLabel}, FooterOverhang: 2, Detail: "Whether the sidebar shows when there is room", OnSelect: func(_ *dialogManager) DialogActionResult {
+		{Value: "animations", Title: "Animations", Category: "Appearance", SearchText: "motion effects", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether spinners and transitions animate"},
+		{Value: "session.sidebar", Title: "Sidebar", Category: "Session", SearchText: "side panel", Choice: &DialogSelectChoiceSpec{Value: sidebarLabel}, FooterOverhang: 2, Detail: "Whether the sidebar shows when there is room", OnSelect: func(_ *dialogManager) DialogActionResult {
 			s.sidebarHidden = !s.sidebarHidden
 			return DialogActionResult{Handled: true, Close: true}
 		}},
-		{Value: "session.scrollbar", Title: "Scrollbar", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: scrollbarLabel}, FooterOverhang: 2, Detail: "Whether a scrollbar is shown next to the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
+		{Value: "session.scrollbar", Title: "Scrollbar", Category: "Session", SearchText: "scroll bar", Choice: &DialogSelectChoiceSpec{Value: scrollbarLabel}, FooterOverhang: 2, Detail: "Whether a scrollbar is shown next to the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
 			s.showScrollbar = !s.showScrollbar
 			return DialogActionResult{Handled: true, Close: true}
 		}},
-		{Value: "session.submit_scroll", Title: "Scroll on send", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "jump to latest"}, FooterOverhang: 2, Detail: "Whether sending a prompt jumps to the latest message"},
-		{Value: "session.thinking", Title: "Thinking", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "hide"}, FooterOverhang: 2, Detail: "Whether model thinking is shown in the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
+		{Value: "session.submit_scroll", Title: "Scroll on send", Category: "Session", SearchText: "submit scroll position jump to latest follow", Choice: &DialogSelectChoiceSpec{Value: "jump to latest"}, FooterOverhang: 2, Detail: "Whether sending a prompt jumps to the latest message"},
+		{Value: "session.thinking", Title: "Thinking", Category: "Session", SearchText: "reasoning chain of thought", Choice: &DialogSelectChoiceSpec{Value: "hide"}, FooterOverhang: 2, Detail: "Whether model thinking is shown in the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
 			return DialogActionResult{Handled: true, Close: true, SendCmd: "/thinking"}
 		}},
-		{Value: "session.markdown", Title: "Markdown", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "rendered"}, FooterOverhang: 2, Detail: "Whether chat markdown is rendered or shown as source"},
-		{Value: "session.grouping", Title: "Tool grouping", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "auto"}, FooterOverhang: 2, Detail: "Whether consecutive reads and searches are grouped"},
-		{Value: "session.verbosity", Title: "Verbosity", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: verbLabel}, FooterOverhang: 2, Detail: "How much tool activity is shown in the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
+		{Value: "session.markdown", Title: "Markdown", Category: "Session", SearchText: "syntax concealment rendering", Choice: &DialogSelectChoiceSpec{Value: "rendered"}, FooterOverhang: 2, Detail: "Whether chat markdown is rendered or shown as source"},
+		{Value: "session.grouping", Title: "Tool grouping", Category: "Session", SearchText: "transcript messages reads searches", Choice: &DialogSelectChoiceSpec{Value: "auto"}, FooterOverhang: 2, Detail: "Whether consecutive reads and searches are grouped"},
+		{Value: "session.verbosity", Title: "Verbosity", Category: "Session", SearchText: "detail activity summary transcript", Choice: &DialogSelectChoiceSpec{Value: verbLabel}, FooterOverhang: 2, Detail: "How much tool activity is shown in the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
 			s.verbosity = nextVerbosity(s.verbosity)
 			s.detailsExpanded = s.verbosity == verbosityHigh
 			return DialogActionResult{Handled: true, Close: true}
 		}},
-		{Value: "session.image_preview", Title: "Transcript images", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether images are shown in the chat"},
-		{Value: "session.tps", Title: "TPS", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether tokens per second are shown for responses"},
-		{Value: "session.new_location", Title: "New session location", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "launch directory"}, FooterOverhang: 2, Detail: "Directory new sessions start in"},
-		{Value: "session.permissions", Title: "Permissions", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "prompt"}, FooterOverhang: 2, Detail: "Whether permission requests ask you or auto accept"},
+		{Value: "session.image_preview", Title: "Transcript images", Category: "Session", SearchText: "images inline", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether images are shown in the chat"},
+		{Value: "session.tps", Title: "TPS", Category: "Session", SearchText: "tokens per second speed", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether tokens per second are shown for responses"},
+		{Value: "session.new_location", Title: "New session location", Category: "Session", SearchText: "launch directory workspace", Choice: &DialogSelectChoiceSpec{Value: "launch directory"}, FooterOverhang: 2, Detail: "Directory new sessions start in"},
+		{Value: "session.permissions", Title: "Permissions", Category: "Session", SearchText: "auto accept approval", Choice: &DialogSelectChoiceSpec{Value: "prompt"}, FooterOverhang: 2, Detail: "Whether permission requests ask you or auto accept"},
 		{Value: "tabs.mode", Title: "Mode", Category: "Tabs", Choice: &DialogSelectChoiceSpec{Value: "auto"}, FooterOverhang: 2, Detail: "Whether sessions open in tabs"},
 		{Value: "tabs.scope", Title: "Scope", Category: "Tabs", Choice: &DialogSelectChoiceSpec{Value: "current directory"}, FooterOverhang: 2, Detail: "Whether tabs are per directory or shared everywhere"},
-		{Value: "tabs.layout", Title: "Layout", Category: "Tabs", Choice: &DialogSelectChoiceSpec{Value: "horizontal"}, FooterOverhang: 2, Detail: "Whether tabs run along the top or down the side"},
-		{Value: "tabs.indicators", Title: "Indicators", Category: "Tabs", Choice: &DialogSelectChoiceSpec{Value: "status icons"}, FooterOverhang: 2, Detail: "Whether tabs show status icons or always numbers"},
-		{Value: "diffs.view", Title: "Layout", Category: "Diffs", Choice: &DialogSelectChoiceSpec{Value: diffLabel}, FooterOverhang: 2, Detail: "Whether diffs are side by side or in one column", OnSelect: func(_ *dialogManager) DialogActionResult {
+		{Value: "tabs.layout", Title: "Layout", Category: "Tabs", SearchText: "sidebar orientation left", Choice: &DialogSelectChoiceSpec{Value: "horizontal"}, FooterOverhang: 2, Detail: "Whether tabs run along the top or down the side"},
+		{Value: "tabs.indicators", Title: "Indicators", Category: "Tabs", SearchText: "tab numbers number mode status icons", Choice: &DialogSelectChoiceSpec{Value: "status icons"}, FooterOverhang: 2, Detail: "Whether tabs show status icons or always numbers"},
+		{Value: "diffs.view", Title: "Layout", Category: "Diffs", SearchText: "diff layout split diff unified diff", Choice: &DialogSelectChoiceSpec{Value: diffLabel}, FooterOverhang: 2, Detail: "Whether diffs are side by side or in one column", OnSelect: func(_ *dialogManager) DialogActionResult {
 			switch s.diffViewMode {
 			case "", "auto":
 				s.diffViewMode = "split"
@@ -1412,15 +1381,15 @@ func (s *session) openSettingsDialogLocked() {
 			}
 			return DialogActionResult{Handled: true, Close: true}
 		}},
-		{Value: "diffs.wrap", Title: "Wrapping", Category: "Diffs", Choice: &DialogSelectChoiceSpec{Value: "word"}, FooterOverhang: 2, Detail: "Whether long lines in diffs wrap"},
-		{Value: "diffs.tree", Title: "File tree", Category: "Diffs", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether a file tree is shown next to diffs", OnSelect: func(_ *dialogManager) DialogActionResult {
+		{Value: "diffs.wrap", Title: "Wrapping", Category: "Diffs", SearchText: "diff wrap word wrap line wrap", Choice: &DialogSelectChoiceSpec{Value: "word"}, FooterOverhang: 2, Detail: "Whether long lines in diffs wrap"},
+		{Value: "diffs.tree", Title: "File tree", Category: "Diffs", SearchText: "diff files", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether a file tree is shown next to diffs", OnSelect: func(_ *dialogManager) DialogActionResult {
 			aux := s.auxLocked()
 			aux.diffTreeOpen = !aux.diffTreeOpen
 			return DialogActionResult{Handled: true, Close: true}
 		}},
-		{Value: "terminal.title", Title: "Window title", Category: "Terminal", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether the window title shows the current session"},
-		{Value: "terminal.copy", Title: "Copy behavior", Category: "Terminal", Choice: &DialogSelectChoiceSpec{Value: "select"}, FooterOverhang: 2, Detail: "Whether selecting text copies it"},
-		{Value: "debug.devtools", Title: "Developer tools", Category: "Debug", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether the developer tools bar is shown"},
+		{Value: "terminal.title", Title: "Window title", Category: "Terminal", SearchText: "terminal title tab title", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether the window title shows the current session"},
+		{Value: "terminal.copy", Title: "Copy behavior", Category: "Terminal", SearchText: "selection clipboard", Choice: &DialogSelectChoiceSpec{Value: "select"}, FooterOverhang: 2, Detail: "Whether selecting text copies it"},
+		{Value: "debug.devtools", Title: "Developer tools", Category: "Debug", SearchText: "debug bar developer tools", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether the developer tools bar is shown"},
 	}
 	dm.PushSelect(DialogSelectConfig{
 		ID:                "dialog-config",

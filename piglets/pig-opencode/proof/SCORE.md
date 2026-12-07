@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
-UI Scenarios: **69 / 90** identical
+UI Scenarios: **68 / 90** identical
 Stub-Provider Turn Scenarios: **1 / 13** identical
-Combined Total: **70 / 103** identical
+Combined Total: **69 / 103** identical
 
 ## UI & Dialog Scenarios
 
@@ -35,7 +35,7 @@ Combined Total: **70 / 103** identical
 | `dialog_connect` | `/connect Enter` | 122x40 | 0 | yes |
 | `dialog_help` | `/help Enter` | 122x40 | 0 | yes |
 | `dialog_status` | `/status Enter` | 122x40 | 5 | no |
-| `dialog_mcp` | `/mcps Enter` | 122x40 | 0 | yes |
+| `dialog_mcp` | `/mcps Enter` | 122x40 | 6 | no |
 | `dialog_plugins` | `/plugins Enter` | 122x40 | 0 | yes |
 | `dialog_settings` | `/settings Enter` | 122x40 | 0 | yes |
 | `dialog_skills` | `/skills Enter` | 122x40 | 2 | no |
@@ -80,10 +80,10 @@ Combined Total: **70 / 103** identical
 | `help_100x30` | `/help Enter` | 100x30 | 0 | yes |
 | `skills_100x30` | `/skills Enter` | 100x30 | 0 | yes |
 | `slash_menu_100x30` | `/` | 100x30 | 0 | yes |
-| `dialog_connect_filter` | `/connect Enter a n t` | 122x40 | 10 | no |
+| `dialog_connect_filter` | `/connect Enter a n t` | 122x40 | 2 | no |
 | `dialog_themes_filter` | `/themes Enter n o r` | 122x40 | 0 | yes |
-| `dialog_settings_filt` | `/settings Enter s i d` | 122x40 | 6 | no |
-| `palette_filter_the` | `C-p t h e` | 122x40 | 7 | no |
+| `dialog_settings_filt` | `/settings Enter s i d` | 122x40 | 2 | no |
+| `palette_filter_the` | `C-p t h e` | 122x40 | 6 | no |
 | `slash_open_dialog` | `/open Enter` | 122x40 | 22 | no |
 | `slash_open_esc` | `/open Enter Escape` | 122x40 | 0 | yes |
 | `slash_debug_dialog` | `/debug Enter` | 122x40 | 14 | no |
@@ -95,7 +95,7 @@ Combined Total: **70 / 103** identical
 | `connect_100x30_nav` | `/connect Enter Down Down` | 100x30 | 0 | yes |
 | `settings_100x30_nav` | `/settings Enter Down Down` | 100x30 | 0 | yes |
 | `sessions_100x30_nav` | `/sessions Enter Down Down` | 100x30 | 0 | yes |
-| `palette_100x30_nav` | `C-p Down Down Down` | 100x30 | 10 | no |
+| `palette_100x30_nav` | `C-p Down Down Down` | 100x30 | 16 | no |
 | `palette_80x24_esc` | `C-p Escape` | 80x24 | 0 | yes |
 | `themes_80x24_esc` | `/themes Enter Escape` | 80x24 | 0 | yes |
 
@@ -106,10 +106,10 @@ Combined Total: **70 / 103** identical
 | `turn_rich_122x40` | rich turn (read+grep, edit, shell, todo, subagent, md) | 122x40 | 46 | no |
 | `turn_rich_100x30` | rich turn at 100x30 | 100x30 | 12 | no |
 | `turn_rich_80x24` | rich turn at 80x24 | 80x24 | 0 | yes |
-| `turn_question_open_122x40` | question prompt open | 122x40 | 40 | no |
+| `turn_question_open_122x40` | question prompt open | 122x40 | 18 | no |
 | `turn_question_answered_122x40` | question prompt answered | 122x40 | 26 | no |
-| `turn_perm_open_122x40` | permission prompt open | 122x40 | 36 | no |
-| `turn_perm_moved_always_122x40` | permission prompt moved to Always allow | 122x40 | 44 | no |
+| `turn_perm_open_122x40` | permission prompt open | 122x40 | 22 | no |
+| `turn_perm_moved_always_122x40` | permission prompt moved to Always allow | 122x40 | 22 | no |
 | `turn_fail_and_turn2_122x40` | failing shell command + second turn | 122x40 | 18 | no |
 | `turn_interrupt_122x40` | two-press Escape interrupt mid-stream | 122x40 | 16 | no |
 | `turn_long_output_122x40` | 120-line shell output | 122x40 | 18 | no |

@@ -504,7 +504,7 @@ func OpenMCPDialog(
 				footerColor = "#f5a742"
 			case "disabled":
 				footer = "Disabled ○"
-			case "connecting":
+			case "pending", "connecting", "":
 				footer = "Connecting …"
 			}
 			out = append(out, DialogSelectOption{

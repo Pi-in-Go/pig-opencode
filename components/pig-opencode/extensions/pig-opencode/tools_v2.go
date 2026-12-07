@@ -1009,12 +1009,7 @@ func (s *runtimeState) buildCodeModeCatalog(ctx sdk.Context) ([]map[string]any, 
 	return catalog, mcpIndex
 }
 
-func safeGetAllTools(ctx sdk.Context) (tools []sdk.ToolInfo, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetAllTools(ctx sdk.Context) ([]sdk.ToolInfo, error) {
 	return ctx.GetAllTools()
 }
 
@@ -1528,10 +1523,7 @@ func (s *runtimeState) codeModeSessionInterrupt(ctx sdk.Context, args map[string
 	}
 
 	if targetID == "" && stoppedShells == 0 && stoppedSubagents == 0 {
-		func() {
-			defer func() { _ = recover() }()
-			ctx.Abort()
-		}()
+		ctx.Abort()
 	}
 
 	return map[string]any{
@@ -1597,18 +1589,15 @@ func (s *runtimeState) codeModeListMCPResources(ctx sdk.Context, args map[string
 
 func (s *runtimeState) listCatalogModels(ctx sdk.Context) []map[string]any {
 	var out []map[string]any
-	func() {
-		defer func() { _ = recover() }()
-		if models, err := ctx.ModelRegistry().GetAvailable(); err == nil && len(models) > 0 {
-			for _, m := range models {
-				out = append(out, map[string]any{
-					"id":       m["id"],
-					"provider": m["provider"],
-					"name":     m["name"],
-				})
-			}
+	if models, err := ctx.ModelRegistry().GetAvailable(); err == nil && len(models) > 0 {
+		for _, m := range models {
+			out = append(out, map[string]any{
+				"id":       m["id"],
+				"provider": m["provider"],
+				"name":     m["name"],
+			})
 		}
-	}()
+	}
 	if len(out) > 0 {
 		return out
 	}

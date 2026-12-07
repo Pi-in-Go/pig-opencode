@@ -3,7 +3,6 @@ package frontend
 import (
 	"fmt"
 	"strings"
-	"unicode"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 )
@@ -185,84 +184,9 @@ func dialogSelectContentWidth(dw int) int {
 	return w
 }
 
-// fuzzyScore scores how well needle matches target in [0, 1].
-// Returns (score, matched). Higher is better; exact prefix and word-boundary
-// matches score higher, mirroring fuzzysort's ranking semantics.
+// fuzzyScore delegates to the exact fuzzysort v3.1.0 port (fuzzysort.go).
 func fuzzyScore(needle, target string) (float64, bool) {
-	n := strings.ToLower(strings.TrimSpace(needle))
-	if n == "" {
-		return 1.0, true
-	}
-	t := strings.ToLower(target)
-	if t == "" {
-		return 0, false
-	}
-	if t == n {
-		return 1.0, true
-	}
-	if strings.HasPrefix(t, n) {
-		return 0.95 - 0.05*float64(len(t)-len(n))/float64(len(t)+1), true
-	}
-	if idx := strings.Index(t, n); idx >= 0 {
-		boundaryBonus := 0.0
-		if idx == 0 || isWordBoundary(rune(t[idx-1])) {
-			boundaryBonus = 0.08
-		}
-		return 0.78 + boundaryBonus - 0.10*float64(idx)/float64(len(t)+1), true
-	}
-
-	// Subsequence fuzzy match.
-	nr := []rune(n)
-	tr := []rune(t)
-	ni := 0
-	consecutive := 0
-	maxConsec := 0
-	boundaryHits := 0
-	firstIdx := -1
-	lastIdx := -1
-	for ti, ch := range tr {
-		if ch == nr[ni] {
-			if firstIdx < 0 {
-				firstIdx = ti
-			}
-			if lastIdx == ti-1 {
-				consecutive++
-			} else {
-				consecutive = 1
-			}
-			if consecutive > maxConsec {
-				maxConsec = consecutive
-			}
-			if ti == 0 || isWordBoundary(tr[ti-1]) {
-				boundaryHits++
-			}
-			lastIdx = ti
-			ni++
-			if ni == len(nr) {
-				break
-			}
-		}
-	}
-	if ni < len(nr) {
-		return 0, false
-	}
-	span := float64(lastIdx - firstIdx + 1)
-	compactness := float64(len(nr)) / span
-	consecRatio := float64(maxConsec) / float64(len(nr))
-	boundaryRatio := float64(boundaryHits) / float64(len(nr))
-	posPenalty := float64(firstIdx) / float64(len(tr)+1)
-	score := 0.35 + 0.30*compactness + 0.18*consecRatio + 0.12*boundaryRatio - 0.10*posPenalty
-	if score < 0.01 {
-		score = 0.01
-	}
-	if score > 0.77 {
-		score = 0.77
-	}
-	return score, true
-}
-
-func isWordBoundary(r rune) bool {
-	return r == ' ' || r == '-' || r == '_' || r == '/' || r == '.' || r == ':' || unicode.IsSpace(r)
+	return fuzzysortSingle(needle, target)
 }
 
 // DialogSelectOption is a single selectable row in DialogSelect.
@@ -502,32 +426,17 @@ func (d *DialogSelectState) Filtered() []DialogSelectOption {
 	threshold := d.Cfg.FilterThreshold
 	var hits []scored
 	for i, o := range enabled {
-		ts, tok := fuzzyScore(needle, o.Title)
-		cs, cok := fuzzyScore(needle, o.Category)
-		ss, sok := fuzzyScore(needle, o.SearchText)
+		ts, tok := fuzzysortSingle(needle, o.Title)
+		cs, cok := fuzzysortSingle(needle, o.Category)
+		ss, sok := fuzzysortSingle(needle, o.SearchText)
 		if !tok && !cok && !sok {
 			continue
 		}
-		// Weighted score matching upstream: title*2 + category + searchText, normalized to [0,1].
-		// Also accept a strong match in any single field.
-		total := 0.0
-		if tok {
-			total += ts * 2.0
-		}
-		if cok {
-			total += cs
-		}
-		if sok {
-			total += ss
-		}
-		bestSingle := ts
-		if cs > bestSingle {
-			bestSingle = cs
-		}
-		if ss > bestSingle {
-			bestSingle = ss
-		}
-		if threshold > 0 && bestSingle < threshold && total/4.0 < threshold {
+		// Upstream dialog-select.tsx:227-232:
+		// scoreFn: (r) => r[0].score * 2 + r[1].score + r[2].score
+		// threshold: props.filterThreshold (applied to scoreFn result).
+		total := ts*2.0 + cs + ss
+		if threshold > 0 && total < threshold {
 			continue
 		}
 		hits = append(hits, scored{opt: o, score: total, orig: i})

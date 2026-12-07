@@ -962,65 +962,33 @@ func (s *runtimeState) cmdDebug(ctx sdk.Context) error {
 }
 
 func safeHasUI(ctx sdk.Context) bool {
-	defer func() { _ = recover() }()
 	return ctx.HasUI()
 }
 
 func safeNotify(ctx sdk.Context, msg, level string) {
-	defer func() { _ = recover() }()
 	ctx.Notify(msg, level)
 }
 
-func safeComplete(ctx sdk.Context, model, req, auth map[string]any) (raw []byte, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeComplete(ctx sdk.Context, model, req, auth map[string]any) ([]byte, error) {
 	return ctx.Complete(model, req, auth)
 }
 
-func safeGetAvailableModels(ctx sdk.Context) (models []map[string]any, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetAvailableModels(ctx sdk.Context) ([]map[string]any, error) {
 	return ctx.ModelRegistry().GetAvailable()
 }
 
-func safeGetContextUsage(ctx sdk.Context) (usage *sdk.ContextUsage, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetContextUsage(ctx sdk.Context) (*sdk.ContextUsage, error) {
 	return ctx.GetContextUsage()
 }
 
-func safeGetModelInfo(ctx sdk.Context) (info *sdk.ModelInfo, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetModelInfo(ctx sdk.Context) (*sdk.ModelInfo, error) {
 	return ctx.GetModelInfo()
 }
 
-func safeGetSessionFile(ctx sdk.Context) (path *string, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeGetSessionFile(ctx sdk.Context) (*string, error) {
 	return ctx.GetSessionFile()
 }
 
-func safeSetModelNamed(ctx sdk.Context, spec string) (changed bool, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			err = fmt.Errorf("host unavailable: %v", r)
-		}
-	}()
+func safeSetModelNamed(ctx sdk.Context, spec string) (bool, error) {
 	return ctx.SetModelNamed(spec)
 }
