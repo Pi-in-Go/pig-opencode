@@ -1717,7 +1717,7 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 		} else {
 			rightHint = styleFg(s.theme.Text, "esc") + " " + styleFg(s.theme.TextMuted, "exit shell mode")
 		}
-	} else if hasFooter && footer.ContextUsage.Tokens > 0 && !(st.revert != nil && st.revert.Count > 0 && !s.hasRealTranscriptNodesLocked()) {
+	} else if hasFooter && footer.ContextUsage.Tokens > 0 && !s.hasOnlyInterruptedAssistantLocked() && !(st.revert != nil && st.revert.Count > 0 && !s.hasRealTranscriptNodesLocked()) {
 		tokStr := formatTokens(footer.ContextUsage.Tokens)
 		var ctxMeta string
 		if footer.ContextUsage.Percent > 0 {

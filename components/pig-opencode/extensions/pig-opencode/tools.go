@@ -903,7 +903,10 @@ func buildShellCmdWithShell(ctx context.Context, command, workdir, sessionID, sh
 		cmd.Dir = workdir
 	}
 	env := os.Environ()
-	env = append(env, "OPENCODE_TERMINAL=1")
+	env = append(env, "AGENT=1", "OPENCODE=1", "OPENCODE_TERMINAL=1")
+	if os.Getenv("AI_AGENT") == "" {
+		env = append(env, "AI_AGENT=opencode")
+	}
 	if sessionID != "" {
 		env = append(env, "OPENCODE_SESSION_ID="+sessionID)
 	}

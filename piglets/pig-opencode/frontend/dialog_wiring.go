@@ -1074,9 +1074,16 @@ func (s *session) openExportOptionsDialogLocked() {
 				Path: outPath,
 			},
 		})
+		flags := "--quiet"
+		if st.Format == "json" {
+			flags += " --json"
+			if st.Sanitize {
+				flags += " --sanitize"
+			}
+		}
 		return DialogActionResult{
 			Handled: true,
-			SendCmd: "/export --quiet " + outPath,
+			SendCmd: "/export " + flags + " " + outPath,
 		}
 	})
 }

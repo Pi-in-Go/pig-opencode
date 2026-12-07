@@ -61,7 +61,7 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 		cost = footer.UsageTotals.Cost
 	}
 	hasRevertedAll := st.revert != nil && st.revert.Count > 0 && !s.hasRealTranscriptNodesLocked()
-	if !hasRevertedAll && (toks > 0 || cost >= 0.005) {
+	if !hasRevertedAll && !s.hasOnlyInterruptedAssistantLocked() && (toks > 0 || cost >= 0.005) {
 		bodyLines = append(bodyLines, heading("Context"))
 		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("%s tokens", formatTokens(toks))+ansiReset))
 		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("%.0f%% used", pct)+ansiReset))
@@ -189,6 +189,33 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 	out = append(out, visibleBody...)
 	out = append(out, footerLines...)
 	return out
+}
+
+// hasOnlyInterruptedAssistantLocked reports whether every assistant turn in the
+// transcript was interrupted/aborted before completing with usage (matching upstream
+// contextUsage in packages/tui/src/util/session.ts:46-61, which hides Context and
+// prompt token count when no completed assistant message reported tokens).
+func (s *session) hasOnlyInterruptedAssistantLocked() bool {
+	sawAssistant := false
+	for _, tn := range s.mainNodes {
+		turn, ok := tn.node.(fe.AssistantTurn)
+		if !ok {
+			continue
+		}
+		sawAssistant = true
+		interrupted := false
+		for _, errLine := range turn.TerminalError {
+			low := strings.ToLower(stripANSI(errLine))
+			if strings.Contains(low, "interrupted") || strings.Contains(low, "aborted") {
+				interrupted = true
+				break
+			}
+		}
+		if !interrupted || (turn.TurnUsage != nil && turn.TurnUsage.Output > 0) {
+			return false
+		}
+	}
+	return sawAssistant
 }
 
 // renderTitleShimmerLocked renders an animated shimmer sweep across a pending session title.

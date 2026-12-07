@@ -443,6 +443,11 @@ func runCLIAuth(env clihook.Env, args []string) int {
 				auth = map[string]any{}
 			}
 		}
+		if f, ok := env.Stdout.(*os.File); ok {
+			if fi, err := f.Stat(); err == nil && fi.Mode()&os.ModeCharDevice != 0 {
+				_, _ = fmt.Fprintln(env.Stderr, "Warning: the output contains secrets; redirect it to a file or pipe it to auth import")
+			}
+		}
 		enc := json.NewEncoder(env.Stdout)
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(auth)
@@ -473,10 +478,11 @@ func runCLIAuth(env clihook.Env, args []string) int {
 			return 1
 		}
 		encoded, _ := json.MarshalIndent(existing, "", "  ")
-		if err := os.WriteFile(authPath, encoded, 0o600); err != nil {
+		if err := atomicWriteFile(authPath, encoded, 0o600); err != nil {
 			_, _ = fmt.Fprintf(env.Stderr, "Failed to write auth.json: %v\n", err)
 			return 1
 		}
+		_ = os.Chmod(authPath, 0o600)
 		_, _ = fmt.Fprintf(env.Stdout, "Imported %d credential(s)\n", len(incoming))
 		return 0
 	case "switch":

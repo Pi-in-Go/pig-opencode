@@ -1087,18 +1087,25 @@ func (s *runtimeState) cmdCopy(ctx sdk.Context) error {
 func (s *runtimeState) cmdExport(ctx sdk.Context, args string) error {
 	cwd := s.effectiveCwd(ctx)
 	quiet := false
-	rawArgs := strings.TrimSpace(args)
-	if strings.HasPrefix(rawArgs, "--quiet") {
-		rest := strings.TrimPrefix(rawArgs, "--quiet")
-		if rest == "" || strings.HasPrefix(rest, " ") || strings.HasPrefix(rest, "\t") {
+	sanitize := false
+	asJSON := false
+	var pathParts []string
+	for _, tok := range strings.Fields(args) {
+		switch tok {
+		case "--quiet":
 			quiet = true
-			rawArgs = strings.TrimSpace(rest)
+		case "--sanitize":
+			sanitize = true
+		case "--json":
+			asJSON = true
+		default:
+			pathParts = append(pathParts, tok)
 		}
-	} else if strings.HasSuffix(rawArgs, " --quiet") {
-		quiet = true
-		rawArgs = strings.TrimSpace(strings.TrimSuffix(rawArgs, " --quiet"))
 	}
-	outPath := rawArgs
+	outPath := strings.TrimSpace(strings.Join(pathParts, " "))
+	if strings.HasSuffix(strings.ToLower(outPath), ".json") {
+		asJSON = true
+	}
 	sessionName := ctx.SessionName()
 	if sessionName == "" {
 		sessionName = time.Now().Format("20060102-150405")
@@ -1110,7 +1117,11 @@ func (s *runtimeState) cmdExport(ctx sdk.Context, args string) error {
 		return '-'
 	}, sessionName)
 	if outPath == "" {
-		outPath = filepath.Join(cwd, fmt.Sprintf("opencode-session-%s.md", safeID))
+		ext := "md"
+		if asJSON {
+			ext = "json"
+		}
+		outPath = filepath.Join(cwd, fmt.Sprintf("opencode-session-%s.%s", safeID, ext))
 	} else {
 		outPath = expandHomePath(outPath)
 		if !filepath.IsAbs(outPath) && cwd != "" {
@@ -1177,7 +1188,13 @@ func (s *runtimeState) cmdExport(ctx sdk.Context, args string) error {
 		ctx.Notify(fmt.Sprintf("Failed to create export directory: %v", err), "warning")
 		return nil
 	}
-	if err := atomicWriteFile(outPath, []byte(b.String()), 0o644); err != nil {
+	var payload []byte
+	if asJSON {
+		payload = buildExportJSON(sessionName, cwd, s.getAgent(), safeModelQualified(ctx), branch, modified, sanitize)
+	} else {
+		payload = []byte(b.String())
+	}
+	if err := atomicWriteFile(outPath, payload, 0o600); err != nil {
 		ctx.Notify(fmt.Sprintf("Failed to write export file %s: %v", outPath, err), "warning")
 		return nil
 	}
@@ -1186,6 +1203,67 @@ func (s *runtimeState) cmdExport(ctx sdk.Context, args string) error {
 		ctx.Notify(fmt.Sprintf("Exported session transcript to %s", outPath), "info")
 	}
 	return nil
+}
+
+// buildExportJSON formats a session transcript as JSON, optionally redacting sensitive
+// content (title, directory, message text, tool arguments and outputs) matching upstream
+// packages/core/src/session/transfer.ts:219-362 when sanitize is true.
+func buildExportJSON(sessionName, cwd, agent, model string, branch []sdk.BranchEntry, modified []string, sanitize bool) []byte {
+	title := sessionName
+	dir := cwd
+	if sanitize {
+		title = "[redacted:session-title]"
+		dir = "/[redacted:session-directory]"
+	}
+	msgs := make([]map[string]any, 0, len(branch))
+	for i, entry := range branch {
+		if entry.Type != "message" {
+			continue
+		}
+		content := entry.Content
+		if sanitize && strings.TrimSpace(content) != "" {
+			content = fmt.Sprintf("[redacted:%s:%d]", entry.Role, i)
+		}
+		m := map[string]any{
+			"role":    entry.Role,
+			"content": content,
+		}
+		if entry.ToolName != "" {
+			m["toolName"] = entry.ToolName
+		}
+		if len(entry.ToolCalls) > 0 {
+			calls := make([]map[string]any, 0, len(entry.ToolCalls))
+			for j, tc := range entry.ToolCalls {
+				args := tc.Args
+				if sanitize && args != "" {
+					args = fmt.Sprintf("[redacted:tool-args:%d:%d]", i, j)
+				}
+				calls = append(calls, map[string]any{"name": tc.Name, "args": args})
+			}
+			m["toolCalls"] = calls
+		}
+		msgs = append(msgs, m)
+	}
+	modOut := modified
+	if sanitize && len(modified) > 0 {
+		modOut = make([]string, len(modified))
+		for i := range modified {
+			modOut[i] = fmt.Sprintf("[redacted:file:%d]", i)
+		}
+	}
+	doc := map[string]any{
+		"info": map[string]any{
+			"title":     title,
+			"exported":  time.Now().Format(time.RFC3339),
+			"agent":     agent,
+			"model":     model,
+			"directory": dir,
+		},
+		"modified": modOut,
+		"messages": msgs,
+	}
+	encoded, _ := json.MarshalIndent(doc, "", "  ")
+	return append(encoded, '\n')
 }
 
 func (s *runtimeState) cmdDiff(ctx sdk.Context) error {

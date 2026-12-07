@@ -51,6 +51,9 @@ func TestStripJSONCAndConfigLoading(t *testing.T) {
 	if err := os.WriteFile(globalPath, []byte(globalCfg), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(xdg, "opencode", "cli.json"), []byte(`{"theme":{"name":"dracula"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	projectCfg := `{
 		"theme": "catppuccin",
@@ -58,6 +61,9 @@ func TestStripJSONCAndConfigLoading(t *testing.T) {
 	}`
 	projectPath := filepath.Join(project, "opencode.jsonc")
 	if err := os.WriteFile(projectPath, []byte(projectCfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, ".opencode", "tui.json"), []byte(`{"theme":{"name":"catppuccin"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 

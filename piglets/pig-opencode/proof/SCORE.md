@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
 UI Scenarios: **100 / 121** identical
-Stub-Provider Turn Scenarios: **34 / 60** identical
-Combined Total: **134 / 181** identical
+Stub-Provider Turn Scenarios: **35 / 60** identical
+Combined Total: **135 / 181** identical
 
 ## UI & Dialog Scenarios
 
@@ -142,7 +142,7 @@ Combined Total: **134 / 181** identical
 | `turn_perm_open_122x40` | permission prompt open | 122x40 | 14 | no |
 | `turn_perm_moved_always_122x40` | permission prompt moved to Always allow | 122x40 | 14 | no |
 | `turn_fail_and_turn2_122x40` | failing shell command + second turn | 122x40 | 0 | yes |
-| `turn_interrupt_122x40` | two-press Escape interrupt mid-stream | 122x40 | 8 | no |
+| `turn_interrupt_122x40` | two-press Escape interrupt mid-stream | 122x40 | 0 | yes |
 | `turn_long_output_122x40` | 120-line shell output | 122x40 | 0 | yes |
 | `turn_multi_edit_122x40` | multi-file edit (notes.txt + extra.txt) | 122x40 | 0 | yes |
 | `turn_queue_followup_122x40` | follow-up queued while streaming | 122x40 | 0 | yes |
@@ -170,7 +170,7 @@ Combined Total: **134 / 181** identical
 | `be_cfg_markdown_agent_122x40` | backend cfg.disc:markdown-frontmatter .opencode/agents | 122x40 | 1 | no |
 | `be_cfg_markdown_cmd_122x40` | backend cfg.disc:markdown-frontmatter .opencode/commands | 122x40 | 2 | no |
 | `be_cfg_custom_skill_122x40` | backend cfg.disc workspace skill in /skills | 122x40 | 0 | yes |
-| `be_cfg_theme_nord_122x40` | backend config theme=nord selected in /themes | 122x40 | 14 | no |
+| `be_cfg_theme_nord_122x40` | backend config theme=nord selected in /themes | 122x40 | 2 | no |
 | `be_cfg_env_sub_122x40` | backend cfg.disc:var-env {env:USER} substitution | 122x40 | 1 | no |
 | `be_perm_deny_shell_122x40` | backend perm.match shell=deny blocks tool call | 122x40 | 0 | yes |
 | `be_session_rename_122x40` | backend session /rename <title> updates title | 122x40 | 2 | no |

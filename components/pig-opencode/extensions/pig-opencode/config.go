@@ -157,9 +157,11 @@ type ProviderEntry struct {
 	Models        map[string]ProviderModelEntry `json:"models,omitempty"`
 }
 
-// CLIConfig holds read-only preferences from cli.json (theme, keybinds).
+// CLIConfig holds read-only preferences from cli.json / tui.json (theme, keybinds).
+// Upstream v2 (packages/cli/src/config/config.ts:31, migrate.ts:100, tui/src/config/index.tsx:71-78)
+// stores theme as `{ "name": "...", "mode": "..." }` in cli.json (or legacy string in tui.json).
 type CLIConfig struct {
-	Theme    string            `json:"theme,omitempty"`
+	Theme    json.RawMessage   `json:"theme,omitempty"`
 	Keybinds map[string]string `json:"keybinds,omitempty"`
 }
 
@@ -932,6 +934,7 @@ func LoadOpenCodeConfigWithTrust(cwd string, projectTrusted bool) *OpenCodeConfi
 		for _, name := range []string{"config.json", "opencode.json", "opencode.jsonc"} {
 			cfg.mergeConfigFile(filepath.Join(gDir, name))
 		}
+		cfg.mergeCLIConfigFile(filepath.Join(gDir, "tui.json"))
 		cfg.mergeCLIConfigFile(filepath.Join(gDir, "cli.json"))
 	}
 
@@ -956,6 +959,7 @@ func LoadOpenCodeConfigWithTrust(cwd string, projectTrusted bool) *OpenCodeConfi
 			} {
 				cfg.mergeConfigFile(filepath.Join(dir, rel))
 			}
+			cfg.mergeCLIConfigFile(filepath.Join(dir, ".opencode", "tui.json"))
 			cfg.mergeCLIConfigFile(filepath.Join(dir, ".opencode", "cli.json"))
 		}
 	}
@@ -1180,12 +1184,32 @@ func (cfg *OpenCodeConfig) mergeCLIConfigFile(path string) {
 		return
 	}
 	cfg.LoadedFiles = append(cfg.LoadedFiles, path)
-	if cli.Theme != "" {
-		cfg.Theme = cli.Theme
+	if name := parseCLIThemeName(cli.Theme); name != "" {
+		cfg.Theme = name
 	}
 	for k, v := range cli.Keybinds {
 		cfg.Keybinds[k] = v
 	}
+}
+
+// parseCLIThemeName extracts the theme name from cli.json (`{"name":"nord","mode":"dark"}`)
+// or legacy tui.json (`"nord"`).
+func parseCLIThemeName(raw json.RawMessage) string {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" || trimmed == "null" {
+		return ""
+	}
+	var str string
+	if json.Unmarshal(raw, &str) == nil {
+		return strings.TrimSpace(str)
+	}
+	var obj struct {
+		Name string `json:"name"`
+	}
+	if json.Unmarshal(raw, &obj) == nil {
+		return strings.TrimSpace(obj.Name)
+	}
+	return ""
 }
 func (cfg *OpenCodeConfig) mergeConfigFile(path string) {
 	data, err := os.ReadFile(path)
@@ -1252,8 +1276,10 @@ func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
 			cfg.NormalizationDiags = append(cfg.NormalizationDiags, source+": normalized v1 small_model")
 		}
 	}
+	// Upstream OpenCode v2 ignores legacy top-level `theme` in opencode.json (theme lives in
+	// cli.json/tui.json as `theme.name`; packages/cli/src/config/config.ts:31, migrate.ts:100).
 	if partial.Theme != "" {
-		cfg.Theme = partial.Theme
+		cfg.NormalizationDiags = append(cfg.NormalizationDiags, source+": ignored legacy opencode.json theme (use cli.json/tui.json theme.name)")
 	}
 	if partial.DefaultAgent != "" {
 		cfg.DefaultAgent = partial.DefaultAgent

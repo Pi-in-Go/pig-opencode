@@ -297,6 +297,9 @@ func setupOpenCodeDropInFixture(t *testing.T) (string, string, string, string) {
 	if err := os.WriteFile(filepath.Join(globalDir, "opencode.json"), []byte(globalJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(globalDir, "cli.json"), []byte(`{"theme":{"name":"dracula"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.WriteFile(filepath.Join(globalDir, "AGENTS.md"), []byte("Global OpenCode rules."), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -313,6 +316,9 @@ func setupOpenCodeDropInFixture(t *testing.T) (string, string, string, string) {
 		"plugins": ["@acme/opencode-notify"]
 	}`
 	if err := os.WriteFile(filepath.Join(project, ".opencode", "opencode.json"), []byte(projectJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(project, ".opencode", "tui.json"), []byte(`{"theme":{"name":"tokyonight"}}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
