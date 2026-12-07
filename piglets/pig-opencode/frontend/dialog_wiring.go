@@ -1,11 +1,14 @@
 package frontend
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -661,12 +664,13 @@ func (s *session) openSessionsDialogLocked() {
 	cwd := s.effectiveCwdLocked()
 	proj := filepath.Base(cwd)
 	sessions := s.discoverLocalSessionsLocked(cwd, proj)
+	// Upstream dialog-session-list.tsx:44: allProjects defaults to config.tabs?.scope !== "cwd" (true when unset).
 	OpenSessionListDialog(
 		dm,
 		sessions,
 		"",
 		proj,
-		false,
+		true,
 		func(sessionID string) DialogActionResult {
 			return DialogActionResult{Handled: true, Close: true, SendCmd: "/resume " + sessionID}
 		},
@@ -768,6 +772,19 @@ func (s *session) discoverLocalSessionsLocked(cwd, projectName string) []Session
 			UpdatedAt: c.mt,
 		})
 	}
+	// Also read upstream OpenCode SQLite session store read-only (`~/.local/share/opencode/opencode.db`)
+	// so `/sessions` lists the same sessions as upstream (session_v2 table).
+	if home != "" {
+		xdgData := strings.TrimSpace(getenv("XDG_DATA_HOME"))
+		dbPath := filepath.Join(home, ".local", "share", "opencode", "opencode.db")
+		if xdgData != "" {
+			dbPath = filepath.Join(xdgData, "opencode", "opencode.db")
+		}
+		out = append(out, readUpstreamSQLiteSessions(dbPath, seen)...)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].UpdatedAt.After(out[j].UpdatedAt)
+	})
 	return out
 }
 
@@ -1183,47 +1200,43 @@ func (s *session) openStatusDialogLocked() {
 	if len(servers) == 1 {
 		noun = "server"
 	}
-	opts := make([]DialogSelectOption, 0, len(servers))
-	for _, srv := range servers {
-		color := s.theme.TextMuted
-		desc := srv.Status
-		switch srv.Status {
-		case "connected":
-			color = s.theme.Success
-			desc = "Connected"
-		case "failed":
-			color = s.theme.Error
-			if srv.Error != "" {
-				desc = srv.Error
-			} else {
-				desc = "Failed"
+	var lines []string
+	if len(servers) == 0 {
+		lines = append(lines, "No MCP servers")
+	} else {
+		lines = append(lines, fmt.Sprintf("%d MCP %s", len(servers), noun))
+		for _, srv := range servers {
+			desc := srv.Status
+			switch srv.Status {
+			case "connected":
+				desc = "Connected"
+			case "failed":
+				if srv.Error != "" {
+					desc = srv.Error
+				} else {
+					desc = "Failed"
+				}
+			case "needs_auth":
+				if srv.Error != "" {
+					desc = "Needs authentication: " + srv.Error
+				} else {
+					desc = "Needs authentication"
+				}
+			case "disabled":
+				desc = "Disabled in configuration"
 			}
-		case "needs_auth":
-			color = s.theme.Warning
-			if srv.Error != "" {
-				desc = "Needs authentication: " + srv.Error
-			} else {
-				desc = "Needs authentication"
-			}
-		case "disabled":
-			desc = "Disabled in configuration"
+			lines = append(lines, fmt.Sprintf("• %s %s", srv.Name, desc))
 		}
-		opts = append(opts, DialogSelectOption{
-			Value:       srv.Name,
-			Title:       srv.Name,
-			Description: desc,
-			Gutter:      "•",
-			GutterColor: color,
-		})
 	}
-	dm.PushSelect(DialogSelectConfig{
-		ID:           "dialog-status",
-		Title:        "Status",
-		Description:  fmt.Sprintf("%d MCP %s", len(servers), noun),
-		Size:         DialogSizeMedium,
-		RenderFilter: new(false),
-		EmptyMessage: "No MCP servers",
-		Options:      opts,
+	dm.Push(&DialogEntry{
+		ID:   "dialog-status",
+		Kind: DialogKindAlert,
+		Size: DialogSizeMedium,
+		Alert: &DialogAlertState{
+			Title:   "Status",
+			Message: strings.Join(lines, "\n"),
+			OKLabel: "__none__",
+		},
 	})
 }
 
@@ -1487,39 +1500,39 @@ func (s *session) openSettingsDialogLocked() {
 		themeName = "opencode"
 	}
 	opts := []DialogSelectOption{
-		{Value: "theme.name", Title: "Theme", Category: "Appearance", Footer: themeName + " ↵", Detail: "Color theme used across the interface", OnSelect: func(dm *dialogManager) DialogActionResult {
+		{Value: "theme.name", Title: "Theme", Category: "Appearance", Choice: &DialogSelectChoiceSpec{Value: themeName, Open: true}, FooterOverhang: 2, Detail: "Color theme used across the interface", OnSelect: func(dm *dialogManager) DialogActionResult {
 			s.OpenThemeListDialog(dm, nil)
 			return DialogActionResult{Handled: true}
 		}},
-		{Value: "theme.mode", Title: "Color mode", Category: "Appearance", Footer: modeLabel, Detail: "Dark or light variant, or follow the system"},
-		{Value: "animations", Title: "Animations", Category: "Appearance", Footer: "off", Detail: "Whether spinners and transitions animate"},
-		{Value: "session.sidebar", Title: "Sidebar", Category: "Session", Footer: sidebarLabel, Detail: "Whether the sidebar shows when there is room", OnSelect: func(_ *dialogManager) DialogActionResult {
+		{Value: "theme.mode", Title: "Color mode", Category: "Appearance", Choice: &DialogSelectChoiceSpec{Value: modeLabel}, FooterOverhang: 2, Detail: "Dark or light variant, or follow the system"},
+		{Value: "animations", Title: "Animations", Category: "Appearance", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether spinners and transitions animate"},
+		{Value: "session.sidebar", Title: "Sidebar", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: sidebarLabel}, FooterOverhang: 2, Detail: "Whether the sidebar shows when there is room", OnSelect: func(_ *dialogManager) DialogActionResult {
 			s.sidebarHidden = !s.sidebarHidden
 			return DialogActionResult{Handled: true, Close: true}
 		}},
-		{Value: "session.scrollbar", Title: "Scrollbar", Category: "Session", Footer: scrollbarLabel, Detail: "Whether a scrollbar is shown next to the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
+		{Value: "session.scrollbar", Title: "Scrollbar", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: scrollbarLabel}, FooterOverhang: 2, Detail: "Whether a scrollbar is shown next to the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
 			s.showScrollbar = !s.showScrollbar
 			return DialogActionResult{Handled: true, Close: true}
 		}},
-		{Value: "session.submit_scroll", Title: "Scroll on send", Category: "Session", Footer: "jump to latest", Detail: "Whether sending a prompt jumps to the latest message"},
-		{Value: "session.thinking", Title: "Thinking", Category: "Session", Footer: "hide", Detail: "Whether model thinking is shown in the chat"},
-		{Value: "session.markdown", Title: "Markdown", Category: "Session", Footer: "rendered", Detail: "Whether chat markdown is rendered or shown as source"},
-		{Value: "session.grouping", Title: "Tool grouping", Category: "Session", Footer: "auto", Detail: "Whether consecutive reads and searches are grouped"},
-		{Value: "session.verbosity", Title: "Verbosity", Category: "Session", Footer: verbLabel, Detail: "How much tool activity is shown in the chat"},
-		{Value: "session.image_preview", Title: "Transcript images", Category: "Session", Footer: "off", Detail: "Whether images are shown in the chat"},
-		{Value: "session.tps", Title: "TPS", Category: "Session", Footer: "on", Detail: "Whether tokens per second are shown for responses"},
-		{Value: "session.new_location", Title: "New session location", Category: "Session", Footer: "launch directory", Detail: "Directory new sessions start in"},
-		{Value: "session.permissions", Title: "Permissions", Category: "Session", Footer: "prompt", Detail: "Whether permission requests ask you or auto accept"},
-		{Value: "tabs.mode", Title: "Mode", Category: "Tabs", Footer: "auto", Detail: "Whether sessions open in tabs"},
-		{Value: "tabs.scope", Title: "Scope", Category: "Tabs", Footer: "current directory", Detail: "Whether tabs are per directory or shared everywhere"},
-		{Value: "tabs.layout", Title: "Layout", Category: "Tabs", Footer: "horizontal", Detail: "Whether tabs run along the top or down the side"},
-		{Value: "tabs.indicators", Title: "Indicators", Category: "Tabs", Footer: "status icons", Detail: "Whether tabs show status icons or always numbers"},
-		{Value: "diffs.view", Title: "Layout", Category: "Diffs", Footer: diffLabel, Detail: "Whether diffs are side by side or in one column"},
-		{Value: "diffs.wrap", Title: "Wrapping", Category: "Diffs", Footer: "word", Detail: "Whether long lines in diffs wrap"},
-		{Value: "diffs.tree", Title: "File tree", Category: "Diffs", Footer: "on", Detail: "Whether a file tree is shown next to diffs"},
-		{Value: "terminal.title", Title: "Window title", Category: "Terminal", Footer: "on", Detail: "Whether the window title shows the current session"},
-		{Value: "terminal.copy", Title: "Copy behavior", Category: "Terminal", Footer: "select", Detail: "Whether selecting text copies it"},
-		{Value: "debug.devtools", Title: "Developer tools", Category: "Debug", Footer: "off", Detail: "Whether the developer tools bar is shown"},
+		{Value: "session.submit_scroll", Title: "Scroll on send", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "jump to latest"}, FooterOverhang: 2, Detail: "Whether sending a prompt jumps to the latest message"},
+		{Value: "session.thinking", Title: "Thinking", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "hide"}, FooterOverhang: 2, Detail: "Whether model thinking is shown in the chat"},
+		{Value: "session.markdown", Title: "Markdown", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "rendered"}, FooterOverhang: 2, Detail: "Whether chat markdown is rendered or shown as source"},
+		{Value: "session.grouping", Title: "Tool grouping", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "auto"}, FooterOverhang: 2, Detail: "Whether consecutive reads and searches are grouped"},
+		{Value: "session.verbosity", Title: "Verbosity", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: verbLabel}, FooterOverhang: 2, Detail: "How much tool activity is shown in the chat"},
+		{Value: "session.image_preview", Title: "Transcript images", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether images are shown in the chat"},
+		{Value: "session.tps", Title: "TPS", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether tokens per second are shown for responses"},
+		{Value: "session.new_location", Title: "New session location", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "launch directory"}, FooterOverhang: 2, Detail: "Directory new sessions start in"},
+		{Value: "session.permissions", Title: "Permissions", Category: "Session", Choice: &DialogSelectChoiceSpec{Value: "prompt"}, FooterOverhang: 2, Detail: "Whether permission requests ask you or auto accept"},
+		{Value: "tabs.mode", Title: "Mode", Category: "Tabs", Choice: &DialogSelectChoiceSpec{Value: "auto"}, FooterOverhang: 2, Detail: "Whether sessions open in tabs"},
+		{Value: "tabs.scope", Title: "Scope", Category: "Tabs", Choice: &DialogSelectChoiceSpec{Value: "current directory"}, FooterOverhang: 2, Detail: "Whether tabs are per directory or shared everywhere"},
+		{Value: "tabs.layout", Title: "Layout", Category: "Tabs", Choice: &DialogSelectChoiceSpec{Value: "horizontal"}, FooterOverhang: 2, Detail: "Whether tabs run along the top or down the side"},
+		{Value: "tabs.indicators", Title: "Indicators", Category: "Tabs", Choice: &DialogSelectChoiceSpec{Value: "status icons"}, FooterOverhang: 2, Detail: "Whether tabs show status icons or always numbers"},
+		{Value: "diffs.view", Title: "Layout", Category: "Diffs", Choice: &DialogSelectChoiceSpec{Value: diffLabel}, FooterOverhang: 2, Detail: "Whether diffs are side by side or in one column"},
+		{Value: "diffs.wrap", Title: "Wrapping", Category: "Diffs", Choice: &DialogSelectChoiceSpec{Value: "word"}, FooterOverhang: 2, Detail: "Whether long lines in diffs wrap"},
+		{Value: "diffs.tree", Title: "File tree", Category: "Diffs", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether a file tree is shown next to diffs"},
+		{Value: "terminal.title", Title: "Window title", Category: "Terminal", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether the window title shows the current session"},
+		{Value: "terminal.copy", Title: "Copy behavior", Category: "Terminal", Choice: &DialogSelectChoiceSpec{Value: "select"}, FooterOverhang: 2, Detail: "Whether selecting text copies it"},
+		{Value: "debug.devtools", Title: "Developer tools", Category: "Debug", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether the developer tools bar is shown"},
 	}
 	dm.PushSelect(DialogSelectConfig{
 		ID:                "dialog-config",
@@ -1579,10 +1592,11 @@ type discoveredSkill struct {
 func (s *session) discoverSkillsLocked() []discoveredSkill {
 	seen := make(map[string]bool)
 	var out []discoveredSkill
-	// Built-in skills matching upstream packages/core/src/skill.ts
+	// Built-in skills matching upstream packages/core/src/skill.ts + plugin-browser/src/skill.ts
 	builtins := []discoveredSkill{
 		{id: "opencode", name: "OpenCode", description: "Use this skill for any question about OpenCode itself, how it works, or how to configure it."},
 		{id: "report", name: "Report", description: "Use when the user wants to report an opencode issue or bug."},
+		{id: "browser", name: "Browser", description: "Use the in-app browser: open and read pages, click and fill forms, take screenshots, check console and network logs, and profile performance and memory. Load it before your first browser tool call."},
 	}
 	for _, b := range builtins {
 		seen[strings.ToLower(b.id)] = true
@@ -1651,7 +1665,9 @@ func parseSkillFrontmatter(raw, fallbackName string) (name, desc string) {
 		return name, ""
 	}
 	fm := raw[3 : 3+end]
-	for _, line := range strings.Split(fm, "\n") {
+	lines := strings.Split(fm, "\n")
+	for i := 0; i < len(lines); i++ {
+		line := lines[i]
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "name:") {
 			v := strings.Trim(strings.TrimSpace(strings.TrimPrefix(trimmed, "name:")), `"'`)
@@ -1659,9 +1675,21 @@ func parseSkillFrontmatter(raw, fallbackName string) (name, desc string) {
 				name = v
 			}
 		} else if strings.HasPrefix(trimmed, "description:") {
-			v := strings.Trim(strings.TrimSpace(strings.TrimPrefix(trimmed, "description:")), `"'`)
-			if v != "" {
-				desc = v
+			v := strings.TrimSpace(strings.TrimPrefix(trimmed, "description:"))
+			if v == ">" || v == ">-" || v == "|" || v == "|-" {
+				var parts []string
+				for i+1 < len(lines) {
+					next := lines[i+1]
+					if len(next) > 0 && (next[0] == ' ' || next[0] == '\t') {
+						parts = append(parts, strings.TrimSpace(next))
+						i++
+						continue
+					}
+					break
+				}
+				desc = strings.Join(parts, " ")
+			} else {
+				desc = strings.Trim(v, `"'`)
 			}
 		}
 	}
@@ -1714,4 +1742,54 @@ func (s *session) openOpenDialogLocked() {
 		EmptyMessage:     "No sessions or projects found",
 		Options:          opts,
 	})
+}
+
+// readUpstreamSQLiteSessions queries upstream OpenCode's opencode.db read-only via sqlite3
+// for top-level non-archived sessions (session_v2) ordered by time_updated DESC.
+func readUpstreamSQLiteSessions(dbPath string, seen map[string]bool) []SessionDialogItem {
+	if dbPath == "" {
+		return nil
+	}
+	if _, err := os.Stat(dbPath); err != nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	query := `SELECT id, COALESCE(title,''), COALESCE(directory,''), time_updated FROM session_v2 WHERE parent_id IS NULL AND time_archived IS NULL ORDER BY time_updated DESC LIMIT 50;`
+	cmd := exec.CommandContext(ctx, "sqlite3", "-readonly", "-separator", "\t", dbPath, query)
+	raw, err := cmd.Output()
+	if err != nil {
+		return nil
+	}
+	var out []SessionDialogItem
+	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
+		if line == "" {
+			continue
+		}
+		parts := strings.SplitN(line, "\t", 4)
+		if len(parts) < 4 {
+			continue
+		}
+		id := strings.TrimSpace(parts[0])
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		title := strings.TrimSpace(parts[1])
+		dir := strings.TrimSpace(parts[2])
+		ms, _ := strconv.ParseInt(strings.TrimSpace(parts[3]), 10, 64)
+		mt := time.UnixMilli(ms)
+		proj := ""
+		if dir != "" {
+			proj = filepath.Base(dir)
+		}
+		out = append(out, SessionDialogItem{
+			ID:        id,
+			Title:     title,
+			Project:   proj,
+			Directory: dir,
+			UpdatedAt: mt,
+		})
+	}
+	return out
 }

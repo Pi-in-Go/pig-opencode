@@ -384,7 +384,6 @@ func (s *runtimeState) cmdThemes(ctx sdk.Context, args string) error {
 		return nil
 	}
 	s.setTheme(ctx, canonical)
-	ctx.Notify(fmt.Sprintf("Switched theme to %s", canonical), "info")
 	return nil
 }
 

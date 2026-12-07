@@ -634,7 +634,7 @@ func TestClimbParityDialogsAndTabDrafts(t *testing.T) {
 		{"/mcps", "Failed !"},
 		{"/agents", "The default agent. Executes tools"},
 		{"/settings", "Search settings"},
-		{"/skills", "OpenCode"},
+		{"/skills", "Browser"},
 		{"/open", "Search sessions and projects"},
 	} {
 		s.dialogs.Clear()
@@ -686,5 +686,13 @@ func TestClimbParityDialogsAndTabDrafts(t *testing.T) {
 	s.mu.Unlock()
 	if len(edits) == 0 || edits[len(edits)-1].Text != "draft for tab 1" {
 		t.Fatalf("expected restored draft edit, got %+v", edits)
+	}
+}
+
+func TestParseSkillFrontmatterMultilineYAML(t *testing.T) {
+	raw := "---\nname: amazon-bedrock\ndescription: >-\n  Builds generative AI applications\n  on Amazon Bedrock.\nversion: 9\n---\n"
+	name, desc := parseSkillFrontmatter(raw, "fallback")
+	if name != "amazon-bedrock" || desc != "Builds generative AI applications on Amazon Bedrock." {
+		t.Fatalf("parseSkillFrontmatter = (%q, %q)", name, desc)
 	}
 }

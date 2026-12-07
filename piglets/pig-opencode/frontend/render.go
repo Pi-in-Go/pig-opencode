@@ -2870,12 +2870,9 @@ func (s *session) renderSidebarLocked(width int, st opencodeStatus, footer fe.Fo
 // Upstream dialog is 60 cols centered at col 31..90 with 4-col content inset
 // (title, category headings, and items all start at col 35; `┃` at col 31).
 func dialogDimensions(cols, maxW int) (w, inset, innerW int) {
-	w = cols - 8
+	w = cols - 2
 	if w > maxW {
 		w = maxW
-	}
-	if w < 28 {
-		w = cols - 2
 	}
 	if w < 14 {
 		w = 14

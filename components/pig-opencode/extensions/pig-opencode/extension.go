@@ -952,6 +952,8 @@ var hiddenSlashAliases = map[string]bool{
 	"dropin":     true,
 	"queue":      true,
 	"shell":      true,
+	"speed":      true,
+	"fast":       true,
 }
 
 // sessionOnlySlashCommands are registered only on upstream's Session route

@@ -311,7 +311,6 @@ func OpenSessionListDialog(
 				Value:       sess.ID,
 				Title:       title,
 				Category:    cat,
-				Footer:      sess.Project,
 				Gutter:      gutter,
 				GutterColor: gutterColor,
 				OnSelect: func(_ *dialogManager) DialogActionResult {
@@ -521,7 +520,6 @@ func OpenMCPDialog(
 				Title:       srv.Name,
 				Footer:      footer,
 				FooterColor: footerColor,
-				Detail:      srv.Error,
 				OnSelect: func(dm *dialogManager) DialogActionResult {
 					if onInspect != nil {
 						return onInspect(sCopy, dm)
@@ -545,6 +543,17 @@ func OpenMCPDialog(
 		}
 		return out
 	}
+	hasErr := false
+	for _, srv := range servers {
+		if srv.Error != "" {
+			hasErr = true
+			break
+		}
+	}
+	var footerHints []DialogFooterHint
+	if hasErr {
+		footerHints = append(footerHints, DialogFooterHint{Title: "view error", Label: "enter", Group: "primary"})
+	}
 	return dm.PushSelect(DialogSelectConfig{
 		ID:               "dialog-mcp",
 		Title:            "MCP servers",
@@ -553,6 +562,7 @@ func OpenMCPDialog(
 		TitlePlaceholder: "Search MCP servers",
 		EmptyMessage:     "No MCP servers configured",
 		Options:          buildOpts(),
+		FooterHints:      footerHints,
 		Actions: []DialogSelectAction{
 			{
 				Command:    "mcp.toggle",

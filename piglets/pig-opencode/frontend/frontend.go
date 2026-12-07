@@ -698,7 +698,9 @@ func (s *session) HandleInput(data string) bool {
 		case "c":
 			sendCmd = "/compact"
 		case "a":
-			sendCmd = "/agents"
+			s.openAgentDialogLocked()
+			_ = s.paintLocked()
+			repainted = true
 		case "e":
 			sendCmd = "/editor"
 		case "g":
@@ -734,6 +736,10 @@ func (s *session) HandleInput(data string) bool {
 			repainted = true
 		case "m":
 			sendCmd = "/models"
+		case "s":
+			s.openStatusDialogLocked()
+			_ = s.paintLocked()
+			repainted = true
 		case "t":
 			sendCmd = "/themes"
 		default:

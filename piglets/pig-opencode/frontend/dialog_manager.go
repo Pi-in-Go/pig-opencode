@@ -996,29 +996,57 @@ func (s *session) renderDialogAlertLocked(a *DialogAlertState, cols int) []strin
 	if a == nil {
 		return nil
 	}
-	_, inset, innerW := dialogDimensions(cols, 60)
+	w := 60
+	if cols-4 < w {
+		w = cols - 4
+	}
+	if w < 24 {
+		w = 24
+	}
+	inset := 3
+	innerW := w - inset*2
+	if innerW < 12 {
+		inset = 1
+		innerW = w - 2
+	}
 	bg := s.theme.BackgroundPanel
 	var out []string
 	out = append(out, s.dialogRow("", inset, innerW))
 	out = append(out, s.dialogHeaderRow(a.Title, inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
-	for _, line := range wrapPlain(a.Message, innerW) {
-		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+line+ansiReset, inset, innerW))
+	for _, rawLine := range strings.Split(a.Message, "\n") {
+		if strings.HasPrefix(rawLine, "• ") {
+			body := strings.TrimPrefix(rawLine, "• ")
+			wrapped := wrapPlain(body, innerW-2)
+			for wi, wl := range wrapped {
+				if wi == 0 {
+					out = append(out, s.dialogRow(fgHex(s.theme.Error)+bgHex(bg)+"• "+fgHex(s.theme.Text)+wl+ansiReset, inset, innerW))
+				} else {
+					out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"  "+wl+ansiReset, inset, innerW))
+				}
+			}
+			continue
+		}
+		for _, line := range wrapPlain(rawLine, innerW) {
+			out = append(out, s.dialogRow(fgHex(s.theme.Text)+bgHex(bg)+line+ansiReset, inset, innerW))
+		}
 	}
-	out = append(out, s.dialogRow("", inset, innerW))
-	v2 := s.theme.ExpandV2Tokens()
-	okLabel := a.OKLabel
-	if okLabel == "" {
-		okLabel = "ok"
+	if a.OKLabel != "__none__" {
+		out = append(out, s.dialogRow("", inset, innerW))
+		v2 := s.theme.ExpandV2Tokens()
+		okLabel := a.OKLabel
+		if okLabel == "" {
+			okLabel = "ok"
+		}
+		btnFg := v2.TextActionPrimary.Resolve(StateFlags{Focused: true})
+		btnBg := v2.BgActionPrimary.Resolve(StateFlags{Focused: true})
+		btn := fgHex(btnFg) + bgHex(btnBg) + " " + okLabel + " " + ansiReset
+		pad := innerW - visibleWidth(btn)
+		if pad < 0 {
+			pad = 0
+		}
+		out = append(out, s.dialogRow(bgHex(bg)+strings.Repeat(" ", pad)+ansiReset+btn, inset, innerW))
 	}
-	btnFg := v2.TextActionPrimary.Resolve(StateFlags{Focused: true})
-	btnBg := v2.BgActionPrimary.Resolve(StateFlags{Focused: true})
-	btn := fgHex(btnFg) + bgHex(btnBg) + " " + okLabel + " " + ansiReset
-	pad := innerW - visibleWidth(btn)
-	if pad < 0 {
-		pad = 0
-	}
-	out = append(out, s.dialogRow(bgHex(bg)+strings.Repeat(" ", pad)+ansiReset+btn, inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
 	return out
 }

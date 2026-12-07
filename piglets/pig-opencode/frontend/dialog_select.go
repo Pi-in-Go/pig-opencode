@@ -1039,7 +1039,10 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 				descText = ""
 			}
 
-			titleStr := sanitizeSingleRow(opt.Title)
+			titleStr := opt.Title
+			if !strings.HasSuffix(titleStr, " ") {
+				titleStr = sanitizeSingleRow(titleStr)
+			}
 			if opt.TitleWidth > 0 {
 				if opt.TruncateLeft {
 					titleStr = truncateLeft(titleStr, opt.TitleWidth)
@@ -1052,7 +1055,10 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 			rightPart := ""
 			rightW := 0
 			if footerText != "" {
-				ft := sanitizeSingleRow(footerText)
+				ft := footerText
+				if opt.Choice == nil {
+					ft = sanitizeSingleRow(ft)
+				}
 				rightPart = fgHex(footerFg) + bgHex(rowBg) + ft + ansiReset
 				rightW = visibleWidth(ft)
 			}
@@ -1070,9 +1076,14 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 					leftPart += bgHex(rowBg) + " " + ansiReset + fgHex(secFg) + bgHex(rowBg) + clipANSI(sanitizeSingleRow(descText), rem) + ansiReset
 				}
 			}
+			overhang := 0
+			if opt.FooterOverhang > 0 && opt.FooterOverhang < inset {
+				overhang = opt.FooterOverhang
+			}
+			rowInner := innerW + overhang
 			content := leftPart
 			if rightW > 0 {
-				gap := innerW - visibleWidth(leftPart) - rightW
+				gap := rowInner - visibleWidth(leftPart) - rightW
 				if gap < 1 {
 					gap = 1
 				}
@@ -1097,6 +1108,11 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 			if active {
 				if opt.Bg != "" {
 					out = append(out, s.dialogSelectedRowCustom(prefix, content, opt.Bg, inset, innerW))
+				} else if overhang > 0 {
+					rail := fgHex(s.theme.selectionBorder()) + bgHex(s.theme.BackgroundPanel) + "┃" + ansiReset
+					padL := bgHex(selBg) + strings.Repeat(" ", inset-1) + ansiReset
+					padR := bgHex(selBg) + strings.Repeat(" ", inset-overhang) + ansiReset
+					out = append(out, rail+padL+padRightBg(content, selBg, rowInner)+padR)
 				} else if prefix != "" {
 					out = append(out, s.dialogSelectedRowWithPrefix(prefix, content, inset, innerW))
 				} else {
@@ -1107,7 +1123,9 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 				if padBefore < 0 {
 					padBefore = 0
 				}
-				out = append(out, bgHex(bg)+strings.Repeat(" ", padBefore)+ansiReset+prefix+padRightBg(content, bg, innerW)+bgHex(bg)+strings.Repeat(" ", inset)+ansiReset)
+				out = append(out, bgHex(bg)+strings.Repeat(" ", padBefore)+ansiReset+prefix+padRightBg(content, bg, rowInner)+bgHex(bg)+strings.Repeat(" ", inset-overhang)+ansiReset)
+			} else if overhang > 0 {
+				out = append(out, bgHex(bg)+strings.Repeat(" ", inset)+ansiReset+padRightBg(content, bg, rowInner)+bgHex(bg)+strings.Repeat(" ", inset-overhang)+ansiReset)
 			} else {
 				out = append(out, s.dialogRow(content, inset, innerW))
 			}
