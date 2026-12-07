@@ -1861,13 +1861,31 @@ func utf16OffsetToByteOffset(s string, u16 int) int {
 	return len(s)
 }
 
+// isEmptySlashAutocompleteVisibleLocked reports whether the 1-row "No matching commands"
+// popup is currently visible for an unmatched bare `/word` query (not dismissed via Esc).
+func (s *session) isEmptySlashAutocompleteVisibleLocked(ed fe.Editor) bool {
+	if ed.Autocomplete != nil && len(ed.Autocomplete.Items) > 0 {
+		return false
+	}
+	trimmed := strings.TrimSpace(ed.Text)
+	if !strings.HasPrefix(trimmed, "/") || len(trimmed) <= 1 || strings.ContainsAny(trimmed, " \t\n") {
+		return false
+	}
+	if s.emptyACDismissedText != "" && s.emptyACDismissedText == ed.Text {
+		return false
+	}
+	return true
+}
+
 func (s *session) renderActiveAutocompleteLocked(width int) []string {
 	if ed, hasEd := s.findEditorLocked(); hasEd {
+		if ed.Text != s.emptyACDismissedText {
+			s.emptyACDismissedText = ""
+		}
 		if ed.Autocomplete != nil && len(ed.Autocomplete.Items) > 0 {
 			return s.renderStructuredAutocompleteLocked(ed.Autocomplete, width)
 		}
-		trimmed := strings.TrimSpace(ed.Text)
-		if strings.HasPrefix(trimmed, "/") && len(trimmed) > 1 && !strings.ContainsAny(trimmed, " \t\n") {
+		if s.isEmptySlashAutocompleteVisibleLocked(ed) {
 			return s.renderEmptyAutocompleteLocked("No matching commands", width)
 		}
 	}

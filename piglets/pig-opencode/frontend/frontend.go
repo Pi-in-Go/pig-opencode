@@ -348,10 +348,11 @@ type session struct {
 	// Live queued messages from PiG Frame.QueuedMessages (PiG >= 50547432fc).
 	frameQueued []string
 	toastTimer  *time.Timer
-	// Subsystems owned by OcDialogsPort (dialog_*.go, prompt_*.go, tabs_*.go).
-	dialogs *dialogManager
-	prompt  *promptState
-	tabs    *tabBarState
+	// Text for which the empty slash-autocomplete popup ("No matching commands") was dismissed with Esc.
+	emptyACDismissedText string
+	dialogs              *dialogManager
+	prompt               *promptState
+	tabs                 *tabBarState
 
 	// Hardware cursor state (0-based row, col) computed during composeFrameLocked.
 	hwCursorRow int
@@ -892,14 +893,22 @@ func (s *session) HandleInput(data string) bool {
 
 	// 7. Escape while in shell mode (editor starts with `!`): exit shell mode by clearing leading `!`.
 	if tui.MatchesKey(data, tui.Key.Escape) {
-		if ed, hasEd := s.findEditorLocked(); hasEd && strings.HasPrefix(ed.Text, "!") {
-			edLen := utf16Len(ed.Text)
-			rest := ed.Text[1:]
-			s.mu.Unlock()
-			if s.env.Edit != nil {
-				s.env.Edit(fe.Edit{From: 0, To: edLen, Text: rest, Cursor: utf16Len(rest), Len: edLen})
+		if ed, hasEd := s.findEditorLocked(); hasEd {
+			if strings.HasPrefix(ed.Text, "!") {
+				edLen := utf16Len(ed.Text)
+				rest := ed.Text[1:]
+				s.mu.Unlock()
+				if s.env.Edit != nil {
+					s.env.Edit(fe.Edit{From: 0, To: edLen, Text: rest, Cursor: utf16Len(rest), Len: edLen})
+				}
+				return true
 			}
-			return true
+			if s.isEmptySlashAutocompleteVisibleLocked(ed) {
+				s.emptyACDismissedText = ed.Text
+				_ = s.paintLocked()
+				s.mu.Unlock()
+				return true
+			}
 		}
 		// Close sidebar on Escape when open in narrow-ish viewport (<= 160 cols),
 		// unless a turn is currently running (in which case Escape must reach PiG's host interrupt).
@@ -977,21 +986,20 @@ func (s *session) HandleInput(data string) bool {
 					}
 					return true
 				}
-				// Upstream prompt/index.tsx:1181 + autocomplete.tsx:895: when typing a bare `/cmd`
-				// with no matching commands, the autocomplete popup stays open showing "No matching commands"
-				// and Enter does not submit it as an LLM prompt.
-				trimmed := strings.TrimSpace(ed.Text)
-				if !strings.ContainsAny(trimmed, " \t") && (ac == nil || len(ac.Items) == 0) {
+				// Upstream prompt/index.tsx:1181: Enter is swallowed ONLY while autocomplete popup is visible.
+				if s.isEmptySlashAutocompleteVisibleLocked(ed) {
 					s.mu.Unlock()
 					return true
 				}
+				// Unmatched `/word` after popup was dismissed falls through to prompt submission
+				// (matching upstream prompt/index.tsx:1211-1227: no connected model -> promptModelWarning).
 			}
 			// Upstream component/prompt/index.tsx:1223-1227: when no model/provider is connected,
-			// submitInner calls promptModelWarning() for both normal prompts AND `!` shell mode
-			// (before the `usesModel` check at line 1228).
+			// submitInner calls promptModelWarning() for normal prompts, `!` shell mode, and
+			// dismissed unmatched `/word` prompts (before the `usesModel` check at line 1228).
 			if isEnter && !s.hasConnectedModelLocked() {
 				trimmed := strings.TrimSpace(ed.Text)
-				if trimmed != "" && !strings.HasPrefix(trimmed, "/") {
+				if trimmed != "" {
 					s.ensureDialogsLocked().PushToast(ToastItem{
 						Message:  "Connect an integration to send prompts",
 						Variant:  ToastWarning,

@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
-UI Scenarios: **88 / 105** identical
+UI Scenarios: **89 / 107** identical
 Stub-Provider Turn Scenarios: **8 / 14** identical
-Combined Total: **96 / 119** identical
+Combined Total: **97 / 121** identical
 
 ## UI & Dialog Scenarios
 
@@ -113,6 +113,8 @@ Combined Total: **96 / 119** identical
 | `inv_shell_exec` | `! echo hi Enter` | 122x40 | 0 | yes |
 | `inv_home_placeholder` | `(none)` | 100x30 | 0 | yes |
 | `inv_settings_tabs` | `/settings Enter t a b` | 122x40 | 4 | no |
+| `slash_help_esc_enter` | `/help Escape Enter` | 122x40 | 38 | no |
+| `slash_nosuch_esc_enter` | `/nosuch Escape Enter` | 122x40 | 0 | yes |
 
 ## Stub-Provider Turn & Connected-Model Scenarios
 
