@@ -137,6 +137,8 @@ type opencodeStatus struct {
 	btwState           string   // "pending|<q>" or "answer|<q>|<a>"
 	locationLost       string   // non-empty directory path when session location is missing
 	sessionFind        bool     // true when experimental["session-find"] is enabled
+	subagents          []composerSubagentItem
+	shells             []composerShellItem
 }
 
 func (s *session) parseStatusesLocked() opencodeStatus {
@@ -207,6 +209,18 @@ func (s *session) parseStatusesLocked() opencodeStatus {
 		case strings.HasPrefix(lower, "opencode:plugins_failed_paths="):
 			rest := strings.TrimSpace(line[len("opencode:plugins_failed_paths="):])
 			st.pluginsFailedPaths = parseStatusList(rest)
+		case strings.HasPrefix(lower, "opencode:subagents="):
+			rest := strings.TrimSpace(line[len("opencode:subagents="):])
+			var subs []composerSubagentItem
+			if json.Unmarshal([]byte(rest), &subs) == nil {
+				st.subagents = subs
+			}
+		case strings.HasPrefix(lower, "opencode:shells="):
+			rest := strings.TrimSpace(line[len("opencode:shells="):])
+			var shells []composerShellItem
+			if json.Unmarshal([]byte(rest), &shells) == nil {
+				st.shells = shells
+			}
 		}
 	}
 	return st
@@ -1164,7 +1178,7 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	var curRowOff, curColOff int
 	hideCursor := false
 	if aux.drawerOpen {
-		rawPromptLines = s.renderComposerDrawerLocked(contentCols)
+		rawPromptLines = s.renderComposerDrawerLocked(contentCols, st)
 		hideCursor = true
 	} else if s.find.open {
 		rawPromptLines, curRowOff, curColOff = s.renderFindBarWithCursorLocked(contentCols)

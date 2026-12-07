@@ -18,10 +18,12 @@ const (
 )
 
 type subagentSession struct {
-	ID       string
-	Agent    string
-	Child    *sdk.AgentSession
-	Messages []map[string]any
+	ID          string
+	Agent       string
+	Description string
+	Status      string // "running" | "completed" | "error"
+	Child       *sdk.AgentSession
+	Messages    []map[string]any
 }
 
 // handleTask is a backward-compatible v1 alias that delegates to handleSubagent.
@@ -94,13 +96,20 @@ func (s *runtimeState) handleSubagent(ctx sdk.Context, params map[string]any) (a
 			sessionID = newSubagentSessionID()
 		}
 		sess = &subagentSession{
-			ID:    sessionID,
-			Agent: agentName,
+			ID:          sessionID,
+			Agent:       agentName,
+			Description: description,
+			Status:      "running",
 		}
 		s.subagentSessions[sessionID] = sess
+	} else {
+		sess.Status = "running"
+		if description != "" {
+			sess.Description = description
+		}
 	}
 	s.mu.Unlock()
-
+	s.publishComposerStatuses(ctx)
 	defer func() {
 		s.mu.Lock()
 		if s.subagentDepth > 0 {
@@ -128,11 +137,14 @@ func (s *runtimeState) handleSubagent(ctx sdk.Context, params map[string]any) (a
 		// Fallback path for hostless/unit-test environments: authenticated ctx.Complete loop.
 		output, status = s.runWithCompleteFallback(ctx, sess, agentName, systemPrompt, prompt, resolvedModel, providerID, modelID)
 	}
+	s.mu.Lock()
+	sess.Status = status
+	s.mu.Unlock()
+	s.publishComposerStatuses(ctx)
 
 	if strings.TrimSpace(output) == "" {
 		output = "(subagent returned no text output)"
 	}
-
 	formatted := fmt.Sprintf("<task id=%q status=%q agent=%q>\n<task_result>\n%s\n</task_result>\n</task>",
 		sessionID, status, agentName, output)
 	return sdk.ToolResult{

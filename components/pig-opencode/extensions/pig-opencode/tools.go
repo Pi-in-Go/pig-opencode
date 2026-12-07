@@ -743,6 +743,7 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 		if err != nil {
 			return nil, sdk.NewToolError(fmt.Sprintf("failed to start background command: %v", err))
 		}
+		s.publishComposerStatuses(ctx)
 		return sdk.ToolResult{
 			Content: fmt.Sprintf("Command started in background.\nshellID: %s\npid: %d\noutputPath: %s", bg.ID, bg.PID, bg.OutputPath),
 			Preview: fmt.Sprintf("bg %s (pid %d)", bg.ID, bg.PID),
@@ -834,6 +835,7 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 	case <-timer.C:
 		// Foreground timeout transitions to background!
 		bg := bgShells.adopt(cmd, tmpFile, tmpPath, waitCh, command, workdir)
+		s.publishComposerStatuses(ctx)
 		return sdk.ToolResult{
 			Content: fmt.Sprintf("Command still running after %d ms; moved to background.\nshellID: %s\npid: %d\noutputPath: %s", timeoutMs, bg.ID, bg.PID, bg.OutputPath),
 			Preview: fmt.Sprintf("moved to bg %s (pid %d)", bg.ID, bg.PID),

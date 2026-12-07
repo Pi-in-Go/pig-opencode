@@ -544,14 +544,28 @@ func (s *session) renderBtwAnswerModalLocked(cols, rows int) []string {
 	return out
 }
 
-// --- Composer Drawer (Subagents / Shell / Scripts tabs) ---
+// --- Composer Drawer (Subagents / Shell tabs backed by real extension state) ---
+
+type composerSubagentItem struct {
+	ID          string `json:"id"`
+	Agent       string `json:"agent"`
+	Description string `json:"description,omitempty"`
+	Status      string `json:"status"`
+}
+
+type composerShellItem struct {
+	ID       string `json:"id"`
+	Command  string `json:"command"`
+	Done     bool   `json:"done"`
+	ExitCode int    `json:"exitCode"`
+}
 
 // OpenComposerDrawerLocked opens the composer drawer replacing the prompt area.
 func (s *session) OpenComposerDrawerLocked(tab string) {
 	aux := s.auxLocked()
-	if tab != "" {
+	if tab == "subagents" || tab == "shell" {
 		aux.drawerTab = tab
-	} else if aux.drawerTab == "" {
+	} else if aux.drawerTab != "subagents" && aux.drawerTab != "shell" {
 		aux.drawerTab = "subagents"
 	}
 	aux.drawerOpen = true
@@ -562,7 +576,7 @@ func (s *session) OpenComposerDrawerLocked(tab string) {
 func (s *session) ToggleComposerDrawerLocked() {
 	aux := s.auxLocked()
 	aux.drawerOpen = !aux.drawerOpen
-	if aux.drawerOpen && aux.drawerTab == "" {
+	if aux.drawerOpen && aux.drawerTab != "subagents" && aux.drawerTab != "shell" {
 		aux.drawerTab = "subagents"
 	}
 	aux.drawerIdx = 0
@@ -573,7 +587,7 @@ func (s *session) handleComposerDrawerInputLocked(data string) (handled bool, se
 	if !aux.drawerOpen {
 		return false, ""
 	}
-	tabs := []string{"subagents", "shell", "terminals"}
+	tabs := []string{"subagents", "shell"}
 	switch {
 	case tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Ctrl("c")):
 		aux.drawerOpen = false
@@ -615,10 +629,12 @@ func (s *session) handleComposerDrawerInputLocked(data string) (handled bool, se
 }
 
 // renderComposerDrawerLocked renders OpenCode v2.4.3's Composer Drawer replacing the prompt area
-// (packages/tui/src/routes/session/composer/index.tsx: 10 rows tall, BackgroundPanel, border left,
-// tabs `Subagents  Shell  Terminals` + right-aligned `esc`, 5-row content viewport, bottom hints).
-func (s *session) renderComposerDrawerLocked(width int) []string {
+// with only tabs backed by real extension state (Subagents and Shell; inert Terminals/Scripts omitted).
+func (s *session) renderComposerDrawerLocked(width int, st opencodeStatus) []string {
 	aux := s.auxLocked()
+	if aux.drawerTab != "subagents" && aux.drawerTab != "shell" {
+		aux.drawerTab = "subagents"
+	}
 	bg := s.theme.BackgroundPanel
 	bd := s.theme.Border
 	innerW := width - 5 // ┃ (1) + left pad (2) + right pad (2)
@@ -630,13 +646,33 @@ func (s *session) renderComposerDrawerLocked(width int) []string {
 		return bar + bgHex(bg) + "  " + ansiReset + padRightBg(content, bg, innerW) + bgHex(bg) + "  " + ansiReset
 	}
 
+	activeSubs := 0
+	for _, sub := range st.subagents {
+		if sub.Status == "running" {
+			activeSubs++
+		}
+	}
+	runningShells := 0
+	for _, sh := range st.shells {
+		if !sh.Done {
+			runningShells++
+		}
+	}
+	subLabel := "Subagents"
+	if activeSubs > 0 {
+		subLabel = fmt.Sprintf("Subagents (%d)", activeSubs)
+	}
+	shellLabel := "Shell"
+	if runningShells > 0 {
+		shellLabel = fmt.Sprintf("Shell (%d)", runningShells)
+	}
+
 	tabNames := []struct {
 		id    string
 		label string
 	}{
-		{"subagents", "Subagents"},
-		{"shell", "Shell"},
-		{"terminals", "Terminals"},
+		{"subagents", subLabel},
+		{"shell", shellLabel},
 	}
 	var tabParts []string
 	for _, tn := range tabNames {
@@ -657,15 +693,62 @@ func (s *session) renderComposerDrawerLocked(width int) []string {
 	var contentRows []string
 	switch aux.drawerTab {
 	case "subagents":
-		label := "No active subagents"
-		if !aux.drawerActive {
-			label = "No inactive subagents"
+		var filtered []composerSubagentItem
+		for _, sub := range st.subagents {
+			isRunning := sub.Status == "running"
+			if aux.drawerActive == isRunning {
+				filtered = append(filtered, sub)
+			}
 		}
-		contentRows = append(contentRows, fgHex(s.theme.TextMuted)+bgHex(bg)+label+ansiReset)
+		if len(filtered) == 0 {
+			label := "No active subagents"
+			if !aux.drawerActive {
+				label = "No inactive subagents"
+			}
+			contentRows = append(contentRows, fgHex(s.theme.TextMuted)+bgHex(bg)+label+ansiReset)
+		} else {
+			if aux.drawerIdx >= len(filtered) {
+				aux.drawerIdx = len(filtered) - 1
+			}
+			for i, sub := range filtered {
+				if i >= 5 {
+					break
+				}
+				title := sub.Description
+				if title == "" {
+					title = sub.ID
+				}
+				line := fmt.Sprintf("@%s  %s  (%s)", sub.Agent, title, sub.Status)
+				if i == aux.drawerIdx {
+					contentRows = append(contentRows, ansiBold+fgHex(s.theme.Text)+bgHex(s.theme.selectionBg())+clipPlainToWidth(line, innerW)+ansiReset)
+				} else {
+					contentRows = append(contentRows, fgHex(s.theme.Text)+bgHex(bg)+clipPlainToWidth(line, innerW)+ansiReset)
+				}
+			}
+		}
 	case "shell":
-		contentRows = append(contentRows, fgHex(s.theme.TextMuted)+bgHex(bg)+"No shell commands"+ansiReset)
-	case "terminals":
-		contentRows = append(contentRows, fgHex(s.theme.TextMuted)+bgHex(bg)+"+ New terminal"+ansiReset)
+		if len(st.shells) == 0 {
+			contentRows = append(contentRows, fgHex(s.theme.TextMuted)+bgHex(bg)+"No shell commands"+ansiReset)
+		} else {
+			if aux.drawerIdx >= len(st.shells) {
+				aux.drawerIdx = len(st.shells) - 1
+			}
+			for i, sh := range st.shells {
+				if i >= 5 {
+					break
+				}
+				state := "running"
+				if sh.Done {
+					state = fmt.Sprintf("exit %d", sh.ExitCode)
+				}
+				line := fmt.Sprintf("$ %s  (%s)", sh.Command, state)
+				if i == aux.drawerIdx {
+					contentRows = append(contentRows, ansiBold+fgHex(s.theme.Text)+bgHex(s.theme.selectionBg())+clipPlainToWidth(line, innerW)+ansiReset)
+				} else {
+					contentRows = append(contentRows, fgHex(s.theme.Text)+bgHex(bg)+clipPlainToWidth(line, innerW)+ansiReset)
+				}
+			}
+		}
 	}
 	// Upstream scrollbox has maxHeight={5} (5 body rows + 1 gap below = 6 rows between header gap and footer).
 	for len(contentRows) < 6 {

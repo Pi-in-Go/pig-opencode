@@ -448,3 +448,67 @@ func (s *runtimeState) applyStartupFlags(ctx sdk.Context) {
 		}
 	}
 }
+
+type composerSubagentStatus struct {
+	ID          string `json:"id"`
+	Agent       string `json:"agent"`
+	Description string `json:"description,omitempty"`
+	Status      string `json:"status"`
+}
+
+type composerShellStatus struct {
+	ID       string `json:"id"`
+	Command  string `json:"command"`
+	Done     bool   `json:"done"`
+	ExitCode int    `json:"exitCode"`
+}
+
+// publishComposerStatuses publishes the real tracked subagent sessions and
+// background shell processes for the frontend composer drawer tabs.
+func (s *runtimeState) publishComposerStatuses(ctx sdk.Context) {
+	s.mu.RLock()
+	subs := make([]composerSubagentStatus, 0, len(s.subagentSessions))
+	for _, sub := range s.subagentSessions {
+		if sub == nil {
+			continue
+		}
+		st := sub.Status
+		if st == "" {
+			st = "completed"
+		}
+		subs = append(subs, composerSubagentStatus{
+			ID:          sub.ID,
+			Agent:       sub.Agent,
+			Description: sub.Description,
+			Status:      st,
+		})
+	}
+	s.mu.RUnlock()
+	sort.Slice(subs, func(i, j int) bool { return subs[i].ID < subs[j].ID })
+	if len(subs) == 0 {
+		s.safeSetStatus(ctx, "opencode:subagents", "")
+	} else if raw, err := json.Marshal(subs); err == nil {
+		s.safeSetStatus(ctx, "opencode:subagents", string(raw))
+	}
+
+	bgShells.mu.Lock()
+	shells := make([]composerShellStatus, 0, len(bgShells.procs))
+	for _, proc := range bgShells.procs {
+		if proc == nil {
+			continue
+		}
+		shells = append(shells, composerShellStatus{
+			ID:       proc.ID,
+			Command:  proc.Command,
+			Done:     proc.Done,
+			ExitCode: proc.ExitCode,
+		})
+	}
+	bgShells.mu.Unlock()
+	sort.Slice(shells, func(i, j int) bool { return shells[i].ID < shells[j].ID })
+	if len(shells) == 0 {
+		s.safeSetStatus(ctx, "opencode:shells", "")
+	} else if raw, err := json.Marshal(shells); err == nil {
+		s.safeSetStatus(ctx, "opencode:shells", string(raw))
+	}
+}

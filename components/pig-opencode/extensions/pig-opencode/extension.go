@@ -667,6 +667,7 @@ func (s *runtimeState) publishStatus(ctx sdk.Context) {
 	s.publishQueuedStatus(ctx)
 	s.publishInstructionsStatus(ctx)
 	s.checkLocationMissing(ctx)
+	s.publishComposerStatuses(ctx)
 	s.publishAgentColorStatus(ctx)
 }
 

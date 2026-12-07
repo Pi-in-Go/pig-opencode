@@ -534,9 +534,10 @@ func TestSessionBtwModalDiffViewerDrawerAndSidebar(t *testing.T) {
 	_ = s.paintLocked()
 	s.mu.Unlock()
 	drawerPlain := stripANSI(out.String())
-	if !strings.Contains(drawerPlain, "Subagents") || !strings.Contains(drawerPlain, "Shell") || !strings.Contains(drawerPlain, "Terminals") ||
+	if !strings.Contains(drawerPlain, "Subagents") || !strings.Contains(drawerPlain, "Shell") ||
+		strings.Contains(drawerPlain, "Terminals") ||
 		!strings.Contains(drawerPlain, "No active subagents") || !strings.Contains(drawerPlain, "show inactive ctrl+a") {
-		t.Fatalf("expected ComposerDrawer tabs and hints, got:\n%s", drawerPlain)
+		t.Fatalf("expected ComposerDrawer Subagents/Shell tabs (no inert Terminals), got:\n%s", drawerPlain)
 	}
 }
 
@@ -549,5 +550,140 @@ func TestTruncateFilePathMatchesUpstream(t *testing.T) {
 	got2 := truncateFilePath("/private/tmp/fleet-parity/pig-opencode/cap-OcSession2/work", 27)
 	if !strings.HasPrefix(got2, "/…/") || !strings.HasSuffix(got2, "/cap-OcSession2/work") {
 		t.Fatalf("unexpected compact path: %q", got2)
+	}
+}
+
+func TestRichTurnAndPermissionAndQuestionPromptsAndComposerRealData(t *testing.T) {
+	for _, sz := range []struct{ cols, rows int }{{122, 40}, {100, 30}, {80, 24}} {
+		var submits []fe.FormSubmit
+		out := &syncBuffer{}
+		rawSess, err := Frontend().Open(fe.Env{
+			Out:        out,
+			Columns:    sz.cols,
+			SubmitForm: func(sub fe.FormSubmit) { submits = append(submits, sub) },
+			Getenv:     func(string) string { return "" },
+		})
+		if err != nil {
+			t.Fatalf("Open(%dx%d): %v", sz.cols, sz.rows, err)
+		}
+		s := rawSess.(*session)
+		s.cols = sz.cols
+		s.rows = sz.rows
+		s.verbosity = verbosityHigh
+		s.detailsExpanded = true
+
+		// 1. Full turn: user message, reasoning, exploration reads/searches, edit diff, shell, todo, subagent, final markdown.
+		if err := s.Apply(fe.Frame{Ops: []fe.Op{
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "u1", Index: 0, Node: fe.MarkdownText{Role: fe.RoleUser, Text: "Inspect notes.txt, update beta, run echo, update todos, ask explore subagent"}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "th1", Index: 1, Node: fe.Thinking{Text: "**Plan**\n\nRead notes.txt, grep, edit, shell, todo, subagent."}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "r1", Index: 2, Node: fe.ToolCard{Name: "read", Status: fe.ToolDone, Arguments: map[string]any{"filePath": "notes.txt"}, Result: []string{"alpha", "beta", "gamma"}}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "g1", Index: 3, Node: fe.ToolCard{Name: "grep", Status: fe.ToolDone, Arguments: map[string]any{"pattern": "beta"}, Result: []string{"notes.txt:2:beta"}}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "e1", Index: 4, Node: fe.ToolCard{Name: "edit", Status: fe.ToolDone, Diff: &fe.Diff{Path: "notes.txt", Text: "@@ -1,3 +1,3 @@\n alpha\n-beta\n+BETA\n gamma\n"}}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "sh1", Index: 5, Node: fe.ToolCard{Name: "shell", Status: fe.ToolDone, Arguments: map[string]any{"command": "echo ok"}, Result: []string{"ok"}}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "td1", Index: 6, Node: fe.ToolCard{Name: "todowrite", Status: fe.ToolDone, Result: []string{"[✓] Update notes.txt", "[ ] Verify output"}}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "sub1", Index: 7, Node: fe.ToolCard{Name: "subagent", Status: fe.ToolDone, Arguments: map[string]any{"agent": "explore", "description": "Check repo"}, Result: []string{"Clean"}}},
+			{Kind: fe.Insert, Region: fe.RegionMain, ID: "a1", Index: 8, Node: fe.MarkdownText{Role: fe.RoleAssistant, Text: "## Summary\n\n- Updated **notes.txt**\n- Ran `echo ok`"}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "ed", Index: 0, Node: fe.Editor{Sendable: true}},
+			{Kind: fe.Insert, Region: fe.RegionDock, ID: "ft", Index: 1, Node: fe.Footer{
+				Model: "gpt-6.1-sol",
+				Cwd:   "/tmp/work",
+				ExtensionStatuses: []string{
+					`opencode:todos=[✓] Update notes.txt|[ ] Verify output`,
+					`opencode:modified=notes.txt`,
+					`opencode:subagents=[{"id":"sub_1","agent":"explore","description":"Check repo","status":"running"}]`,
+					`opencode:shells=[{"id":"sh_1","command":"sleep 10","done":false,"exitCode":0}]`,
+				},
+			}},
+		}}); err != nil {
+			t.Fatalf("Apply turn (%dx%d): %v", sz.cols, sz.rows, err)
+		}
+		plain := stripANSI(out.String())
+		for _, want := range []string{"Summary", "notes.txt", "echo ok"} {
+			if !strings.Contains(plain, want) {
+				t.Fatalf("turn (%dx%d) missing %q in:\n%s", sz.cols, sz.rows, want, plain)
+			}
+		}
+
+		// 2. Composer drawer renders real subagents and running shells from opencode:subagents/opencode:shells (no inert Terminals).
+		s.mu.Lock()
+		s.OpenComposerDrawerLocked("subagents")
+		out.Reset()
+		_ = s.paintLocked()
+		s.mu.Unlock()
+		subPlain := stripANSI(out.String())
+		if !strings.Contains(subPlain, "Subagents (1)") || !strings.Contains(subPlain, "@explore") || !strings.Contains(subPlain, "Shell (1)") || strings.Contains(subPlain, "Terminals") {
+			t.Fatalf("composer subagents tab (%dx%d) mismatch:\n%s", sz.cols, sz.rows, subPlain)
+		}
+		out.Reset()
+		s.HandleInput("\x1b[C") // Right -> Shell tab
+		shPlain := stripANSI(out.String())
+		if !strings.Contains(shPlain, "$ sleep 10") {
+			t.Fatalf("composer shell tab (%dx%d) missing real shell command:\n%s", sz.cols, sz.rows, shPlain)
+		}
+		s.HandleInput("\x1b") // Esc close drawer
+
+		// 3. Permission prompt: open -> moved (Right to Allow always) -> answered (Enter submits decision=always).
+		permCard := fe.FormCard{
+			FormID: "perm-1",
+			Title:  "Permission required",
+			Sections: []fe.FormSection{{
+				ID:          "opencode-permission",
+				Title:       "shell",
+				Description: "rm -rf build/",
+				Fields: []fe.FormField{{
+					ID:   "decision",
+					Kind: "radio",
+					Options: []fe.FormOption{
+						{Value: "once", Label: "Allow once"},
+						{Value: "always", Label: "Allow always", Description: "shell rm -rf build/*"},
+						{Value: "reject", Label: "Reject"},
+					},
+				}},
+			}},
+		}
+		out.Reset()
+		_ = s.Apply(fe.Frame{Ops: []fe.Op{{Kind: fe.Insert, Region: fe.RegionMain, ID: "fc-perm", Index: 9, Node: permCard}}})
+		if !strings.Contains(stripANSI(out.String()), "Permission required") {
+			t.Fatalf("permission open (%dx%d) missing header", sz.cols, sz.rows)
+		}
+		out.Reset()
+		s.HandleInput("\x1b[C") // Right -> Allow always
+		if !strings.Contains(stripANSI(out.String()), "This will allow future requests matching:") {
+			t.Fatalf("permission moved (%dx%d) missing always preview", sz.cols, sz.rows)
+		}
+		s.HandleInput("\r") // Enter -> submit
+		if len(submits) != 1 || submits[0].FormID != "perm-1" || submits[0].Values["decision"] != "always" {
+			t.Fatalf("permission answered (%dx%d) submit mismatch: %+v", sz.cols, sz.rows, submits)
+		}
+		_ = s.Apply(fe.Frame{Ops: []fe.Op{{Kind: fe.Remove, Region: fe.RegionMain, ID: "fc-perm"}}})
+
+		// 4. Question prompt: open -> moved (Down to option 2) -> answered (Enter submits).
+		qCard := fe.FormCard{
+			FormID: "q-1",
+			Title:  "Choose approach",
+			Sections: []fe.FormSection{{
+				ID: "s1",
+				Fields: []fe.FormField{{
+					ID:    "mode",
+					Kind:  "radio",
+					Label: "Which strategy?",
+					Options: []fe.FormOption{
+						{Value: "fast", Label: "Fast path"},
+						{Value: "safe", Label: "Safe path"},
+					},
+				}},
+			}},
+		}
+		out.Reset()
+		_ = s.Apply(fe.Frame{Ops: []fe.Op{{Kind: fe.Insert, Region: fe.RegionMain, ID: "fc-q", Index: 9, Node: qCard}}})
+		if !strings.Contains(stripANSI(out.String()), "Choose approach") {
+			t.Fatalf("question open (%dx%d) missing header", sz.cols, sz.rows)
+		}
+		s.HandleInput("\x1b[B") // Down -> Safe path
+		s.HandleInput("\r")     // Enter -> submit
+		if len(submits) != 2 || submits[1].FormID != "q-1" || submits[1].Values["mode"] != "safe" {
+			t.Fatalf("question answered (%dx%d) submit mismatch: %+v", sz.cols, sz.rows, submits)
+		}
+		_ = rawSess.Close()
 	}
 }

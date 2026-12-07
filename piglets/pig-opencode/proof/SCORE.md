@@ -1,6 +1,6 @@
 # pig-opencode Parity Scoreboard
 
-Total: **58 / 76** identical
+Total: **69 / 90** identical
 
 | Scenario | Keys | Size | Diff Lines | Identical |
 |---|---|---|---|---|
@@ -80,3 +80,17 @@ Total: **58 / 76** identical
 | `dialog_themes_filter` | `/themes Enter n o r` | 122x40 | 0 | yes |
 | `dialog_settings_filt` | `/settings Enter s i d` | 122x40 | 6 | no |
 | `palette_filter_the` | `C-p t h e` | 122x40 | 7 | no |
+| `slash_open_dialog` | `/open Enter` | 122x40 | 30 | no |
+| `slash_open_esc` | `/open Enter Escape` | 122x40 | 0 | yes |
+| `slash_debug_dialog` | `/debug Enter` | 122x40 | 20 | no |
+| `slash_debug_esc` | `/debug Enter Escape` | 122x40 | 0 | yes |
+| `slash_clear_home` | `/clear Enter` | 122x40 | 0 | yes |
+| `slash_new_home` | `/new Enter` | 122x40 | 0 | yes |
+| `agents_100x30_nav` | `/agents Enter Down` | 100x30 | 0 | yes |
+| `themes_100x30_nav` | `/themes Enter Down Down` | 100x30 | 0 | yes |
+| `connect_100x30_nav` | `/connect Enter Down Down` | 100x30 | 0 | yes |
+| `settings_100x30_nav` | `/settings Enter Down Down` | 100x30 | 0 | yes |
+| `sessions_100x30_nav` | `/sessions Enter Down Down` | 100x30 | 0 | yes |
+| `palette_100x30_nav` | `C-p Down Down Down` | 100x30 | 10 | no |
+| `palette_80x24_esc` | `C-p Escape` | 80x24 | 0 | yes |
+| `themes_80x24_esc` | `/themes Enter Escape` | 80x24 | 0 | yes |
