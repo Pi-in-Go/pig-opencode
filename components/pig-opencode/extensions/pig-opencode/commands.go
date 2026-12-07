@@ -193,25 +193,15 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 		return s.cmdSkills(ctx)
 	})
 
-	ext.Command("init", "Create/update AGENTS.md", func(ctx sdk.Context, _ string) error {
-		prompt := strings.Join([]string{
-			"Analyze this repository thoroughly and create a concise, accurate AGENTS.md at the workspace root.",
-			"Include:",
-			"1. Project layout and key directories/entry points.",
-			"2. Build, lint, typecheck, and test commands (including running a single test).",
-			"3. Code style, naming, error-handling, and architectural conventions observed in the codebase.",
-			"4. Any important invariants or gotchas for coding agents.",
-			"Inspect existing files (package.json, go.mod, Cargo.toml, Makefile, existing AGENTS.md/CLAUDE.md) before writing.",
-		}, "\n")
+	ext.Command("init", "guided AGENTS.md setup", func(ctx sdk.Context, args string) error {
+		prompt := strings.ReplaceAll(upstreamPromptInitialize, "${path}", s.effectiveCwd(ctx))
+		prompt = strings.ReplaceAll(prompt, "$ARGUMENTS", strings.TrimSpace(args))
 		return ctx.SendUserMessage(prompt, "")
 	})
 
 	ext.Command("review", "review changes [commit|branch|pr], defaults to uncommitted", func(ctx sdk.Context, args string) error {
-		target := strings.TrimSpace(args)
-		prompt := "Review the current uncommitted git diff (`git status` and `git diff`) for correctness bugs, regressions, edge cases, security issues, and maintainability. Cite exact `file_path:line_number` references for each finding."
-		if target != "" {
-			prompt = fmt.Sprintf("Review %s for correctness bugs, regressions, edge cases, security issues, and maintainability. Cite exact `file_path:line_number` references for each finding.", target)
-		}
+		prompt := strings.ReplaceAll(upstreamPromptReview, "${path}", s.effectiveCwd(ctx))
+		prompt = strings.ReplaceAll(prompt, "$ARGUMENTS", strings.TrimSpace(args))
 		return ctx.SendUserMessage(prompt, "")
 	})
 

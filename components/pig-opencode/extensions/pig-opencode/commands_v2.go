@@ -161,15 +161,14 @@ func (s *runtimeState) cmdBtw(ctx sdk.Context, args string) error {
 func (s *runtimeState) cmdCd(ctx sdk.Context, args string) error {
 	target := strings.TrimSpace(args)
 	if target == "" {
-		safeNotify(ctx, fmt.Sprintf("Current working directory: %s\nUsage: /cd <dir>", s.effectiveCwd(ctx)), "info")
+		safeNotify(ctx, "Directory is required", "error")
 		return nil
 	}
-	abs, err := s.setCwd(ctx, target)
-	if err != nil {
-		safeNotify(ctx, fmt.Sprintf("Failed to change directory: %v", err), "warning")
+	if _, err := s.setCwd(ctx, target); err != nil {
+		safeNotify(ctx, fmt.Sprintf("Failed to change directory: %v", err), "error")
 		return nil
 	}
-	safeNotify(ctx, fmt.Sprintf("Working directory changed to %s", abs), "info")
+	// Upstream packages/tui/src/component/prompt/index.tsx:274-313 updates location silently on success.
 	return nil
 }
 

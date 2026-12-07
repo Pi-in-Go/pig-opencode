@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
-UI Scenarios: **95 / 113** identical
-Stub-Provider Turn Scenarios: **12 / 22** identical
-Combined Total: **107 / 135** identical
+UI Scenarios: **99 / 121** identical
+Stub-Provider Turn Scenarios: **15 / 29** identical
+Combined Total: **114 / 150** identical
 
 ## UI & Dialog Scenarios
 
@@ -119,8 +119,16 @@ Combined Total: **107 / 135** identical
 | `inv_home_shell_ph` | `!` | 122x40 | 0 | yes |
 | `inv_settings_img` | `/settings Enter i m a g e` | 122x40 | 10 | no |
 | `inv_settings_theme` | `/settings Enter c o l o r` | 122x40 | 0 | yes |
-| `inv_connect_google` | `/connect Enter Google Enter` | 122x40 | 8 | no |
+| `inv_connect_google` | `/connect Enter Google Enter` | 122x40 | 4 | no |
 | `inv_slash_terminal_esc` | `/terminal Escape Enter` | 122x40 | 0 | yes |
+| `inv2_palette_settings` | `C-p s c r o l l` | 122x40 | 3 | no |
+| `inv2_palette_verbosity` | `C-p v e r b` | 122x40 | 0 | yes |
+| `inv2_settings_markdown` | `/settings Enter m a r k` | 122x40 | 0 | yes |
+| `inv2_settings_grouping` | `/settings Enter g r o u p` | 122x40 | 0 | yes |
+| `inv2_settings_diffs` | `/settings Enter d i f f` | 122x40 | 2 | no |
+| `inv2_settings_terminal` | `/settings Enter w i n d o w` | 122x40 | 0 | yes |
+| `inv2_connect_openrouter` | `/connect Enter OpenRouter Enter` | 122x40 | 8 | no |
+| `inv2_slash_lsp_status` | `/status Enter` | 122x40 | 1 | no |
 
 ## Stub-Provider Turn & Connected-Model Scenarios
 
@@ -141,10 +149,17 @@ Combined Total: **107 / 135** identical
 | `models_connected_122x40` | /models with connected stub provider | 122x40 | 0 | yes |
 | `models_favorite_reopen_122x40` | favorite model, close, reopen under Favorites | 122x40 | 0 | yes |
 | `slash_case1_keymap_noarg_122x40` | connected /help Esc Enter -> plain prompt | 122x40 | 0 | yes |
-| `slash_case2_keymap_arg_122x40` | connected /cd . Esc Enter -> argumentSlash | 122x40 | 10 | no |
-| `slash_case3_server_cmd_122x40` | connected /review Esc Enter -> server command | 122x40 | 52 | no |
+| `slash_case2_keymap_arg_122x40` | connected /cd . Esc Enter -> argumentSlash | 122x40 | 0 | yes |
+| `slash_case3_server_cmd_122x40` | connected /review Esc Enter -> server command | 122x40 | 24 | no |
 | `slash_case4_unknown_122x40` | connected /nosuch Esc Enter -> plain prompt | 122x40 | 0 | yes |
-| `inv_shell_tool_122x40` | inv tui-routes:tool:shell high-verbosity shell output | 122x40 | 24 | no |
+| `inv_shell_tool_122x40` | inv tui-routes:tool:shell high-verbosity shell output | 122x40 | 0 | yes |
 | `inv_drawer_tabs_122x40` | inv tui-routes:composer:scripts-tab drawer tabs | 122x40 | 0 | yes |
-| `inv_scrollbar_toggle_122x40` | inv token.v2:text.selection/scrollbar settings toggle | 122x40 | 54 | no |
+| `inv_scrollbar_toggle_122x40` | inv token.v2:text.selection/scrollbar settings toggle | 122x40 | 6 | no |
 | `inv_sidebar_footer_122x40` | inv sidebar-footer:plugin wide session sidebar footer | 122x40 | 0 | yes |
+| `inv2_session_images_toggle_122x40` | inv tui-routes:entry:session-images toggle in settings | 122x40 | 12 | no |
+| `inv2_session_history_home_122x40` | inv tui-routes:session:loading-history-indicator Home scroll | 122x40 | 0 | yes |
+| `inv2_composer_drawer_esc_122x40` | inv tui-routes:composer:scripts-tab drawer close | 122x40 | 10 | no |
+| `inv2_sidebar_narrow_hide_100x30` | inv sidebar-footer:plugin hidden at 100x30 | 100x30 | 2 | no |
+| `inv2_agent_steps_session_122x40` | inv cfg.agents.steps session agent switch | 122x40 | 4 | no |
+| `inv2_compaction_slash_122x40` | inv cfg.compaction.background /compact in session | 122x40 | 4 | no |
+| `inv2_init_server_cmd_122x40` | inv server command /init Esc Enter connected | 122x40 | 30 | no |

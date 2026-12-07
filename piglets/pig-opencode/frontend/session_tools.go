@@ -1006,23 +1006,37 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 			out = append(out, row(fgHex(s.theme.Primary)+bgHex(bg)+spinGlyph+" "+fgHex(s.theme.Text)+sanitizeSingleRow(prefix+cmd)+ansiReset))
 			out = append(out, row(""))
 		} else {
+			// Upstream routes/session/index.tsx:3307-3352 + collapse-tool-output.ts:26-95:
+			// BlockTool adds top/bottom blank padding rows, 1 blank row between `$ cmd` and output,
+			// and collapses >8 output lines to `(<N> earlier lines)` + last 7 lines.
+			out = append(out, row(""))
 			out = append(out, row(fgHex(s.theme.Primary)+bgHex(bg)+"$ "+fgHex(s.theme.Text)+sanitizeSingleRow(prefix+cmd)+ansiReset))
 		}
 		if card.Output != "" {
 			lines := strings.Split(strings.TrimRight(strings.ReplaceAll(card.Output, "\r\n", "\n"), "\n"), "\n")
-			limit := 10
-			if expanded && len(lines) > limit {
-				limit = len(lines)
+			if !isRunning {
+				out = append(out, row(""))
 			}
-			for i, l := range lines {
-				if i >= limit {
-					out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("… %d more lines", len(lines)-limit)+ansiReset))
-					break
+			const maxOutLines = 8 // maxLines(10) - commandLines(1) - gap(1)
+			if !expanded && len(lines) > maxOutLines {
+				earlier := len(lines) - (maxOutLines - 1)
+				unit := "lines"
+				if earlier == 1 {
+					unit = "line"
 				}
-				out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+sanitizeTerminalLine(l)+ansiReset))
+				out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("(%d earlier %s)", earlier, unit)+ansiReset))
+				for _, l := range lines[len(lines)-(maxOutLines-1):] {
+					out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+sanitizeTerminalLine(l)+ansiReset))
+				}
+			} else {
+				for _, l := range lines {
+					out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+sanitizeTerminalLine(l)+ansiReset))
+				}
 			}
 		}
-		// Background badge if backgrounded.
+		if !isRunning && cmd != "" {
+			out = append(out, row(""), "")
+		}
 		if card.Arguments != nil {
 			if bgFlag, ok := card.Arguments["background"].(bool); ok && bgFlag {
 				out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(s.theme.BackgroundElement)+" Background "+ansiReset))

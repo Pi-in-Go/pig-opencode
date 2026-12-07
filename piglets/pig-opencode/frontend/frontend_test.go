@@ -156,6 +156,7 @@ func TestTranscriptAndToolCards(t *testing.T) {
 		t.Fatalf("Open failed: %v", err)
 	}
 	defer func() { _ = s.Close() }()
+	s.(*session).rows = 40
 
 	err = s.Apply(fe.Frame{
 		Ops: []fe.Op{

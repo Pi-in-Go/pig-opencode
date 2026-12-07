@@ -330,32 +330,43 @@ func (s *session) renderSessionImagesStripLocked(images []string, width int) []s
 // applyScrollbarToTranscriptLocked overlays a 1-column vertical scrollbar on the right edge
 // of the visible transcript lines when config.session.scrollbar is enabled (`s.showScrollbar`).
 func (s *session) applyScrollbarToTranscriptLocked(lines []string, cols, startIdx, total int) []string {
-	if !s.showScrollbar || total <= len(lines) || len(lines) == 0 || cols < 10 {
+	if !s.showScrollbar || len(lines) == 0 || cols < 10 {
 		return lines
 	}
 	h := len(lines)
-	thumbH := h * h / total
-	if thumbH < 1 {
-		thumbH = 1
-	}
-	if thumbH > h {
+	var thumbH, thumbTop int
+	if total <= h {
 		thumbH = h
-	}
-	maxStart := total - h
-	thumbTop := 0
-	if maxStart > 0 {
-		thumbTop = startIdx * (h - thumbH) / maxStart
+		thumbTop = 0
+	} else {
+		thumbH = h * h / total
+		if thumbH < 1 {
+			thumbH = 1
+		}
+		if thumbH > h {
+			thumbH = h
+		}
+		maxStart := total - h
+		if maxStart > 0 {
+			thumbTop = startIdx * (h - thumbH) / maxStart
+		}
 	}
 	out := make([]string, len(lines))
 	v2 := s.theme.ExpandV2Tokens()
 	trackCh := styleFg(v2.ScrollbarBase, "│")
-	thumbCh := styleFg(v2.TextFaint, "┃")
+	thumbCh := styleFg(v2.TextFaint, "█")
+	// Upstream session/index.tsx:1686-1689: scrollbar sits 3 cols inside mainCols right edge
+	// (aligned with the right end of the prompt lip).
+	trackCol := cols - 3
+	if trackCol < 1 {
+		trackCol = cols - 1
+	}
 	for i, l := range lines {
-		base := padRightANSI(clipANSI(l, cols-1), cols-1)
+		base := padRightANSI(clipANSI(l, trackCol), trackCol)
 		if i >= thumbTop && i < thumbTop+thumbH {
-			out[i] = base + thumbCh
+			out[i] = base + thumbCh + "  "
 		} else {
-			out[i] = base + trackCh
+			out[i] = base + trackCh + "  "
 		}
 	}
 	return out

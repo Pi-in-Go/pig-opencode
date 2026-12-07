@@ -1314,6 +1314,9 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	}
 	s.lastTranscriptStart = startIdx
 	if s.showScrollbar {
+		for len(visibleTranscript) < effectiveBudget {
+			visibleTranscript = append(visibleTranscript, "")
+		}
 		visibleTranscript = s.applyScrollbarToTranscriptLocked(visibleTranscript, mainCols, startIdx, len(transcriptLines))
 	}
 

@@ -90,7 +90,7 @@ func (e *IntegrationFormEngine) openTextField(f IntegrationFormField) DialogActi
 		Kind: DialogKindPrompt,
 		Size: DialogSizeMedium,
 		Prompt: &DialogPromptState{
-			Title:       f.Label,
+			Title:       e.Title,
 			Placeholder: f.Label,
 			Value:       f.Default,
 			Validate:    validate,

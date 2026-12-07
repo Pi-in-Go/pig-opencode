@@ -427,12 +427,8 @@ func (s *session) handleDialogSelectKeyLocked(d *DialogSelectState, dm *dialogMa
 		return DialogActionResult{Handled: true}
 	}
 
-	// Escape / Ctrl+C: clear non-empty filter first, otherwise cancel/close.
+	// Escape / Ctrl+C: close modal directly (matching upstream dialog-select.tsx).
 	if tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Ctrl("c")) {
-		if d.renderFilterEnabled() && d.Filter != "" {
-			d.SetFilter("")
-			return DialogActionResult{Handled: true}
-		}
 		if d.Cfg.OnCancel != nil {
 			return d.Cfg.OnCancel(dm)
 		}

@@ -535,16 +535,31 @@ func buildDefaultIntegrations(connected map[string]int, extraServices ...service
 		if isConn {
 			accs = []IntegrationAccount{{ID: p.id + "-default", Label: p.name + " (default)", Active: true}}
 		}
+		methods := []IntegrationMethod{
+			{ID: "oauth", Label: "Sign in with browser", Kind: "oauth", Description: "Authenticate via OAuth"},
+			{ID: "api_key", Label: "API key", Kind: "api_key", Description: "Enter an API key"},
+		}
+		if p.id == "google" {
+			// Upstream OpenCode Google provider uses API key only (no OAuth method picker).
+			methods = []IntegrationMethod{
+				{
+					ID:          "api_key",
+					Label:       "API key",
+					Kind:        "api_key",
+					Description: "Enter an API key",
+					Fields: []IntegrationFormField{
+						{Key: "api_key", Label: "API key", Kind: "text", Required: true},
+					},
+				},
+			}
+		}
 		items = append(items, IntegrationItem{
 			ID:        p.id,
 			Name:      p.name,
 			Priority:  p.prio,
 			Connected: isConn,
 			Accounts:  accs,
-			Methods: []IntegrationMethod{
-				{ID: "oauth", Label: "Sign in with browser", Kind: "oauth", Description: "Authenticate via OAuth"},
-				{ID: "api_key", Label: "API key", Kind: "api_key", Description: "Enter an API key"},
-			},
+			Methods:   methods,
 		})
 	}
 	for _, sv := range services {
@@ -1476,11 +1491,33 @@ func (s *session) openSettingsDialogLocked() {
 		{Value: "animations", Title: "Animations", Category: "Appearance", SearchText: "motion effects", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether spinners and transitions animate"},
 		{Value: "session.sidebar", Title: "Sidebar", Category: "Session", SearchText: "side panel", Choice: &DialogSelectChoiceSpec{Value: sidebarLabel}, FooterOverhang: 2, Detail: "Whether the sidebar shows when there is room", OnSelect: func(_ *dialogManager) DialogActionResult {
 			s.sidebarHidden = !s.sidebarHidden
-			return DialogActionResult{Handled: true, Close: true}
+			if top := dm.Active(); top != nil && top.Select != nil {
+				next := "auto"
+				if s.sidebarHidden {
+					next = "hide"
+				}
+				for i := range top.Select.Cfg.Options {
+					if top.Select.Cfg.Options[i].Value == "session.sidebar" && top.Select.Cfg.Options[i].Choice != nil {
+						top.Select.Cfg.Options[i].Choice.Value = next
+					}
+				}
+			}
+			return DialogActionResult{Handled: true}
 		}},
 		{Value: "session.scrollbar", Title: "Scrollbar", Category: "Session", SearchText: "scroll bar", Choice: &DialogSelectChoiceSpec{Value: scrollbarLabel}, FooterOverhang: 2, Detail: "Whether a scrollbar is shown next to the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
 			s.showScrollbar = !s.showScrollbar
-			return DialogActionResult{Handled: true, Close: true}
+			if top := dm.Active(); top != nil && top.Select != nil {
+				next := "off"
+				if s.showScrollbar {
+					next = "on"
+				}
+				for i := range top.Select.Cfg.Options {
+					if top.Select.Cfg.Options[i].Value == "session.scrollbar" && top.Select.Cfg.Options[i].Choice != nil {
+						top.Select.Cfg.Options[i].Choice.Value = next
+					}
+				}
+			}
+			return DialogActionResult{Handled: true}
 		}},
 		{Value: "session.submit_scroll", Title: "Scroll on send", Category: "Session", SearchText: "submit scroll position jump to latest follow", Choice: &DialogSelectChoiceSpec{Value: "jump to latest"}, FooterOverhang: 2, Detail: "Whether sending a prompt jumps to the latest message"},
 		{Value: "session.thinking", Title: "Thinking", Category: "Session", SearchText: "reasoning chain of thought", Choice: &DialogSelectChoiceSpec{Value: "hide"}, FooterOverhang: 2, Detail: "Whether model thinking is shown in the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
@@ -1491,12 +1528,19 @@ func (s *session) openSettingsDialogLocked() {
 		{Value: "session.verbosity", Title: "Verbosity", Category: "Session", SearchText: "detail activity summary transcript", Choice: &DialogSelectChoiceSpec{Value: verbLabel}, FooterOverhang: 2, Detail: "How much tool activity is shown in the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
 			s.verbosity = nextVerbosity(s.verbosity)
 			s.detailsExpanded = s.verbosity == verbosityHigh
-			return DialogActionResult{Handled: true, Close: true}
+			if top := dm.Active(); top != nil && top.Select != nil {
+				for i := range top.Select.Cfg.Options {
+					if top.Select.Cfg.Options[i].Value == "session.verbosity" && top.Select.Cfg.Options[i].Choice != nil {
+						top.Select.Cfg.Options[i].Choice.Value = string(s.verbosity)
+					}
+				}
+			}
+			return DialogActionResult{Handled: true}
 		}},
-		{Value: "session.image_preview", Title: "Transcript images", Category: "Session", SearchText: "images inline", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether images are shown in the chat"},
-		{Value: "session.tps", Title: "TPS", Category: "Session", SearchText: "tokens per second speed", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether tokens per second are shown for responses"},
-		{Value: "session.new_location", Title: "New session location", Category: "Session", SearchText: "launch directory workspace", Choice: &DialogSelectChoiceSpec{Value: "launch directory"}, FooterOverhang: 2, Detail: "Directory new sessions start in"},
-		{Value: "session.permissions", Title: "Permissions", Category: "Session", SearchText: "auto accept approval", Choice: &DialogSelectChoiceSpec{Value: "prompt"}, FooterOverhang: 2, Detail: "Whether permission requests ask you or auto accept"},
+		{Value: "session.image_preview", Title: "Transcript images", Category: "Session", SearchText: "attachments images tool output", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether images are shown in the chat"},
+		{Value: "session.tps", Title: "TPS", Category: "Session", SearchText: "tokens per second throughput", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether tokens per second are shown for responses"},
+		{Value: "session.new_location", Title: "New session location", Category: "Session", SearchText: "directory cwd inherit", Choice: &DialogSelectChoiceSpec{Value: "launch directory"}, FooterOverhang: 2, Detail: "Directory new sessions start in"},
+		{Value: "session.permissions", Title: "Permissions", Category: "Session", SearchText: "approve accept permission requests", Choice: &DialogSelectChoiceSpec{Value: "prompt"}, FooterOverhang: 2, Detail: "Whether permission requests ask you or auto accept"},
 		{Value: "tabs.mode", Title: "Mode", Category: "Tabs", Choice: &DialogSelectChoiceSpec{Value: "auto"}, FooterOverhang: 2, Detail: "Whether sessions open in tabs"},
 		{Value: "tabs.scope", Title: "Scope", Category: "Tabs", Choice: &DialogSelectChoiceSpec{Value: "current directory"}, FooterOverhang: 2, Detail: "Whether tabs are per directory or shared everywhere"},
 		{Value: "tabs.layout", Title: "Layout", Category: "Tabs", SearchText: "sidebar orientation left", Choice: &DialogSelectChoiceSpec{Value: "horizontal"}, FooterOverhang: 2, Detail: "Whether tabs run along the top or down the side"},
@@ -1510,13 +1554,20 @@ func (s *session) openSettingsDialogLocked() {
 			default:
 				s.diffViewMode = "auto"
 			}
-			return DialogActionResult{Handled: true, Close: true}
+			if top := dm.Active(); top != nil && top.Select != nil {
+				for i := range top.Select.Cfg.Options {
+					if top.Select.Cfg.Options[i].Value == "diffs.view" && top.Select.Cfg.Options[i].Choice != nil {
+						top.Select.Cfg.Options[i].Choice.Value = s.diffViewMode
+					}
+				}
+			}
+			return DialogActionResult{Handled: true}
 		}},
 		{Value: "diffs.wrap", Title: "Wrapping", Category: "Diffs", SearchText: "diff wrap word wrap line wrap", Choice: &DialogSelectChoiceSpec{Value: "word"}, FooterOverhang: 2, Detail: "Whether long lines in diffs wrap"},
 		{Value: "diffs.tree", Title: "File tree", Category: "Diffs", SearchText: "diff files", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether a file tree is shown next to diffs", OnSelect: func(_ *dialogManager) DialogActionResult {
 			aux := s.auxLocked()
 			aux.diffTreeOpen = !aux.diffTreeOpen
-			return DialogActionResult{Handled: true, Close: true}
+			return DialogActionResult{Handled: true}
 		}},
 		{Value: "terminal.title", Title: "Window title", Category: "Terminal", SearchText: "terminal title tab title", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether the window title shows the current session"},
 		{Value: "terminal.copy", Title: "Copy behavior", Category: "Terminal", SearchText: "selection clipboard", Choice: &DialogSelectChoiceSpec{Value: "select"}, FooterOverhang: 2, Detail: "Whether selecting text copies it"},
