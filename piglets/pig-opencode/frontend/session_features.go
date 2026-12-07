@@ -85,9 +85,10 @@ func (s *session) auxLocked() *sessionAuxState {
 			diffReviewed:    make(map[string]bool),
 			formExtAck:      make(map[string]bool),
 			notifiedKeys:    make(map[string]bool),
-			diffSource:      "uncommitted",
+			diffSource:      "all",
 			diffTreeOpen:    true,
 			drawerTab:       "subagents",
+			drawerActive:    true,
 		}
 		sessionAuxMap[s] = st
 	}
@@ -571,7 +572,7 @@ func (s *session) handleComposerDrawerInputLocked(data string) (handled bool, se
 	if !aux.drawerOpen {
 		return false, ""
 	}
-	tabs := []string{"subagents", "shell", "scripts"}
+	tabs := []string{"subagents", "shell", "terminals"}
 	switch {
 	case tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Ctrl("c")):
 		aux.drawerOpen = false
@@ -612,12 +613,14 @@ func (s *session) handleComposerDrawerInputLocked(data string) (handled bool, se
 	return true, ""
 }
 
-// renderComposerDrawerLocked renders OpenCode v2.4.3's Composer Drawer replacing the prompt area.
+// renderComposerDrawerLocked renders OpenCode v2.4.3's Composer Drawer replacing the prompt area
+// (packages/tui/src/routes/session/composer/index.tsx: 10 rows tall, BackgroundPanel, border left,
+// tabs `Subagents  Shell  Terminals` + right-aligned `esc`, 5-row content viewport, bottom hints).
 func (s *session) renderComposerDrawerLocked(width int) []string {
 	aux := s.auxLocked()
-	bg := s.theme.BackgroundElement
+	bg := s.theme.BackgroundPanel
 	bd := s.theme.Border
-	innerW := width - 4
+	innerW := width - 5 // ┃ (1) + left pad (2) + right pad (2)
 	if innerW < 12 {
 		innerW = 12
 	}
@@ -632,43 +635,64 @@ func (s *session) renderComposerDrawerLocked(width int) []string {
 	}{
 		{"subagents", "Subagents"},
 		{"shell", "Shell"},
-		{"scripts", "Scripts"},
+		{"terminals", "Terminals"},
 	}
 	var tabParts []string
 	for _, tn := range tabNames {
 		if tn.id == aux.drawerTab {
-			tabParts = append(tabParts, ansiBold+fgHex(s.theme.Text)+bgHex(s.theme.selectionBg())+" "+tn.label+" "+ansiReset)
+			tabParts = append(tabParts, ansiBold+fgHex(s.theme.Text)+bgHex(bg)+tn.label+ansiReset)
 		} else {
-			tabParts = append(tabParts, fgHex(s.theme.TextMuted)+bgHex(bg)+" "+tn.label+" "+ansiReset)
+			tabParts = append(tabParts, fgHex(s.theme.TextMuted)+bgHex(bg)+tn.label+ansiReset)
 		}
 	}
-	var out []string
-	out = append(out, padRow(strings.Join(tabParts, bgHex(bg)+" ")))
-	out = append(out, padRow(""))
+	tabsLeft := strings.Join(tabParts, bgHex(bg)+"  "+ansiReset)
+	escRight := fgHex(s.theme.TextMuted) + bgHex(bg) + "esc" + ansiReset
+	tabGap := innerW - visibleWidth(tabsLeft) - visibleWidth(escRight)
+	if tabGap < 1 {
+		tabGap = 1
+	}
+	headerRow := tabsLeft + bgHex(bg) + strings.Repeat(" ", tabGap) + escRight
+
+	var contentRows []string
 	switch aux.drawerTab {
 	case "subagents":
-		filterTag := "all"
-		if aux.drawerActive {
-			filterTag = "active only"
+		label := "No active subagents"
+		if !aux.drawerActive {
+			label = "No inactive subagents"
 		}
-		out = append(out, padRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"No subagents ("+filterTag+")"+ansiReset))
+		contentRows = append(contentRows, fgHex(s.theme.TextMuted)+bgHex(bg)+label+ansiReset)
 	case "shell":
-		out = append(out, padRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"No running background shells"+ansiReset))
-	case "scripts":
-		out = append(out, padRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"No running scripts"+ansiReset))
+		contentRows = append(contentRows, fgHex(s.theme.TextMuted)+bgHex(bg)+"No shell commands"+ansiReset)
+	case "terminals":
+		contentRows = append(contentRows, fgHex(s.theme.TextMuted)+bgHex(bg)+"+ New terminal"+ansiReset)
 	}
+	// Upstream scrollbox has maxHeight={5} (5 body rows + 1 gap below = 6 rows between header gap and footer).
+	for len(contentRows) < 6 {
+		contentRows = append(contentRows, "")
+	}
+
+	var hintParts []string
+	if aux.drawerTab == "subagents" {
+		toggleLabel := "show inactive"
+		if !aux.drawerActive {
+			toggleLabel = "show active"
+		}
+		hintParts = append(hintParts,
+			ansiBold+fgHex(s.theme.Text)+bgHex(bg)+toggleLabel+ansiReset+bgHex(bg)+" "+fgHex(s.theme.TextMuted)+"ctrl+a"+ansiReset)
+	}
+	hintParts = append(hintParts,
+		ansiBold+fgHex(s.theme.Text)+bgHex(bg)+"tabs"+ansiReset+bgHex(bg)+" "+fgHex(s.theme.TextMuted)+"←/→"+ansiReset)
+	footerHint := strings.Join(hintParts, bgHex(bg)+"  "+ansiReset)
+
+	out := make([]string, 0, 11)
 	out = append(out, padRow(""))
-	pageBg := bgHex(s.theme.Background)
-	out = append(out, fgHex(bd)+pageBg+"╹"+ansiReset+fgHex(bg)+pageBg+strings.Repeat("▀", width-1)+ansiReset)
-	hint := styleFg(s.theme.Text, "←/→") + " " + styleFg(s.theme.TextMuted, "tabs") + "  " +
-		styleFg(s.theme.Text, "ctrl+a") + " " + styleFg(s.theme.TextMuted, "filter") + "  " +
-		styleFg(s.theme.Text, "esc") + " " + styleFg(s.theme.TextMuted, "close")
-	hw := visibleWidth(hint)
-	pad := width - hw
-	if pad < 0 {
-		pad = 0
+	out = append(out, padRow(headerRow))
+	out = append(out, padRow(""))
+	for _, cr := range contentRows {
+		out = append(out, padRow(cr))
 	}
-	out = append(out, strings.Repeat(" ", pad)+hint)
+	out = append(out, padRow(footerHint))
+	out = append(out, padRow(""))
 	return out
 }
 
@@ -985,4 +1009,191 @@ func (s *session) renderDiffViewerOverlayLocked(cols, rows int) []string {
 		fgHex(s.theme.Text) + "n/p" + fgHex(s.theme.TextMuted) + " file" + ansiReset
 	out = append(out, padRightBg(footer, bg, cols))
 	return out[:rows]
+}
+
+// renderDiffViewerDockedLocked renders OpenCode v2.4.3's right-side docked DiffViewer split panel
+// (packages/tui/src/feature-plugins/system/diff-viewer.tsx: BackgroundPanel surface, 2-row header
+// `<Source> · <detail>  <reviewed>/<total>`, compact patch cards or `No changes to show`,
+// half-cell bottom lip `▀`, and footer `ctrl+x ← focus prompt   ? see all`).
+func (s *session) renderDiffViewerDockedLocked(width, rows int, st opencodeStatus, footer fe.Footer, hasFooter bool) []string {
+	if rows < 5 {
+		rows = 5
+	}
+	aux := s.auxLocked()
+	surface := s.theme.BackgroundPanel
+	pageBg := s.theme.Background
+	files := s.collectSessionDiffFilesLocked()
+	if aux.diffFileIdx >= len(files) && len(files) > 0 {
+		aux.diffFileIdx = len(files) - 1
+	}
+	reviewedCount := 0
+	for _, f := range files {
+		if aux.diffReviewed[f.path] {
+			reviewedCount++
+		}
+	}
+
+	srcLabel := map[string]string{
+		"all":         "All",
+		"committed":   "Committed",
+		"uncommitted": "Uncommitted",
+		"last_turn":   "Last turn",
+	}[aux.diffSource]
+	if srcLabel == "" {
+		srcLabel = "All"
+	}
+	srcDetail := ""
+	switch aux.diffSource {
+	case "uncommitted":
+		srcDetail = "vs HEAD"
+	case "last_turn":
+		srcDetail = ""
+	default:
+		if hasFooter && strings.TrimSpace(footer.GitBranch) != "" {
+			srcDetail = "vs " + strings.TrimSpace(footer.GitBranch)
+		} else {
+			srcDetail = "Base not reported"
+		}
+	}
+
+	// Header row (docked has 1-row top padding on surface, then header row with paddingLeft=2, paddingRight=1).
+	hdrLeft := ansiBold + fgHex(s.theme.TextMuted) + bgHex(surface) + srcLabel + ansiReset
+	if srcDetail != "" {
+		hdrLeft += fgHex(s.theme.TextMuted) + bgHex(surface) + " · " + srcDetail + ansiReset
+	}
+	hdrRight := fgHex(s.theme.TextMuted) + bgHex(surface) + fmt.Sprintf("%d/%d", reviewedCount, len(files)) + ansiReset
+	hdrInnerW := width - 3 // 2 left + 1 right
+	if hdrInnerW < 8 {
+		hdrInnerW = 8
+	}
+	hdrGap := hdrInnerW - visibleWidth(hdrLeft) - visibleWidth(hdrRight)
+	if hdrGap < 1 {
+		hdrGap = 1
+	}
+	hdrLine := bgHex(surface) + "  " + hdrLeft + bgHex(surface) + strings.Repeat(" ", hdrGap) + hdrRight + bgHex(surface) + " " + ansiReset
+
+	// Footer takes 3 rows at the bottom of the docked panel:
+	// 1. half-cell lip `▀` in surface fg on pageBg
+	// 2. `  ctrl+x ← focus prompt   ? see all ` on pageBg
+	// 3. 1-row bottom margin on pageBg
+	footerRows := 3
+	headerRows := 2 // top pad + header
+	bodyH := rows - headerRows - footerRows
+	if bodyH < 1 {
+		bodyH = 1
+	}
+
+	var bodyLines []string
+	if aux.diffHelpOpen {
+		helpLines := []string{
+			"",
+			"  Diff Viewer Shortcuts",
+			"",
+			"  m mark reviewed  n/p next/prev file",
+			"  j/k scroll  PgUp/PgDn page  g/G top/bottom",
+			"  v view  s single  d source  f fullscreen",
+			"  ctrl+x ← focus prompt  esc close",
+		}
+		for _, hl := range helpLines {
+			bodyLines = append(bodyLines, padRightBg(fgHex(s.theme.Text)+bgHex(surface)+hl+ansiReset, surface, width))
+		}
+	} else if len(files) == 0 {
+		bodyLines = append(bodyLines, padRightBg("", surface, width))
+		bodyLines = append(bodyLines, padRightBg(fgHex(s.theme.TextMuted)+bgHex(surface)+"  No changes to show"+ansiReset, surface, width))
+	} else {
+		rowPrefix := func(lineBg string) string {
+			return bgHex(surface) + "  " + ansiReset
+		}
+		startF, endF := 0, len(files)
+		if aux.diffSingle {
+			startF = aux.diffFileIdx
+			endF = aux.diffFileIdx + 1
+		}
+		for fi := startF; fi < endF; fi++ {
+			f := files[fi]
+			adds, dels := countPatchStats(f.patch)
+			reviewed := aux.diffReviewed[f.path]
+			nameFg := s.theme.Text
+			if reviewed {
+				nameFg = s.theme.TextMuted
+			}
+			statsStr := fgHex(s.theme.DiffAdded) + bgHex(surface) + fmt.Sprintf("+%d", adds) + ansiReset +
+				bgHex(surface) + " " +
+				fgHex(s.theme.DiffRemoved) + bgHex(surface) + fmt.Sprintf("-%d", dels) + ansiReset
+			if reviewed {
+				statsStr = fgHex(s.theme.TextMuted) + bgHex(surface) + fmt.Sprintf("✓ +%d -%d", adds, dels) + ansiReset
+			}
+			nameBudget := width - 4 - visibleWidth(statsStr)
+			if nameBudget < 6 {
+				nameBudget = 6
+			}
+			dispName := truncateFilePath(f.path, nameBudget)
+			nameStyled := fgHex(nameFg) + bgHex(surface) + dispName + ansiReset
+			gap := width - 3 - visibleWidth(nameStyled) - visibleWidth(statsStr)
+			if gap < 1 {
+				gap = 1
+			}
+			bodyLines = append(bodyLines, padRightBg("", surface, width))
+			bodyLines = append(bodyLines, padRightBg(bgHex(surface)+"  "+nameStyled+bgHex(surface)+strings.Repeat(" ", gap)+statsStr+" "+ansiReset, surface, width))
+			if !reviewed || aux.diffSingle {
+				for _, pl := range s.renderPatchDiffLocked(f.patch, f.path, width-3, aux.diffSplit && width >= 100, true, rowPrefix) {
+					bodyLines = append(bodyLines, padRightBg(pl, surface, width))
+				}
+			}
+		}
+	}
+
+	maxScr := len(bodyLines) - bodyH
+	if maxScr < 0 {
+		maxScr = 0
+	}
+	if aux.diffScroll > maxScr {
+		aux.diffScroll = maxScr
+	}
+	if aux.diffScroll < 0 {
+		aux.diffScroll = 0
+	}
+
+	out := make([]string, 0, rows)
+	out = append(out, padRightBg("", surface, width))
+	out = append(out, padRightBg(hdrLine, surface, width))
+	for r := 0; r < bodyH; r++ {
+		if aux.diffScroll+r < len(bodyLines) {
+			out = append(out, bodyLines[aux.diffScroll+r])
+		} else {
+			out = append(out, padRightBg("", surface, width))
+		}
+	}
+
+	// Bottom lip + footer row + bottom margin on pageBg.
+	lip := fgHex(surface) + bgHex(pageBg) + strings.Repeat("▀", width) + ansiReset
+	footLeft := styleFg(s.theme.Primary, "ctrl+x ←") + styleFg(s.theme.TextMuted, " focus prompt")
+	footRight := styleFg(s.theme.Text, "?") + styleFg(s.theme.TextMuted, " see all")
+	footInnerW := width - 3
+	if footInnerW < 8 {
+		footInnerW = 8
+	}
+	footGap := footInnerW - visibleWidth(footLeft) - visibleWidth(footRight)
+	if footGap < 1 {
+		footGap = 1
+	}
+	footLine := bgHex(pageBg) + "  " + footLeft + bgHex(pageBg) + strings.Repeat(" ", footGap) + footRight + bgHex(pageBg) + " " + ansiReset
+	out = append(out, lip)
+	out = append(out, padRightBg(footLine, pageBg, width))
+	out = append(out, padRightBg("", pageBg, width))
+	return out
+}
+
+func countPatchStats(patch string) (adds, dels int) {
+	for _, line := range strings.Split(patch, "\n") {
+		if strings.HasPrefix(line, "+++") || strings.HasPrefix(line, "---") {
+			continue
+		}
+		if strings.HasPrefix(line, "+") {
+			adds++
+		} else if strings.HasPrefix(line, "-") {
+			dels++
+		}
+	}
+	return adds, dels
 }

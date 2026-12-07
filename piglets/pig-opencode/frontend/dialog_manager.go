@@ -991,11 +991,14 @@ func (s *session) renderDialogAlertLocked(a *DialogAlertState, cols int) []strin
 		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+line+ansiReset, inset, innerW))
 	}
 	out = append(out, s.dialogRow("", inset, innerW))
+	v2 := s.theme.ExpandV2Tokens()
 	okLabel := a.OKLabel
 	if okLabel == "" {
 		okLabel = "ok"
 	}
-	btn := fgHex(s.theme.Background) + bgHex(s.theme.Primary) + " " + okLabel + " " + ansiReset
+	btnFg := v2.TextActionPrimary.Resolve(StateFlags{Focused: true})
+	btnBg := v2.BgActionPrimary.Resolve(StateFlags{Focused: true})
+	btn := fgHex(btnFg) + bgHex(btnBg) + " " + okLabel + " " + ansiReset
 	pad := innerW - visibleWidth(btn)
 	if pad < 0 {
 		pad = 0
@@ -1019,6 +1022,7 @@ func (s *session) renderDialogConfirmLocked(c *DialogConfirmState, cols int) []s
 		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+line+ansiReset, inset, innerW))
 	}
 	out = append(out, s.dialogRow("", inset, innerW))
+	v2 := s.theme.ExpandV2Tokens()
 	cancelLbl := c.CancelLabel
 	if cancelLbl == "" {
 		cancelLbl = "Cancel"
@@ -1029,9 +1033,12 @@ func (s *session) renderDialogConfirmLocked(c *DialogConfirmState, cols int) []s
 	}
 	renderBtn := func(lbl string, active bool) string {
 		if active {
-			return fgHex(s.theme.Background) + bgHex(s.theme.Primary) + " " + lbl + " " + ansiReset
+			fg := v2.TextActionPrimary.Resolve(StateFlags{Focused: true})
+			b := v2.BgActionPrimary.Resolve(StateFlags{Focused: true})
+			return fgHex(fg) + bgHex(b) + " " + lbl + " " + ansiReset
 		}
-		return fgHex(s.theme.TextMuted) + bgHex(bg) + " " + lbl + " " + ansiReset
+		fg := v2.TextActionSecondary.Resolve(StateFlags{})
+		return fgHex(fg) + bgHex(bg) + " " + lbl + " " + ansiReset
 	}
 	row := renderBtn(cancelLbl, c.Active == 0) + bgHex(bg) + "  " + ansiReset + renderBtn(confirmLbl, c.Active == 1)
 	pad := innerW - visibleWidth(row)
@@ -1115,14 +1122,33 @@ func (s *session) renderDialogExportOptionsLocked(st *DialogExportOptionsState, 
 			fg = s.theme.Text
 		}
 		right := fgHex(fg) + bgHex(rowBg) + ch + ansiReset
-		gap := innerW - visibleWidth(left) - visibleWidth(right)
+		// Upstream DialogSelectChoice overhangs 2 cols into the right inset when active (`‹ value ›`)
+		// and aligns inactive values with the inner right edge (`value`).
+		if active {
+			overhang := 2
+			if overhang > inset {
+				overhang = inset
+			}
+			extW := innerW + overhang
+			gap := extW - visibleWidth(left) - visibleWidth(right)
+			if gap < 1 {
+				gap = 1
+			}
+			content := left + bgHex(rowBg) + strings.Repeat(" ", gap) + ansiReset + right
+			selBar := fgHex(s.theme.selectionBorder()) + bgHex(bg) + "┃" + ansiReset
+			leftInner := ""
+			if inset > 1 {
+				leftInner = bgHex(rowBg) + strings.Repeat(" ", inset-1) + ansiReset
+			}
+			rightInner := bgHex(rowBg) + strings.Repeat(" ", inset-overhang) + ansiReset
+			return selBar + leftInner + padRightBg(content, rowBg, extW) + rightInner
+		}
+		trimmedRight := fgHex(fg) + bgHex(rowBg) + strings.TrimSpace(ch) + ansiReset
+		gap := innerW - visibleWidth(left) - visibleWidth(trimmedRight)
 		if gap < 1 {
 			gap = 1
 		}
-		content := left + bgHex(rowBg) + strings.Repeat(" ", gap) + ansiReset + right
-		if active {
-			return s.dialogSelectedRow(content, inset, innerW)
-		}
+		content := left + bgHex(rowBg) + strings.Repeat(" ", gap) + ansiReset + trimmedRight
 		return s.dialogRow(content, inset, innerW)
 	}
 
@@ -1150,13 +1176,31 @@ func (s *session) renderDialogExportResultLocked(st *DialogExportResultState, co
 	if st == nil {
 		return nil
 	}
-	_, inset, innerW := dialogDimensions(cols, 60)
+	// Upstream DialogExportResult uses width=60 with inset=3 (content cols 33..87, innerW=54).
+	w := cols - 8
+	if w > 60 {
+		w = 60
+	}
+	if w < 28 {
+		w = cols - 2
+	}
+	inset := 3
+	if w < 24 {
+		inset = 1
+	}
+	innerW := w - inset*2
+	if innerW < 6 {
+		innerW = 6
+	}
 	bg := s.theme.BackgroundPanel
 	var out []string
 	out = append(out, s.dialogRow("", inset, innerW))
 	out = append(out, s.dialogHeaderRow("Session exported", inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
-	for _, line := range wrapPlain("Saved to "+sanitizeSingleRow(st.Path), innerW) {
+	// Upstream wraps "Saved to <path>" inline across innerW (breaking the path across lines
+	// rather than kicking the whole path to line 2).
+	fullText := "Saved to " + sanitizeSingleRow(st.Path)
+	for _, line := range wrapHardPlain(fullText, innerW) {
 		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+line+ansiReset, inset, innerW))
 	}
 	out = append(out, s.dialogRow("", inset, innerW))
@@ -1171,6 +1215,40 @@ func (s *session) renderDialogExportResultLocked(st *DialogExportResultState, co
 	}
 	out = append(out, s.dialogRow(bgHex(bg)+strings.Repeat(" ", pad)+ansiReset+copyHint, inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
+	return out
+}
+
+// wrapHardPlain wraps text at maxCols breaking long unbroken tokens (like file paths) cleanly
+// so the first line starts with "Saved to /..." instead of wrapping after "Saved to".
+func wrapHardPlain(text string, maxCols int) []string {
+	if maxCols <= 0 {
+		maxCols = 1
+	}
+	if text == "" {
+		return []string{""}
+	}
+	var out []string
+	var cur strings.Builder
+	w := 0
+	for _, r := range text {
+		if r == '\n' {
+			out = append(out, cur.String())
+			cur.Reset()
+			w = 0
+			continue
+		}
+		rw := runeWidth(r)
+		if w+rw > maxCols && w > 0 {
+			out = append(out, cur.String())
+			cur.Reset()
+			w = 0
+		}
+		cur.WriteRune(r)
+		w += rw
+	}
+	if cur.Len() > 0 {
+		out = append(out, cur.String())
+	}
 	return out
 }
 

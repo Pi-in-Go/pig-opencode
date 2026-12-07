@@ -1,4 +1,4 @@
-   Repeat Target Phrase          +
+   Exact Phrase Repetition          +
 
   ┃
   ┃  Reply with exactly: FIND_TARGET_ALPHA and FIND_TARGET_ALPHA
@@ -6,7 +6,7 @@
 
      FIND_TARGET_ALPHA and FIND_TARGET_ALPHA
 
-     Build · gpt-6.1-sol · 1.9s · 6.3 tok/s
+     Build · gpt-6.1-sol · 2.3s · 5.3 tok/s
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · gpt-6.1-sol · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
 

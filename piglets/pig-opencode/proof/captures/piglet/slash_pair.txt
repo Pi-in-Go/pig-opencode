@@ -1,0 +1,40 @@
+   New session           +
+                                                                        ┃ Device pairing code: 85E4-C59E             ┃
+  ┃ ℹ Device pairing code: 85E4-C59E                                    ┃ Note: pig-opencode runs locally in PiG     ┃
+  ┃   Note: pig-opencode runs locally in PiG without a background HTTP p┃ without a background HTTP pairing daemon;  ┃
+  ┃   CLI session tools to share access.                                ┃ start a local server or use CLI session    ┃
+                                                                        ┃ tools to share access.                     ┃
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Ask anything… "Fix a TODO in the codebase"
+  ┃
+  ┃  Build · gpt-6.1-sol · medium
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /private/tmp/fleet-parity/pig-opencode/work                                        shift+tab agents  ctrl+p commands
+

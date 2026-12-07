@@ -1006,8 +1006,8 @@ func TestThemesValidationAndHelpCountAndNonGitDiff(t *testing.T) {
 	if got := mapHostThemeToOpenCode(sdk.UITheme{Name: "dracula"}); got != "dracula" {
 		t.Fatalf("dracula -> %q, want dracula", got)
 	}
-	if len(OpenCodeThemes) != 48 {
-		t.Fatalf("expected 48 OpenCodeThemes, got %d", len(OpenCodeThemes))
+	if len(OpenCodeThemes) != 35 {
+		t.Fatalf("expected 35 OpenCodeThemes, got %d", len(OpenCodeThemes))
 	}
 	_ = st
 }

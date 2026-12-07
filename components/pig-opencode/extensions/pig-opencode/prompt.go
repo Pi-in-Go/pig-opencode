@@ -298,8 +298,12 @@ func BuildSystemPromptWithModel(cwd, providerID, modelID, agentName string, left
 				if ref.Path != "" {
 					fmt.Fprintf(&b, "    <path>%s</path>\n", ref.Path)
 				}
-				if ref.URL != "" {
-					fmt.Fprintf(&b, "    <url>%s</url>\n", ref.URL)
+				refURL := strings.TrimSpace(ref.URL)
+				if refURL == "" && strings.TrimSpace(ref.Repository) != "" {
+					refURL = ReferenceRepoCloneURL(ref.Repository)
+				}
+				if refURL != "" {
+					fmt.Fprintf(&b, "    <url>%s</url>\n", refURL)
 				}
 				if ref.Branch != "" {
 					fmt.Fprintf(&b, "    <branch>%s</branch>\n", ref.Branch)

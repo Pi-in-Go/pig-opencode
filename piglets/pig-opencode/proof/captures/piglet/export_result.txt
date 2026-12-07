@@ -1,22 +1,3 @@
-   New session           +
-                                                                        ┃ Exported session transcript to             ┃
-  ┃ ℹ Exported session transcript to /private/tmp/fleet-parity/pig-openc┃ /private/tmp/fleet-parity/pig-opencode/wor ┃
-                                                                        ┃ k/opencode-session-session.md              ┃
-
-
-
-
-
-
-
-                                  Session exported                                 esc
-
-                                  Saved to
-                                  /private/tmp/fleet-parity/pig-opencode/work/opencode
-                                  -session-session.md
-
-
-                                                                           copy path c
 
 
 
@@ -28,13 +9,32 @@
 
 
 
+                                 Session exported                                   esc
+
+                                 Saved to /private/tmp/fleet-parity/pig-opencode/work/o
+                                 pencode-session-session.md
+
+
+                                                                            copy path c
+
+                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · gpt-6.1-sol · medium
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
 
 
 
-  ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
-  ┃
-  ┃  Build · gpt-6.1-sol · medium
-  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                        shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+  ⊙ 0 MCP /mcps                                                                                                  0.2.0
 

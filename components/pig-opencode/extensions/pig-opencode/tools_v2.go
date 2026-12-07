@@ -951,7 +951,26 @@ func (s *runtimeState) handleExecute(ctx sdk.Context, params map[string]any) (an
 // buildCodeModeCatalog merges built-in opencode.* tools with connected MCP tools
 // discovered via ctx.GetAllTools() (source prefixed "mcp:").
 func (s *runtimeState) buildCodeModeCatalog(ctx sdk.Context) ([]map[string]any, map[string]map[string]string) {
-	catalog := codeModeCatalog()
+	rawCatalog := codeModeCatalog()
+	catalog := make([]map[string]any, 0, len(rawCatalog))
+	for _, item := range rawCatalog {
+		cp := make(map[string]any, len(item)+2)
+		for k, v := range item {
+			cp[k] = v
+		}
+		name, _ := cp["name"].(string)
+		desc, _ := cp["description"].(string)
+		ns := "opencode"
+		short := strings.TrimPrefix(name, "tools.")
+		if idx := strings.IndexByte(short, '.'); idx >= 0 {
+			ns = short[:idx]
+			short = short[idx+1:]
+		}
+		cp["namespace"] = ns
+		params, _ := cp["parameters"].(map[string]any)
+		cp["signature"] = RenderToolTypeScriptSignature(ns, short, desc, params)
+		catalog = append(catalog, cp)
+	}
 	mcpIndex := make(map[string]map[string]string) // namespace -> toolName -> fullHostToolName
 	allTools, err := safeGetAllTools(ctx)
 	if err != nil {
@@ -975,11 +994,16 @@ func (s *runtimeState) buildCodeModeCatalog(ctx sdk.Context) ([]map[string]any, 
 			mcpIndex[ns] = make(map[string]string)
 		}
 		mcpIndex[ns][shortName] = t.Name
+		var paramMap map[string]any
+		if len(t.Parameters) > 0 {
+			_ = json.Unmarshal(t.Parameters, &paramMap)
+		}
 		catalog = append(catalog, map[string]any{
 			"namespace":   ns,
 			"name":        ns + "." + shortName,
 			"description": t.Description,
 			"parameters":  t.Parameters,
+			"signature":   RenderToolTypeScriptSignature(ns, shortName, t.Description, paramMap),
 		})
 	}
 	return catalog, mcpIndex

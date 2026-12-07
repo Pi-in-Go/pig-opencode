@@ -8,7 +8,7 @@
 
      3 lines.
 
-     Build · gpt-6.1-sol · 2.0s · 3.5 tok/s
+     Build · gpt-6.1-sol · 2.7s · 2.6 tok/s
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · gpt-6.1-sol · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.6K (0%)  ctrl+p commands
 

@@ -1,0 +1,348 @@
+package pigopencode
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/MichaelKinsy/PiG/extensions/sdk"
+)
+
+// isGPT5Or6Model reports whether modelID belongs to OpenAI GPT-5/5.1-5.6/GPT-6
+// (matching upstream packages/core/src/plugin/verbosity.ts).
+func isGPT5Or6Model(modelID string) bool {
+	m := strings.ToLower(strings.TrimSpace(modelID))
+	if m == "" {
+		return false
+	}
+	if idx := strings.LastIndex(m, "/"); idx >= 0 {
+		m = m[idx+1:]
+	}
+	return strings.HasPrefix(m, "gpt-5") || strings.HasPrefix(m, "gpt-6")
+}
+
+// isVerbosityProvider reports whether providerID is one of the providers where
+// opencode.prompt.verbosity defaults textVerbosity="low" (OpenAI direct, Azure,
+// Bedrock Mantle, Cloudflare/Vercel gateways, or opencode proxy).
+func isVerbosityProvider(providerID string) bool {
+	p := strings.ToLower(strings.TrimSpace(providerID))
+	if p == "" {
+		return true
+	}
+	switch {
+	case p == "openai",
+		p == "opencode",
+		strings.Contains(p, "azure"),
+		strings.Contains(p, "bedrock"),
+		strings.Contains(p, "cloudflare"),
+		strings.Contains(p, "vercel"):
+		return true
+	}
+	return false
+}
+
+// applyBeforeProviderHeaders overlays configured agent, provider, model, and
+// variant HTTP headers onto the outgoing provider request headers map.
+func (s *runtimeState) applyBeforeProviderHeaders(ctx sdk.Context, data map[string]any) (any, error) {
+	headers, _ := data["headers"].(map[string]any)
+	if headers == nil {
+		headers = map[string]any{}
+	}
+	cfg := s.getConfig()
+	if cfg == nil {
+		return headers, nil
+	}
+	providerID := strings.ToLower(strings.TrimSpace(safeModelProvider(ctx)))
+	modelID := strings.TrimSpace(safeModelID(ctx))
+	agentName := s.getAgent()
+
+	// 1. Provider-level headers.
+	if prov, ok := lookupProviderConfig(cfg, providerID); ok {
+		for k, v := range prov.Headers {
+			headers[k] = expandEnvTokens(v)
+		}
+		// 2. Model-level headers.
+		if mc, ok := lookupModelConfig(prov, modelID); ok {
+			for k, v := range mc.Headers {
+				headers[k] = expandEnvTokens(v)
+			}
+			// 3. Variant-level headers matching active thinking level.
+			if variant := s.activeVariantID(ctx); variant != "" {
+				for _, vc := range mc.Variants {
+					if strings.EqualFold(vc.ID, variant) {
+						for k, v := range vc.Headers {
+							headers[k] = expandEnvTokens(v)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// 4. Per-agent request headers overlay (agents.<id>.request.headers).
+	if ag, ok := cfg.CustomAgents[agentName]; ok && ag.Request != nil {
+		for k, v := range ag.Request.Headers {
+			headers[k] = expandEnvTokens(v)
+		}
+	}
+
+	return headers, nil
+}
+
+// applyBeforeProviderRequest mutates the outgoing provider payload to apply:
+//   - opencode.prompt.verbosity (default text.verbosity="low" / textVerbosity="low" for GPT-5/GPT-6)
+//   - providers.<id>.body
+//   - providers.<id>.models.<m>.body and .settings
+//   - providers.<id>.models.<m>.variants[active].body and .settings
+//   - agents.<id>.request.body
+func (s *runtimeState) applyBeforeProviderRequest(ctx sdk.Context, data map[string]any) (any, error) {
+	payload, ok := data["payload"].(map[string]any)
+	if !ok || payload == nil {
+		return nil, nil
+	}
+	cfg := s.getConfig()
+	providerID := strings.ToLower(strings.TrimSpace(safeModelProvider(ctx)))
+	modelID := strings.TrimSpace(safeModelID(ctx))
+	if modelID == "" {
+		if m, ok := payload["model"].(string); ok {
+			modelID = m
+		}
+	}
+	changed := false
+
+	// 1. Built-in plugin `opencode.prompt.verbosity`:
+	// Default textVerbosity="low" for GPT-5/GPT-6 models unless already specified.
+	if isGPT5Or6Model(modelID) && isVerbosityProvider(providerID) {
+		if _, hasTV := payload["textVerbosity"]; !hasTV {
+			if textObj, ok := payload["text"].(map[string]any); ok {
+				if _, hasV := textObj["verbosity"]; !hasV {
+					textObj["verbosity"] = "low"
+					changed = true
+				}
+			} else {
+				payload["text"] = map[string]any{"verbosity": "low"}
+				changed = true
+			}
+		}
+	}
+
+	if cfg == nil {
+		if changed {
+			return payload, nil
+		}
+		return nil, nil
+	}
+
+	// 2. Provider-level body & settings.
+	if prov, ok := lookupProviderConfig(cfg, providerID); ok {
+		if mergeBodyMap(payload, prov.Body) {
+			changed = true
+		}
+		// 3. Model-level body, settings, and active variant overlay.
+		if mc, ok := lookupModelConfig(prov, modelID); ok {
+			if mergeBodyMap(payload, mc.Body) {
+				changed = true
+			}
+			if mergeSettingsIntoPayload(payload, mc.Settings) {
+				changed = true
+			}
+			if variant := s.activeVariantID(ctx); variant != "" {
+				for _, vc := range mc.Variants {
+					if strings.EqualFold(vc.ID, variant) {
+						if mergeBodyMap(payload, vc.Body) {
+							changed = true
+						}
+						if mergeSettingsIntoPayload(payload, vc.Settings) {
+							changed = true
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// 4. Per-agent request body overlay (agents.<id>.request.body).
+	agentName := s.getAgent()
+	if ag, ok := cfg.CustomAgents[agentName]; ok && ag.Request != nil {
+		if mergeBodyMap(payload, ag.Request.Body) {
+			changed = true
+		}
+	}
+
+	if !changed {
+		return nil, nil
+	}
+	return payload, nil
+}
+
+func (s *runtimeState) activeVariantID(ctx sdk.Context) string {
+	if lvl, err := safeGetThinkingLevel(ctx); err == nil && lvl != "" && lvl != "off" {
+		return lvl
+	}
+	if cfg := s.getConfig(); cfg != nil && cfg.Model != "" {
+		if sel := ParseModelSelectionString(cfg.Model); sel.Variant != "" {
+			return sel.Variant
+		}
+	}
+	return ""
+}
+func lookupProviderConfig(cfg *OpenCodeConfig, providerID string) (*ProviderEntry, bool) {
+	if cfg == nil || providerID == "" {
+		return nil, false
+	}
+	for id, p := range cfg.Providers {
+		if p == nil {
+			continue
+		}
+		if strings.EqualFold(id, providerID) || (p.Canonical != "" && strings.EqualFold(p.Canonical, providerID)) {
+			return p, true
+		}
+	}
+	for id, p := range cfg.Provider {
+		if p == nil {
+			continue
+		}
+		if strings.EqualFold(id, providerID) || (p.Canonical != "" && strings.EqualFold(p.Canonical, providerID)) {
+			return p, true
+		}
+	}
+	return nil, false
+}
+
+func lookupModelConfig(prov *ProviderEntry, modelID string) (ProviderModelEntry, bool) {
+	if prov == nil || modelID == "" || len(prov.Models) == 0 {
+		return ProviderModelEntry{}, false
+	}
+	if mc, ok := prov.Models[modelID]; ok {
+		return mc, true
+	}
+	// Strip provider prefix if present.
+	short := modelID
+	if idx := strings.LastIndex(short, "/"); idx >= 0 {
+		short = short[idx+1:]
+	}
+	for id, mc := range prov.Models {
+		if strings.EqualFold(id, modelID) || strings.EqualFold(id, short) || strings.EqualFold(mc.ID, short) || strings.EqualFold(mc.ModelID, short) {
+			return mc, true
+		}
+	}
+	return ProviderModelEntry{}, false
+}
+
+func mergeBodyMap(dst, src map[string]any) bool {
+	if len(src) == 0 {
+		return false
+	}
+	changed := false
+	for k, v := range src {
+		if k == "" {
+			continue
+		}
+		if subSrc, ok := v.(map[string]any); ok {
+			if subDst, ok := dst[k].(map[string]any); ok {
+				if mergeBodyMap(subDst, subSrc) {
+					changed = true
+				}
+				continue
+			}
+		}
+		dst[k] = v
+		changed = true
+	}
+	return changed
+}
+
+func mergeSettingsIntoPayload(payload, settings map[string]any) bool {
+	if len(settings) == 0 {
+		return false
+	}
+	changed := false
+	for _, key := range []string{"temperature", "top_p", "max_tokens", "reasoning_effort", "textVerbosity"} {
+		if v, ok := settings[key]; ok {
+			payload[key] = v
+			changed = true
+		}
+	}
+	return changed
+}
+
+// HomeMemoryDir returns the persistent home-memory workspace directory
+// (`~/.opencode/home-memory` or `$OPENCODE_HOME_MEMORY_DIR`) when the
+// `home_memory` feature flag is enabled (plugin.builtin:opencode.home-memory).
+func HomeMemoryDir() string {
+	if env := strings.TrimSpace(os.Getenv("OPENCODE_HOME_MEMORY_DIR")); env != "" {
+		return expandHomePath(env)
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".opencode", "home-memory")
+}
+
+// EnsureHomeMemoryWorkspace creates the persistent memory/docs/scripts/skills
+// subdirectories under HomeMemoryDir() when `flag:home_memory` is enabled and
+// returns a system-prompt section describing the workspace and any existing
+// memory index.
+func EnsureHomeMemoryWorkspace(cfg *OpenCodeConfig) string {
+	if cfg == nil || !cfg.FeatureEnabled("home_memory") {
+		return ""
+	}
+	root := HomeMemoryDir()
+	if root == "" {
+		return ""
+	}
+	for _, sub := range []string{"memory", "docs", "scripts", "skills"} {
+		_ = os.MkdirAll(filepath.Join(root, sub), 0o755)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "<home-memory root=%q>\n", root)
+	b.WriteString("Persistent cross-session workspace subdirectories: memory/, docs/, scripts/, skills/.\n")
+	if entries, err := os.ReadDir(filepath.Join(root, "memory")); err == nil && len(entries) > 0 {
+		var names []string
+		for _, e := range entries {
+			if !e.IsDir() {
+				names = append(names, e.Name())
+			}
+		}
+		if len(names) > 0 {
+			fmt.Fprintf(&b, "Memory files: %s\n", strings.Join(names, ", "))
+		}
+	}
+	b.WriteString("</home-memory>")
+	return b.String()
+}
+
+// checkLocationMissing verifies whether cwd exists on disk and publishes or
+// clears `opencode:location_missing` for the frontend LocationMissingCard.
+func (s *runtimeState) checkLocationMissing(ctx sdk.Context) {
+	cwd := s.effectiveCwd(ctx)
+	if cwd == "" {
+		s.safeSetStatus(ctx, "opencode:location_missing", "")
+		return
+	}
+	info, err := os.Stat(cwd)
+	if err != nil || !info.IsDir() {
+		s.safeSetStatus(ctx, "opencode:location_missing", cwd)
+		return
+	}
+	s.safeSetStatus(ctx, "opencode:location_missing", "")
+}
+
+// publishAgentColorStatus publishes the active agent's validated hex color
+// (from agents.<id>.color via SanitizeHexColor) as `opencode:agent_color`.
+func (s *runtimeState) publishAgentColorStatus(ctx sdk.Context) {
+	cfg := s.getConfig()
+	if cfg == nil {
+		s.safeSetStatus(ctx, "opencode:agent_color", "")
+		return
+	}
+	ag, ok := cfg.CustomAgents[s.getAgent()]
+	if !ok {
+		s.safeSetStatus(ctx, "opencode:agent_color", "")
+		return
+	}
+	color := SanitizeHexColor(ag.Color)
+	s.safeSetStatus(ctx, "opencode:agent_color", color)
+}

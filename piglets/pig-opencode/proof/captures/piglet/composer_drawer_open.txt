@@ -6,7 +6,7 @@
 
      DRAWER_OK
 
-     Build · gpt-6.1-sol · 2.5s · 2.7 tok/s
+     Build · gpt-6.1-sol · 2.6s · 2.7 tok/s
 
 
 
@@ -26,15 +26,15 @@
 
 
 
-
-
-
-
-
-  ┃   Subagents   Shell   Scripts
   ┃
-  ┃  No subagents (all)
+  ┃  Subagents  Shell  Terminals                                                                                 esc
   ┃
-  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                                                                                    ←/→ tabs  ctrl+a filter  esc close
+  ┃  No active subagents
+  ┃
+  ┃
+  ┃
+  ┃
+  ┃
+  ┃  show inactive ctrl+a  tabs ←/→
+  ┃
 

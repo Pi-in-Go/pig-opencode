@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+                                  Status                                           esc
+                                  0 MCP Servers
+
+                                  No MCP servers configured
+
+                                █  █  █  █ ▀█ · █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                █▀▀▀ ▀▀▀ ▀▀▀▀   ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · gpt-6.1-sol · medium
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+  ⊙ 0 MCP /mcps                                                                                                  0.2.0
+

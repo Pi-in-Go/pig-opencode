@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -62,6 +63,7 @@ type runtimeState struct {
 	queuedPrompts []string
 	switchSeq     int
 	lastModelSpec string
+	turnStepCount int
 }
 
 func newRuntimeState(cwd string) *runtimeState {
@@ -121,6 +123,7 @@ func Extension() *sdk.Extension {
 		state.registerConfiguredProviders(ctx, cfg)
 		state.syncActiveTools(ctx, "")
 		if ctx.HasUI() {
+			ctx.SetTitle("OpenCode")
 			_ = ctx.RegisterSprite(OpenCodeSpriteDefinition())
 			_ = ctx.SetLogin(OpenCodeLoginDefinition())
 			_ = ctx.AddAutocompleteProvider(alphabeticalSlashAutocompleteFactory)
@@ -132,6 +135,36 @@ func Extension() *sdk.Extension {
 			})
 		}
 		state.publishStatus(ctx)
+		state.publishModelsDevStatus(ctx)
+		return nil, nil
+	})
+
+	ext.OnEvent(sdk.EventSessionBeforeSwitch, func(ctx sdk.Context, _ map[string]any) (any, error) {
+		state.checkLocationMissing(ctx)
+		return nil, nil
+	})
+
+	ext.OnEvent(sdk.EventSessionTree, func(ctx sdk.Context, _ map[string]any) (any, error) {
+		state.checkLocationMissing(ctx)
+		return nil, nil
+	})
+
+	ext.OnEvent(sdk.EventBeforeProviderHeaders, state.applyBeforeProviderHeaders)
+	ext.OnEvent(sdk.EventBeforeProviderRequest, state.applyBeforeProviderRequest)
+
+	ext.OnEvent(sdk.EventTurnStart, func(ctx sdk.Context, _ map[string]any) (any, error) {
+		state.mu.Lock()
+		state.turnStepCount++
+		step := state.turnStepCount
+		agent := state.agent
+		cfg := state.cfg
+		state.mu.Unlock()
+		if cfg != nil {
+			if ag, ok := cfg.CustomAgents[agent]; ok && ag.Steps > 0 && step > ag.Steps {
+				safeNotify(ctx, fmt.Sprintf("Agent %q reached configured step limit (%d).", agent, ag.Steps), "warning")
+				ctx.Abort()
+			}
+		}
 		return nil, nil
 	})
 
@@ -179,8 +212,9 @@ func Extension() *sdk.Extension {
 			state.undoStack = append(state.undoStack, undoFrame{Files: state.currentTurnFiles})
 			state.currentTurnFiles = make(map[string]fileSnapshot)
 		}
+		state.turnStepCount = 0
 		state.mu.Unlock()
-
+		state.checkLocationMissing(ctx)
 		providerID := safeModelProvider(ctx)
 		modelID := safeModelID(ctx)
 		if modelID == "" {
@@ -190,6 +224,15 @@ func Extension() *sdk.Extension {
 		prompt := BuildSystemPromptWithModel(cwd, providerID, modelID, agent, leftPlan, cfg)
 		if g := state.getGoal(); g != nil && g.Status == "active" {
 			prompt += "\n" + formatGoalReminder(g.Objective) + "\n"
+		}
+		if hm := EnsureHomeMemoryWorkspace(cfg); hm != "" {
+			prompt += "\n" + hm + "\n"
+		}
+		if mcpInstr := state.buildMCPInstructionsPrompt(ctx, cfg); mcpInstr != "" {
+			prompt += "\n" + mcpInstr + "\n"
+		}
+		if cmSummary := state.buildCodeModeSummaryPrompt(ctx, cfg); cmSummary != "" {
+			prompt += "\n" + cmSummary + "\n"
 		}
 		state.mu.Lock()
 		fn := state.forkNotice
@@ -596,6 +639,11 @@ func (s *runtimeState) publishStatus(ctx sdk.Context) {
 	regMCP := append([]string(nil), s.registeredMCPs...)
 	s.mu.RUnlock()
 	s.safeSetStatus(ctx, "opencode:mcp", formatMCPStatus(s.getConfig(), regMCP))
+	if failedPlugins := countFailedPlugins(s.getConfig()); failedPlugins > 0 {
+		s.safeSetStatus(ctx, "opencode:plugins_failed", strconv.Itoa(failedPlugins))
+	} else {
+		s.safeSetStatus(ctx, "opencode:plugins_failed", "")
+	}
 	if lvl, err := safeGetThinkingLevel(ctx); err == nil && lvl != "" {
 		s.safeSetStatus(ctx, "opencode:thinking", lvl)
 	}
@@ -627,6 +675,8 @@ func (s *runtimeState) publishStatus(ctx sdk.Context) {
 	}
 	s.publishQueuedStatus(ctx)
 	s.publishInstructionsStatus(ctx)
+	s.checkLocationMissing(ctx)
+	s.publishAgentColorStatus(ctx)
 }
 
 func (s *runtimeState) safeSetStatus(ctx sdk.Context, key, val string) {
@@ -899,6 +949,8 @@ func stripSlashProvenanceTag(desc string) string {
 	return desc
 }
 
+// hiddenSlashAliases are piglet-only helper commands or non-upstream aliases
+// hidden from bare `/` browsing (still matchable when explicitly typed).
 var hiddenSlashAliases = map[string]bool{
 	"agent":      true,
 	"build":      true,
@@ -907,13 +959,50 @@ var hiddenSlashAliases = map[string]bool{
 	"details":    true,
 	"takeover":   true,
 	"dropin":     true,
+	"queue":      true,
+	"shell":      true,
 }
 
+// sessionOnlySlashCommands are registered only on upstream's Session route
+// (packages/tui/src/routes/session/index.tsx), so they do not appear in bare `/`
+// on the Home screen before a conversation starts.
+var sessionOnlySlashCommands = map[string]bool{
+	"compact":  true,
+	"copy":     true,
+	"export":   true,
+	"find":     true,
+	"fork":     true,
+	"redo":     true,
+	"rename":   true,
+	"timeline": true,
+	"undo":     true,
+}
+
+func countFailedPlugins(cfg *OpenCodeConfig) int {
+	if cfg == nil {
+		return 0
+	}
+	failed := 0
+	for _, p := range cfg.DiscoveredPlugins {
+		// JS/TS plugins or unbridged scripts cannot execute in the Go runtime
+		// (or failed manifest parsing), mirroring upstream's failed plugin count.
+		if p.Kind == "script" && len(p.Bridged) == 0 {
+			failed++
+		} else if p.Kind == "manifest" && strings.HasPrefix(p.Notes, "invalid manifest JSON") {
+			failed++
+		}
+	}
+	return failed
+}
 func sortSlashAutocompleteItems(items []sdk.AutocompleteItem) []sdk.AutocompleteItem {
 	return rankSlashAutocompleteItems(items, "")
 }
 
 func rankSlashAutocompleteItems(items []sdk.AutocompleteItem, query string) []sdk.AutocompleteItem {
+	return rankSlashAutocompleteItemsForRoute(items, query, false)
+}
+
+func rankSlashAutocompleteItemsForRoute(items []sdk.AutocompleteItem, query string, inSession bool) []sdk.AutocompleteItem {
 	if len(items) == 0 {
 		return items
 	}
@@ -926,6 +1015,10 @@ func rankSlashAutocompleteItems(items []sdk.AutocompleteItem, query string) []sd
 		}
 		// Hide non-upstream aliases when browsing bare `/` (still matchable when explicitly typed).
 		if hiddenSlashAliases[name] && (q == "" || !strings.HasPrefix(name, q)) {
+			continue
+		}
+		// Upstream only registers session-route slash commands when inside an active session.
+		if !inSession && sessionOnlySlashCommands[name] && (q == "" || !strings.HasPrefix(name, q)) {
 			continue
 		}
 		it.Description = stripSlashProvenanceTag(it.Description)
@@ -941,24 +1034,54 @@ func rankSlashAutocompleteItems(items []sdk.AutocompleteItem, query string) []sd
 		}
 		return k
 	}
-	// When typing a query like `/th`, if any commands match by prefix, prefer prefix matches
-	// first (matching upstream OpenCode fuzzy ranking where `/themes`, `/thinking` rank ahead of `/auth`).
+	// When typing a query like `/th`, match upstream OpenCode's fuzzysort ranking
+	// (packages/tui/src/component/prompt/autocomplete.tsx): score over [name, description],
+	// threshold 0 (any subsequence match passes), 2x boost for prefix match on `/query`,
+	// limit 10.
 	if q != "" {
-		var prefixMatches []sdk.AutocompleteItem
+		type scoredItem struct {
+			item  sdk.AutocompleteItem
+			score float64
+			key   string
+		}
+		var scored []scoredItem
 		for _, it := range out {
-			if strings.HasPrefix(slashKey(it), q) {
-				prefixMatches = append(prefixMatches, it)
+			key := slashKey(it)
+			nameTarget := "/" + key
+			best := 0.0
+			matched := false
+			if sc, ok := fuzzyMatchScore(q, nameTarget); ok {
+				best = sc
+				matched = true
+				if strings.HasPrefix(nameTarget, "/"+q) {
+					best *= 2.0
+				}
+			}
+			if sc, ok := fuzzyMatchScore(q, it.Description); ok {
+				if !matched || sc > best {
+					best = sc
+					matched = true
+				}
+			}
+			if matched {
+				scored = append(scored, scoredItem{item: it, score: best, key: key})
 			}
 		}
-		if len(prefixMatches) > 0 {
-			sort.SliceStable(prefixMatches, func(i, j int) bool {
-				ki, kj := slashKey(prefixMatches[i]), slashKey(prefixMatches[j])
-				if ki == kj {
-					return prefixMatches[i].Value < prefixMatches[j].Value
+		if len(scored) > 0 {
+			sort.SliceStable(scored, func(i, j int) bool {
+				if scored[i].score != scored[j].score {
+					return scored[i].score > scored[j].score
 				}
-				return ki < kj
+				return scored[i].key < scored[j].key
 			})
-			return prefixMatches
+			if len(scored) > 10 {
+				scored = scored[:10]
+			}
+			res := make([]sdk.AutocompleteItem, len(scored))
+			for i, s := range scored {
+				res[i] = s.item
+			}
+			return res
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -994,6 +1117,8 @@ func alphabeticalSlashAutocompleteFactory(_ sdk.Context, prev *sdk.AutocompleteP
 	if prev == nil {
 		return nil, nil
 	}
+	var cachedMu sync.Mutex
+	var cachedAll []sdk.AutocompleteItem
 	return &sdk.AutocompleteProvider{
 		TriggerCharacters:           prev.TriggerCharacters,
 		ApplyCompletion:             prev.ApplyCompletion,
@@ -1002,19 +1127,74 @@ func alphabeticalSlashAutocompleteFactory(_ sdk.Context, prev *sdk.AutocompleteP
 			if prev.GetSuggestions == nil {
 				return nil, nil
 			}
-			sugg, err := prev.GetSuggestions(ctx, lines, cursorLine, cursorCol, force)
-			if err != nil || sugg == nil {
-				return sugg, err
-			}
 			if q, ok := extractSlashCommandQuery(lines, cursorLine, cursorCol); ok {
-				sugg = &sdk.AutocompleteSuggestions{
-					Prefix: sugg.Prefix,
-					Items:  rankSlashAutocompleteItems(sugg.Items, q),
+				trimmed := strings.TrimPrefix(strings.TrimSpace(q), "/")
+				sugg, err := prev.GetSuggestions(ctx, lines, cursorLine, cursorCol, force)
+				if err != nil {
+					return sugg, err
 				}
+				var pool []sdk.AutocompleteItem
+				if trimmed == "" {
+					if sugg != nil {
+						pool = sugg.Items
+						cachedMu.Lock()
+						cachedAll = append([]sdk.AutocompleteItem(nil), sugg.Items...)
+						cachedMu.Unlock()
+					}
+				} else {
+					cachedMu.Lock()
+					pool = append([]sdk.AutocompleteItem(nil), cachedAll...)
+					cachedMu.Unlock()
+					if len(pool) == 0 {
+						// Cold query (user typed `/th` before bare `/`): fetch full list via bare `/`.
+						if fullSugg, ferr := prev.GetSuggestions(ctx, []string{"/"}, 0, 1, force); ferr == nil && fullSugg != nil && len(fullSugg.Items) > 0 {
+							pool = fullSugg.Items
+							cachedMu.Lock()
+							cachedAll = append([]sdk.AutocompleteItem(nil), fullSugg.Items...)
+							cachedMu.Unlock()
+						} else if sugg != nil {
+							pool = sugg.Items
+						}
+					}
+				}
+				if len(pool) == 0 {
+					return sugg, nil
+				}
+				prefix := q
+				if sugg != nil && sugg.Prefix != "" {
+					prefix = sugg.Prefix
+				}
+				inSession := isActiveSessionContext(ctx)
+				ranked := rankSlashAutocompleteItemsForRoute(pool, q, inSession)
+				if len(ranked) == 0 {
+					return nil, nil
+				}
+				return &sdk.AutocompleteSuggestions{
+					Prefix: prefix,
+					Items:  ranked,
+				}, nil
 			}
-			return sugg, nil
+			return prev.GetSuggestions(ctx, lines, cursorLine, cursorCol, force)
 		},
 	}, nil
+}
+
+func isActiveSessionContext(ctx sdk.Context) (active bool) {
+	defer func() {
+		if recover() != nil {
+			active = false
+		}
+	}()
+	branch, err := ctx.GetBranch()
+	if err != nil {
+		return false
+	}
+	for _, entry := range branch {
+		if entry.Type == "message" && (entry.Role == "user" || entry.Role == "assistant") {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *runtimeState) getSpeed() string {

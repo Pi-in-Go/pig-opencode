@@ -11,20 +11,20 @@
 
                                   Search themes                                    esc
 
-                                  modus
+                                  material
+                                  matrix
+                                  mercury
                                   monokai
                                   nightowl
                                   nord
-                                  oc-2
                                   one-dark
-                                  onedarkpro
                               ┃ ▪ opencode
-                                  orng
-                                  osaka-jade
-                                  oxocarbon
-                                  palenight
-                                  poimandres
-                                  rosepine
+                       ┃          opencode-classic
+                       ┃  Ask     orng
+                       ┃          osaka-jade
+                       ┃  Buil    palenight
+                       ╹▀▀▀▀▀▀    rosepine                                                ▀▀▀▀▀▀▀▀
+                       /…/p…/t    solarized                                               commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                           pig-opencode v0.2.0 (v2.4.4)
+  ⊙ 0 MCP /mcps                                                                                                  0.2.0
 

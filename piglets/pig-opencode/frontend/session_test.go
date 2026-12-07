@@ -523,8 +523,8 @@ func TestSessionBtwModalDiffViewerDrawerAndSidebar(t *testing.T) {
 	_ = s.paintLocked()
 	s.mu.Unlock()
 	diffPlain := stripANSI(out.String())
-	if !strings.Contains(diffPlain, "Diffs") || !strings.Contains(diffPlain, "notes.txt") {
-		t.Fatalf("expected DiffViewer with notes.txt, got:\n%s", diffPlain)
+	if !strings.Contains(diffPlain, "All · Base not reported") || !strings.Contains(diffPlain, "notes.txt") || !strings.Contains(diffPlain, "focus prompt") {
+		t.Fatalf("expected docked DiffViewer with notes.txt, got:\n%s", diffPlain)
 	}
 
 	s.mu.Lock()
@@ -534,7 +534,20 @@ func TestSessionBtwModalDiffViewerDrawerAndSidebar(t *testing.T) {
 	_ = s.paintLocked()
 	s.mu.Unlock()
 	drawerPlain := stripANSI(out.String())
-	if !strings.Contains(drawerPlain, "Subagents") || !strings.Contains(drawerPlain, "Shell") || !strings.Contains(drawerPlain, "Scripts") {
-		t.Fatalf("expected ComposerDrawer tabs, got:\n%s", drawerPlain)
+	if !strings.Contains(drawerPlain, "Subagents") || !strings.Contains(drawerPlain, "Shell") || !strings.Contains(drawerPlain, "Terminals") ||
+		!strings.Contains(drawerPlain, "No active subagents") || !strings.Contains(drawerPlain, "show inactive ctrl+a") {
+		t.Fatalf("expected ComposerDrawer tabs and hints, got:\n%s", drawerPlain)
+	}
+}
+
+func TestTruncateFilePathMatchesUpstream(t *testing.T) {
+	got := truncateFilePath("/private/tmp/fleet-parity/pig-opencode/work", 40)
+	want := "/…/p…/tmp/fleet-parity/pig-opencode/work"
+	if got != want {
+		t.Fatalf("truncateFilePath = %q, want %q", got, want)
+	}
+	got2 := truncateFilePath("/private/tmp/fleet-parity/pig-opencode/cap-OcSession2/work", 27)
+	if !strings.HasPrefix(got2, "/…/") || !strings.HasSuffix(got2, "/cap-OcSession2/work") {
+		t.Fatalf("unexpected compact path: %q", got2)
 	}
 }

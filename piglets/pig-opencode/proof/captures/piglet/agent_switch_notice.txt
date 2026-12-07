@@ -1,4 +1,4 @@
-   Exact Reply Request          +
+   Exact Response Request          +
                                                                         ┃ Switched to plan mode (read-only)          ┃
   ┃
   ┃  Reply with exactly: SWITCH_OK
@@ -6,7 +6,7 @@
 
      SWITCH_OK
 
-     Plan · gpt-6.1-sol · 1.8s · 3.9 tok/s
+     Plan · gpt-6.1-sol · 3.0s · 2.3 tok/s
 
   ┃ ℹ Switched to plan mode (read-only)
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Plan · gpt-6.1-sol · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
 

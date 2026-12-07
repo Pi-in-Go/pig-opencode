@@ -1,4 +1,4 @@
-   Exact Response Request          +
+   Exact Timeline Confirmation          +
 
   ┃
   ┃  Reply with exactly: TIMELINE_OK
@@ -6,12 +6,12 @@
 
      TIMELINE_OK
 
-     Build · gpt-6.1-sol · 1.8s · 4.6 tok/s
+     Build · gpt-6.1-sol · 4.5s · 1.8 tok/s
 
 
                     Search timeline                                                              esc
 
-                ┃   Reply with exactly: TIMELINE_OK                                          7:05 PM
+                ┃   Reply with exactly: TIMELINE_OK                                          8:07 PM
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · gpt-6.1-sol · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
 

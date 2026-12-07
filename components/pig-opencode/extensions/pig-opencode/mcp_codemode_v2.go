@@ -5,6 +5,8 @@ import (
 	"net/url"
 	"sort"
 	"strings"
+
+	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
 // MCPTargetResult is the validated target from McpTarget.parse
@@ -276,4 +278,47 @@ func jsonSchemaToTSType(schema map[string]any) string {
 	default:
 		return "unknown"
 	}
+}
+
+// buildMCPInstructionsPrompt collects server instructions from configured/registered
+// MCP servers and renders them via FormatMCPInstructionsXML for before_agent_start.
+func (s *runtimeState) buildMCPInstructionsPrompt(ctx sdk.Context, cfg *OpenCodeConfig) string {
+	servers := make(map[string]string)
+	if cfg != nil {
+		for name, entry := range cfg.MCP {
+			if entry.Enabled != nil && !*entry.Enabled {
+				continue
+			}
+			if entry.Disabled {
+				continue
+			}
+			if entry.URL != "" {
+				servers[name] = fmt.Sprintf("MCP remote server (%s)", entry.URL)
+			} else if len(entry.Command) > 0 {
+				servers[name] = fmt.Sprintf("MCP local server (%s)", strings.Join(entry.Command, " "))
+			}
+		}
+	}
+	if reg, err := safeGetMcpServers(ctx); err == nil {
+		for _, srv := range reg {
+			if _, exists := servers[srv.Name]; !exists && srv.Name != "" {
+				servers[srv.Name] = fmt.Sprintf("Registered MCP server %q", srv.Name)
+			}
+		}
+	}
+	if len(servers) == 0 {
+		return ""
+	}
+	codeMode := cfg == nil || cfg.FeatureEnabled("full_codemode") || len(servers) > 0
+	return FormatMCPInstructionsXML(servers, codeMode)
+}
+
+// buildCodeModeSummaryPrompt summarizes the active Code Mode tool catalog
+// (including any connected MCP tools) using SummarizeCodeModeCatalog.
+func (s *runtimeState) buildCodeModeSummaryPrompt(ctx sdk.Context, cfg *OpenCodeConfig) string {
+	catalog, _ := s.buildCodeModeCatalog(ctx)
+	if len(catalog) == 0 {
+		return ""
+	}
+	return SummarizeCodeModeCatalog(catalog, 2000)
 }

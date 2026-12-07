@@ -1,3 +1,5 @@
+/connect
+Anthropic
 
 
 
@@ -9,22 +11,6 @@
 
 
 
-                                  Connect Anthropic                                esc
-
-                                  Search
-
-                              ┃   Sign in with browser Authenticate via OAuth
-                                  API key Enter an API key
-
-
-                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
-
-                       ┃
-                       ┃  Ask anything… "Fix a TODO in the codebase"
-                       ┃
-                       ┃  Build · gpt-6.1-sol · medium
-                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       …vate/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -36,5 +22,19 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                           pig-opencode v0.2.0 (v2.4.4)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 

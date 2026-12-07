@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                           pig-opencode v0.2.0 (v2.4.4)
+  ⊙ 0 MCP /mcps                                                                                                  0.2.0
 

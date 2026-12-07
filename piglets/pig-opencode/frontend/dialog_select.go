@@ -1130,6 +1130,7 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 	}
 	if len(leftHints) > 0 || len(rightHints) > 0 {
 		out = append(out, s.dialogRow("", inset, innerW))
+		out = append(out, s.dialogRow("", inset, innerW))
 		sep := bgHex(bg) + "   " + ansiReset
 		leftStr := strings.Join(leftHints, sep)
 		rightStr := strings.Join(rightHints, sep)

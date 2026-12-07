@@ -13,11 +13,10 @@ import (
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
-// OpenCodeThemes lists all upstream OpenCode v2.4.4 themes in alphabetical order
-// so the themes picker scrolls to the active theme (`opencode`) in the middle of the list.
+// OpenCodeThemes lists all 35 upstream OpenCode v2.4.3 built-in themes in alphabetical order
+// (matching frontend builtinThemePairs + system) so the themes picker scrolls to the active
+// theme (`opencode`) in the exact same position as upstream.
 var OpenCodeThemes = []string{
-	"alabaster",
-	"amoled",
 	"aura",
 	"ayu",
 	"carbonfox",
@@ -26,11 +25,7 @@ var OpenCodeThemes = []string{
 	"catppuccin-macchiato",
 	"cobalt2",
 	"cursor",
-	"cyberdream",
 	"dracula",
-	"dune",
-	"eink",
-	"espresso",
 	"everforest",
 	"flexoki",
 	"github",
@@ -40,29 +35,22 @@ var OpenCodeThemes = []string{
 	"material",
 	"matrix",
 	"mercury",
-	"modus",
 	"monokai",
 	"nightowl",
 	"nord",
-	"oc-2",
 	"one-dark",
-	"onedarkpro",
 	"opencode",
+	"opencode-classic",
 	"orng",
 	"osaka-jade",
-	"oxocarbon",
 	"palenight",
-	"poimandres",
 	"rosepine",
-	"sakura",
-	"shadesofpurple",
 	"solarized",
 	"synthwave84",
+	"system",
 	"tokyonight",
 	"vercel",
 	"vesper",
-	"vscode",
-	"witchhazel",
 	"zenburn",
 }
 
@@ -582,6 +570,13 @@ func (s *runtimeState) cmdStatus(ctx sdk.Context) error {
 	}
 	fmt.Fprintf(&b, "  Todos:    %d\n", len(todos))
 	fmt.Fprintf(&b, "  Modified: %d file(s)\n", len(modified))
+	if vcs := DetectVCSInfo(s.effectiveCwd(ctx)); vcs != nil {
+		state := "clean"
+		if vcs.Dirty {
+			state = fmt.Sprintf("%d changed", len(vcs.Changed))
+		}
+		fmt.Fprintf(&b, "  VCS:      %s (%s, %s)\n", vcs.Kind, vcs.Branch, state)
+	}
 	if len(cfg.Warnings) > 0 {
 		fmt.Fprintf(&b, "  Warnings: %d\n", len(cfg.Warnings))
 		for _, w := range cfg.Warnings {
@@ -1027,7 +1022,19 @@ func (s *runtimeState) cmdCopy(ctx sdk.Context) error {
 
 func (s *runtimeState) cmdExport(ctx sdk.Context, args string) error {
 	cwd := s.effectiveCwd(ctx)
-	outPath := strings.TrimSpace(args)
+	quiet := false
+	rawArgs := strings.TrimSpace(args)
+	if strings.HasPrefix(rawArgs, "--quiet") {
+		rest := strings.TrimPrefix(rawArgs, "--quiet")
+		if rest == "" || strings.HasPrefix(rest, " ") || strings.HasPrefix(rest, "\t") {
+			quiet = true
+			rawArgs = strings.TrimSpace(rest)
+		}
+	} else if strings.HasSuffix(rawArgs, " --quiet") {
+		quiet = true
+		rawArgs = strings.TrimSpace(strings.TrimSuffix(rawArgs, " --quiet"))
+	}
+	outPath := rawArgs
 	sessionName := ctx.SessionName()
 	if sessionName == "" {
 		sessionName = time.Now().Format("20060102-150405")
@@ -1111,7 +1118,9 @@ func (s *runtimeState) cmdExport(ctx sdk.Context, args string) error {
 		return nil
 	}
 	_ = ctx.CopyToClipboard(outPath)
-	ctx.Notify(fmt.Sprintf("Exported session transcript to %s", outPath), "info")
+	if !quiet {
+		ctx.Notify(fmt.Sprintf("Exported session transcript to %s", outPath), "info")
+	}
 	return nil
 }
 
@@ -1119,10 +1128,29 @@ func (s *runtimeState) cmdDiff(ctx sdk.Context) error {
 	cwd := s.effectiveCwd(ctx)
 	gitCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
+	if vcs := DetectVCSInfo(cwd); vcs != nil && vcs.Kind == "hg" {
+		hgCmd := exec.CommandContext(gitCtx, "hg", "-R", vcs.Root, "diff")
+		hgOut, hgErr := hgCmd.CombinedOutput()
+		if hgErr != nil {
+			ctx.Notify(fmt.Sprintf("hg diff failed: %v", hgErr), "warning")
+			return nil
+		}
+		diffText := strings.TrimSpace(string(hgOut))
+		if diffText == "" {
+			ctx.Notify("No uncommitted changes.", "info")
+			return nil
+		}
+		const maxDiffDisplay = 16 * 1024
+		if len(diffText) > maxDiffDisplay {
+			diffText = diffText[:maxDiffDisplay] + "\n... (diff truncated)"
+		}
+		ctx.Notify(diffText, "info")
+		return nil
+	}
 	checkCmd := exec.CommandContext(gitCtx, "git", "--no-optional-locks", "rev-parse", "--is-inside-work-tree")
 	checkCmd.Dir = cwd
 	if checkOut, checkErr := checkCmd.CombinedOutput(); checkErr != nil || strings.TrimSpace(string(checkOut)) != "true" {
-		ctx.Notify("Not a git repository.", "info")
+		ctx.Notify("Not a git or hg repository.", "info")
 		return nil
 	}
 	statCmd := exec.CommandContext(gitCtx, "git", "--no-optional-locks", "diff", "--stat")

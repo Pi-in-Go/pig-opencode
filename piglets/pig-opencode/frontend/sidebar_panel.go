@@ -70,7 +70,7 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 	bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("$%.2f spent", cost)+ansiReset))
 	bodyLines = append(bodyLines, row(""))
 
-	// Todo section (collapsible when > 2 items, hidden when empty in upstream, but keep heading if non-empty).
+	// Todo section (collapsible when > 2 items, hidden when empty per OpenCode sidebar/todo.tsx).
 	if len(st.todos) > 0 {
 		if !aux.sidebarTodoInit {
 			aux.sidebarTodoOpen = len(st.todos) <= 2
@@ -96,12 +96,7 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 			}
 		}
 		bodyLines = append(bodyLines, row(""))
-	} else {
-		bodyLines = append(bodyLines, heading("Todo"))
-		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+"No todos"+ansiReset))
-		bodyLines = append(bodyLines, row(""))
 	}
-
 	// Modified Files
 	bodyLines = append(bodyLines, heading("Modified Files"))
 	if len(st.modified) == 0 {
@@ -113,7 +108,7 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 	}
 	bodyLines = append(bodyLines, row(""))
 
-	// MCP section (collapsible when > 2 servers).
+	// MCP section (collapsible when > 2 servers, per-server status rows matching OpenCode sidebar/mcp.tsx).
 	mcpServers := parseMcpSidebarServers(st.mcp)
 	if len(mcpServers) > 2 {
 		if !aux.sidebarMcpInit {
@@ -131,18 +126,18 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 		bodyLines = append(bodyLines, row(hdr))
 		if aux.sidebarMcpOpen {
 			for _, srv := range mcpServers {
-				bodyLines = append(bodyLines, row(fgHex(s.theme.Success)+bgHex(bg)+"● "+fgHex(s.theme.Text)+clipPlainToWidth(srv, innerW-2)+ansiReset))
+				bodyLines = append(bodyLines, row(renderMcpSidebarRow(s.theme, bg, srv, innerW)))
 			}
 		}
-	} else {
+	} else if len(mcpServers) > 0 {
 		bodyLines = append(bodyLines, heading("MCP"))
-		mcpText := "0 connected"
-		if st.mcp != "" {
-			mcpText = st.mcp
+		for _, srv := range mcpServers {
+			bodyLines = append(bodyLines, row(renderMcpSidebarRow(s.theme, bg, srv, innerW)))
 		}
-		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+clipPlainToWidth(mcpText, innerW)+ansiReset))
+	} else if st.mcp != "" {
+		bodyLines = append(bodyLines, heading("MCP"))
+		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+clipPlainToWidth(st.mcp, innerW)+ansiReset))
 	}
-
 	// Footer section (`sidebar.footer`: onboarding card if no provider & height >= 22, cwd:branch, version).
 	var footerLines []string
 	if hasFooter && footer.Provider == "" && !aux.onboardingDism && height >= 22 {
@@ -153,13 +148,12 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 		)
 	}
 	if hasFooter && footer.Cwd != "" {
-		loc := footer.Cwd
+		loc := abbreviateHomePath(footer.Cwd)
 		if footer.GitBranch != "" {
 			loc += ":" + footer.GitBranch
 		}
-		footerLines = append(footerLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+clipPlainToWidth(loc, innerW)+ansiReset))
+		footerLines = append(footerLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+truncateFilePath(loc, innerW)+ansiReset))
 	}
-	footerLines = append(footerLines, row(fgHex(s.theme.Success)+bgHex(bg)+"• "+fgHex(s.theme.TextMuted)+clipPlainToWidth(appDisplayVersion, innerW-2)+ansiReset))
 	footerLines = append(footerLines, row(""))
 
 	// Compute vertical scroll window for bodyLines.
@@ -265,6 +259,47 @@ func parseMcpSidebarServers(mcp string) []string {
 		return out
 	}
 	return nil
+}
+
+func renderMcpSidebarRow(theme ThemePalette, bg, srv string, width int) string {
+	name := srv
+	statusLabel := "Connected"
+	dotColor := theme.Success
+	statusColor := theme.TextMuted
+	if idx := strings.IndexByte(srv, ':'); idx > 0 {
+		name = strings.TrimSpace(srv[:idx])
+		rawSt := strings.ToLower(strings.TrimSpace(srv[idx+1:]))
+		switch rawSt {
+		case "failed", "error":
+			statusLabel = "Error"
+			dotColor = theme.Error
+			statusColor = theme.Error
+		case "pending", "connecting":
+			statusLabel = "Connecting"
+			dotColor = theme.TextMuted
+		case "disabled":
+			statusLabel = "Disabled"
+			dotColor = theme.TextMuted
+		case "needs_auth", "auth":
+			statusLabel = "Sign in"
+			dotColor = theme.Warning
+		}
+	}
+	left := fgHex(dotColor) + bgHex(bg) + "• " + ansiBold + fgHex(theme.Text) + name + ansiReset
+	right := fgHex(statusColor) + bgHex(bg) + statusLabel + ansiReset
+	gap := width - visibleWidth(left) - visibleWidth(right)
+	if gap < 1 {
+		maxName := width - 2 - visibleWidth(statusLabel) - 1
+		if maxName < 3 {
+			return clipANSI(left, width)
+		}
+		left = fgHex(dotColor) + bgHex(bg) + "• " + ansiBold + fgHex(theme.Text) + clipPlainToWidth(name, maxName) + ansiReset
+		gap = width - visibleWidth(left) - visibleWidth(right)
+		if gap < 1 {
+			gap = 1
+		}
+	}
+	return left + bgHex(bg) + strings.Repeat(" ", gap) + right
 }
 
 // ScrollSidebarLocked adjusts the independent sidebar scroll offset.

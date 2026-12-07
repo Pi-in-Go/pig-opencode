@@ -24,7 +24,8 @@
                        ┃          gpt-6.2-sol
                        ┃  Buil    grok-4.5
                        ╹▀▀▀▀▀▀    grok-4.6                                                ▀▀▀▀▀▀▀▀
-                       …vate/t    grok-4.7                                                commands
+                       /…/p…/t    grok-4.7                                                commands
+
 
                                   connect provider ctrl+a              favorite ctrl+f
 
@@ -35,6 +36,5 @@
 
 
 
-
-  ⊙ 0 MCP /mcps                                                                           pig-opencode v0.2.0 (v2.4.4)
+  ⊙ 0 MCP /mcps                                                                                                  0.2.0
 

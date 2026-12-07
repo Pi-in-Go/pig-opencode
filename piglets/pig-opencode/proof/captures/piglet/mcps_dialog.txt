@@ -13,9 +13,9 @@
 
                                   No MCP servers configured
 
+
                                                                          connect space
 
-                                █▀▀▀ ▀▀▀ ▀▀▀▀   ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
 
                                  PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
 
@@ -24,7 +24,7 @@
                        ┃
                        ┃  Build · gpt-6.1-sol · medium
                        ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-                       …vate/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
+                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -36,5 +36,5 @@
 
 
 
-  ⊙ 0 MCP /mcps                                                                           pig-opencode v0.2.0 (v2.4.4)
+  ⊙ 0 MCP /mcps                                                                                                  0.2.0
 

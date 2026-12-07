@@ -65,6 +65,12 @@ func (s *runtimeState) registerV2Commands(ext *sdk.Extension) {
 		return nil
 	})
 	ext.Command("queue", "Manage queued prompts (list | steer <idx> | drop <idx> | clear)", s.cmdQueue)
+	ext.Command("automation", "create an automation, or list, pause, resume and delete this project's automations", s.cmdAutomation)
+	ext.Command("pair", "Pair device", s.cmdPair)
+	ext.Command("web", "Pair device", s.cmdPair)
+	ext.Command("restart", "Restart service", s.cmdRestart)
+	ext.Command("update", "Update OpenCode", s.cmdUpdate)
+	ext.Command("shell", "Configure global default shell (PatchGlobalShell)", s.cmdShell)
 }
 
 func (s *runtimeState) cmdBtw(ctx sdk.Context, args string) error {
@@ -309,6 +315,16 @@ func (s *runtimeState) cmdRename(ctx sdk.Context, args string) error {
 }
 
 func (s *runtimeState) cmdSpeed(ctx sdk.Context, args string) error {
+	if cfg := s.getConfig(); cfg != nil && !cfg.FeatureEnabled("model_speeds") {
+		// Still allow explicit speed toggle when user explicitly passes an argument or flag is on;
+		// if explicitly disabled via experimental.model_speeds: false, report it.
+		if v, exists := cfg.Experimental["model_speeds"]; exists {
+			if b, ok := v.(bool); ok && !b {
+				safeNotify(ctx, "Model speed switching is disabled (experimental.model_speeds=false).", "warning")
+				return nil
+			}
+		}
+	}
 	target := strings.ToLower(strings.TrimSpace(args))
 	if target == "" {
 		if s.getSpeed() == "fast" {

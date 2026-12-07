@@ -88,7 +88,7 @@ func TestSplashLogoAndBuildPromptBox(t *testing.T) {
 		t.Fatalf("expected open code block logo in splash output, got:\n%s", plain)
 	}
 	// Verify Build prompt box (no brackets), left bar, bottom lip, and footer.
-	if !strings.Contains(plain, "Build · claude-sonnet-4 anthropic") {
+	if !strings.Contains(plain, "Build · claude-sonnet-4 Anthropic") {
 		t.Fatalf("expected Build metadata row in prompt box, got:\n%s", plain)
 	}
 	if strings.Contains(plain, "[Build]") {
@@ -438,7 +438,7 @@ func TestCommandPaletteModalAndExecution(t *testing.T) {
 		t.Fatalf("expected Search commands modal rendered after Ctrl+P")
 	}
 
-	// Type "status" to filter and press Enter -> dispatches /status.
+	// Type "status" to filter and press Enter -> opens native DialogStatus modal.
 	for _, ch := range "status" {
 		if !s.HandleInput(string(ch)) {
 			t.Fatalf("expected palette to consume %q", string(ch))
@@ -447,11 +447,11 @@ func TestCommandPaletteModalAndExecution(t *testing.T) {
 	if !s.HandleInput("\r") {
 		t.Fatalf("expected Enter in palette to be handled")
 	}
-	if len(sent) != 1 || sent[0] != "/status" {
-		t.Fatalf("expected /status dispatched, got %v", sent)
+	if top := s.(*session).dialogs.Active(); top == nil || top.ID != "dialog-status" {
+		t.Fatalf("expected dialog-status modal open after selecting Status, got %+v (sent=%v)", top, sent)
 	}
-
-	// Re-open with CSI-u Ctrl+P and close with Esc.
+	// Dismiss DialogStatus before testing CSI-u Ctrl+P.
+	s.HandleInput("\x1b")
 	if !s.HandleInput("\x1b[112;5u") {
 		t.Fatalf("expected CSI-u Ctrl+P to open palette")
 	}
@@ -691,7 +691,7 @@ func TestSidebarCleanParsingNoRawJSONLeak(t *testing.T) {
 		t.Fatalf("Apply failed: %v", err)
 	}
 	plain := stripANSI(out.String())
-	for _, want := range []string{"[✓] Ship v2.4.3", "[ ] Tag release", "frontend.go", "render.go", "2 configured (github, linear)"} {
+	for _, want := range []string{"[✓] Ship v2.4.3", "[ ] Tag release", "frontend.go", "render.go", "github", "linear", "Connected"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected %q in sidebar, got:\n%s", want, plain)
 		}
@@ -827,7 +827,7 @@ func TestPromptBoxGeometryAndPadding(t *testing.T) {
 	if strings.TrimSpace(strings.ReplaceAll(barRows[2], "┃", "")) != "" {
 		t.Fatalf("expected blank separator row before metadata, got %q", barRows[2])
 	}
-	if !strings.Contains(barRows[3], "Build · claude-sonnet-4 anthropic · medium") {
+	if !strings.Contains(barRows[3], "Build · claude-sonnet-4 Anthropic · medium") {
 		t.Fatalf("expected metadata row without brackets, got %q", barRows[3])
 	}
 	// Max width on splash is 75 (1 `╹` + 74 `▀`).

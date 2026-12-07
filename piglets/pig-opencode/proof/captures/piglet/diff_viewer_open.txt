@@ -1,40 +1,40 @@
-  Diffs · Uncommitted · 0/1 reviewed · unified                                                       ? help  esc close
-────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- Files (0/1)                │    notes.txt
- M notes.txt                │┃   1   alpha
-                            │┃   2 - beta
-                            │┃   2 + BETA_DIFF
-                            │┃   3   gamma
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-                            │
-  b tree  v view  s single  d source  m reviewed  n/p file
+   Replace beta in notes          +
+
+  ┃                                                           All · Base not reported                               0/1
+  ┃  Edit notes.txt to replace beta with BETA_DIFF and
+  ┃  confirm.                                                 notes.txt                                           +1 -1
+  ┃                                                             1   alpha
+                                                                2 - beta
+     + 1 edit, 1 read                                           2 + BETA_DIFF
+                                                                3   gamma
+     Updated notes.txt: replaced beta with
+     BETA_DIFF.
+
+     Build · gpt-6.1-sol · 2.9s · 6.5 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Ask anything… "Fix a TODO in the codebase"
+  ┃
+  ┃  Build · gpt-6.1-sol · medium
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /…/fleet-…/pig-opencode/work  3.7K (0%)  ctrl+p commands    ctrl+x ← focus prompt                           ? see all
+

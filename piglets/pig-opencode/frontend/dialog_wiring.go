@@ -33,6 +33,26 @@ func (s *session) maybeInterceptSlashCommandLocked(rawText string) (handled bool
 	case "/help":
 		s.helpOpen = true
 		return true, ""
+	case "/themes", "/theme":
+		if arg == "" {
+			s.OpenThemeListDialog(s.ensureDialogsLocked(), nil)
+			return true, ""
+		}
+	case "/agents", "/agent":
+		if arg == "" {
+			s.openAgentDialogLocked()
+			return true, ""
+		}
+	case "/debug":
+		if arg == "" {
+			s.openDebugDialogLocked()
+			return true, ""
+		}
+	case "/status":
+		if arg == "" {
+			s.openStatusDialogLocked()
+			return true, ""
+		}
 	case "/mcps", "/mcp":
 		if arg == "" {
 			s.openMCPDialogLocked()
@@ -293,7 +313,80 @@ func (s *session) buildIntegrationItemsFromSelectorLocked(sel fe.Selector) []Int
 	return buildDefaultIntegrations(connectedMap)
 }
 
-func buildDefaultIntegrations(connected map[string]int) []IntegrationItem {
+// serviceCatalogEntry is a provider entry from models.dev / opencode:services.
+type serviceCatalogEntry struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// loadModelsDevServicesLocked reads the models.dev provider directory from the
+// extension-published `opencode:services=[...]` status first, then falls back to
+// `$XDG_CACHE_HOME/opencode/models.json` (or `~/.cache/opencode/models.json`).
+func (s *session) loadModelsDevServicesLocked() []serviceCatalogEntry {
+	// 1. Extension status `opencode:services=[{"id":"...","name":"..."},...]`
+	if footer, ok := s.findFooterLocked(); ok {
+		for _, raw := range footer.ExtensionStatuses {
+			line := strings.TrimSpace(stripANSI(raw))
+			if strings.HasPrefix(strings.ToLower(line), "opencode:services=") {
+				payload := strings.TrimSpace(line[len("opencode:services="):])
+				var entries []serviceCatalogEntry
+				if json.Unmarshal([]byte(payload), &entries) == nil && len(entries) > 0 {
+					return entries
+				}
+			}
+		}
+	}
+	// 2. Upstream models.dev cache file: $XDG_CACHE_HOME/opencode/models.json or ~/.cache/opencode/models.json
+	cacheBase := ""
+	if s.env.Getenv != nil {
+		cacheBase = strings.TrimSpace(s.env.Getenv("XDG_CACHE_HOME"))
+	}
+	if cacheBase == "" {
+		home := ""
+		if s.env.Getenv != nil {
+			home = strings.TrimSpace(s.env.Getenv("HOME"))
+		}
+		if home == "" {
+			home, _ = os.UserHomeDir()
+		}
+		if home != "" {
+			cacheBase = filepath.Join(home, ".cache")
+		}
+	}
+	if cacheBase != "" {
+		raw, err := os.ReadFile(filepath.Join(cacheBase, "opencode", "models.json"))
+		if err == nil && len(raw) > 0 {
+			var doc map[string]struct {
+				ID   string `json:"id"`
+				Name string `json:"name"`
+			}
+			if json.Unmarshal(raw, &doc) == nil && len(doc) > 0 {
+				out := make([]serviceCatalogEntry, 0, len(doc))
+				for k, v := range doc {
+					id := v.ID
+					if id == "" {
+						id = k
+					}
+					if id == "azure-cognitive-services" || id == "google-vertex-anthropic" {
+						continue
+					}
+					name := strings.TrimSpace(v.Name)
+					if name == "" {
+						name = id
+					}
+					out = append(out, serviceCatalogEntry{ID: id, Name: name})
+				}
+				sort.Slice(out, func(i, j int) bool {
+					return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name)
+				})
+				return out
+			}
+		}
+	}
+	return nil
+}
+
+func buildDefaultIntegrations(connected map[string]int, extraServices ...serviceCatalogEntry) []IntegrationItem {
 	popular := []struct {
 		id   string
 		name string
@@ -306,20 +399,42 @@ func buildDefaultIntegrations(connected map[string]int) []IntegrationItem {
 		{"github-copilot", "GitHub Copilot", 5},
 		{"google", "Google", 6},
 	}
-	services := []struct {
+	var services []struct {
 		id   string
 		name string
-	}{
-		{"amazon-bedrock", "Amazon Bedrock"},
-		{"azure", "Azure OpenAI"},
-		{"cerebras", "Cerebras"},
-		{"deepseek", "DeepSeek"},
-		{"fireworks", "Fireworks AI"},
-		{"google-vertex", "Google Vertex"},
-		{"groq", "Groq"},
-		{"mistral", "Mistral"},
-		{"ollama", "Ollama"},
-		{"togetherai", "Together AI"},
+	}
+	if len(extraServices) > 0 {
+		services = make([]struct {
+			id   string
+			name string
+		}, 0, len(extraServices))
+		for _, e := range extraServices {
+			services = append(services, struct {
+				id   string
+				name string
+			}{id: e.ID, name: e.Name})
+		}
+	} else {
+		services = []struct {
+			id   string
+			name string
+		}{
+			{"302ai", "302.AI"},
+			{"50x", "50X"},
+			{"abacus", "Abacus"},
+			{"abliteratedllm", "AbliteratedLLM"},
+			{"abliteration-ai", "abliteration.ai"},
+			{"amazon-bedrock", "Amazon Bedrock"},
+			{"azure", "Azure OpenAI"},
+			{"cerebras", "Cerebras"},
+			{"deepseek", "DeepSeek"},
+			{"fireworks", "Fireworks AI"},
+			{"google-vertex", "Google Vertex"},
+			{"groq", "Groq"},
+			{"mistral", "Mistral"},
+			{"ollama", "Ollama"},
+			{"togetherai", "Together AI"},
+		}
 	}
 	seen := make(map[string]bool)
 	var items []IntegrationItem
@@ -721,7 +836,7 @@ func (s *session) openExportOptionsDialogLocked() {
 		})
 		return DialogActionResult{
 			Handled: true,
-			SendCmd: "/export " + outPath,
+			SendCmd: "/export --quiet " + outPath,
 		}
 	})
 }
@@ -736,7 +851,8 @@ func (s *session) openIntegrationsDialogLocked(autoIntegrationID string) {
 			connected[strings.ToLower(footer.Model[:idx])] = 1
 		}
 	}
-	integrations := buildDefaultIntegrations(connected)
+	catalog := s.loadModelsDevServicesLocked()
+	integrations := buildDefaultIntegrations(connected, catalog...)
 	st := OpenIntegrationDialog(
 		dm,
 		integrations,
@@ -754,7 +870,25 @@ func (s *session) openIntegrationsDialogLocked(autoIntegrationID string) {
 			}
 		},
 		nil,
-		nil,
+		func(integrationID, accountID string) DialogActionResult {
+			s.showConfirmDialogLocked(
+				"Disconnect "+humanizeProviderName(integrationID)+"?",
+				"Remove saved credentials for "+accountID+".",
+				"Disconnect",
+				func(_ *dialogManager) DialogActionResult {
+					return DialogActionResult{
+						Handled: true,
+						Close:   true,
+						SendCmd: "/logout " + integrationID,
+						Toast: &ToastItem{
+							Message: "Disconnected " + humanizeProviderName(integrationID),
+							Variant: ToastInfo,
+						},
+					}
+				},
+			)
+			return DialogActionResult{Handled: true}
+		},
 	)
 	if st != nil && autoIntegrationID == "" {
 		st.Cfg.Title = "Connect an integration"
@@ -900,5 +1034,123 @@ func (s *session) enqueueHostToastLocked(toast fe.Toast) {
 		Message:  msg,
 		Variant:  variant,
 		Duration: 5 * time.Second,
+	})
+}
+
+// openAgentDialogLocked opens upstream DialogAgent ("Select agent") with search-in-title,
+// current agent marker, and descriptions.
+func (s *session) openAgentDialogLocked() {
+	dm := s.ensureDialogsLocked()
+	cur := strings.ToLower(strings.TrimSpace(s.parseStatusesLocked().agent))
+	if cur == "" {
+		cur = "build"
+	}
+	opts := []DialogSelectOption{
+		{
+			Value:       "build",
+			Title:       "build",
+			Description: "Default agent with full tool access",
+			OnSelect: func(_ *dialogManager) DialogActionResult {
+				return DialogActionResult{Handled: true, Close: true, SendCmd: "/build"}
+			},
+		},
+		{
+			Value:       "plan",
+			Title:       "plan",
+			Description: "Read-only planning and analysis agent",
+			OnSelect: func(_ *dialogManager) DialogActionResult {
+				return DialogActionResult{Handled: true, Close: true, SendCmd: "/plan"}
+			},
+		},
+	}
+	dm.PushSelect(DialogSelectConfig{
+		ID:               "dialog-agent",
+		Title:            "Select agent",
+		Size:             DialogSizeMedium,
+		SearchInTitle:    true,
+		TitlePlaceholder: "Search agents",
+		Current:          cur,
+		Options:          opts,
+	})
+}
+
+// openDebugDialogLocked opens upstream DialogDebug ("Debug") with Version, Date, Terminal,
+// Session, and Model rows.
+func (s *session) openDebugDialogLocked() {
+	dm := s.ensureDialogsLocked()
+	footer, hasFooter := s.findFooterLocked()
+	model := "none"
+	sessName := "none"
+	if hasFooter {
+		if strings.TrimSpace(footer.Model) != "" {
+			model = strings.TrimSpace(footer.Model)
+		}
+		if strings.TrimSpace(footer.SessionName) != "" {
+			sessName = strings.TrimSpace(footer.SessionName)
+		}
+	}
+	term := ""
+	if s.env.Getenv != nil {
+		term = s.env.Getenv("TERM_PROGRAM")
+		if term == "" {
+			term = s.env.Getenv("TERM")
+		}
+	}
+	if term == "" {
+		term = "unknown"
+	}
+	lines := []string{
+		fmt.Sprintf("%-10s %s", "Version", "pig-opencode v0.2.0 (v2.4.4)"),
+		fmt.Sprintf("%-10s %s", "Date", time.Now().UTC().Format(time.RFC3339)),
+		fmt.Sprintf("%-10s %s", "Terminal", term),
+		fmt.Sprintf("%-10s %s", "Session", sessName),
+		fmt.Sprintf("%-10s %s", "Model", model),
+	}
+	dm.Push(&DialogEntry{
+		ID:   "dialog-debug",
+		Kind: DialogKindAlert,
+		Size: DialogSizeLarge,
+		Alert: &DialogAlertState{
+			Title:   "Debug",
+			Message: strings.Join(lines, "\n"),
+			OKLabel: "ok",
+		},
+	})
+}
+
+// openStatusDialogLocked opens upstream DialogStatus ("Status") showing MCP server count
+// and color-coded status bullets.
+func (s *session) openStatusDialogLocked() {
+	dm := s.ensureDialogsLocked()
+	servers := s.discoverMCPServersLocked()
+	opts := make([]DialogSelectOption, 0, len(servers))
+	for _, srv := range servers {
+		color := s.theme.TextMuted
+		switch srv.Status {
+		case "connected":
+			color = s.theme.Success
+		case "failed":
+			color = s.theme.Error
+		case "needs_auth":
+			color = s.theme.Warning
+		}
+		opts = append(opts, DialogSelectOption{
+			Value:       srv.Name,
+			Title:       srv.Name,
+			Gutter:      "●",
+			GutterColor: color,
+			Footer:      srv.Status,
+			FooterColor: color,
+			Detail:      srv.Error,
+		})
+	}
+	dm.PushSelect(DialogSelectConfig{
+		ID:           "dialog-status",
+		Title:        "Status",
+		Description:  fmt.Sprintf("%d MCP Servers", len(servers)),
+		Size:         DialogSizeMedium,
+		RenderFilter: new(false),
+		EmptyMessage: "No MCP servers configured",
+		Options:      opts,
 	})
 }

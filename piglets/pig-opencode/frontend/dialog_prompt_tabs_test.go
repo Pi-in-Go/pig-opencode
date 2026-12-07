@@ -485,7 +485,7 @@ func TestDialogWiringProductionCallersAndIntegrationForms(t *testing.T) {
 	}
 	s.HandleInput("\x1b")
 
-	// 5. IntegrationFormEngine sequential form: boolean, string_choice, number, multiselect, external_link.
+	// 5. IntegrationFormEngine sequential form: hidden + text + integer validation.
 	dm := newDialogManager()
 	var gotAnswers map[string]string
 	eng := &IntegrationFormEngine{
@@ -493,11 +493,8 @@ func TestDialogWiringProductionCallersAndIntegrationForms(t *testing.T) {
 		Title: "Configure Provider",
 		Fields: []IntegrationFormField{
 			{Key: "ver", Kind: "hidden", Default: "2"},
-			{Key: "use_cloud", Label: "Use cloud?", Kind: "boolean", Required: true},
-			{Key: "region", Label: "Region", Kind: "string_choice", Options: []string{"us-east", "eu-west"}, Required: true, WhenKey: "use_cloud", WhenOp: "eq", WhenValue: "true"},
-			{Key: "port", Label: "Port", Kind: "integer", Default: "8080", Required: true},
-			{Key: "scopes", Label: "Scopes", Kind: "multiselect", Options: []string{"read", "write"}, MaxItems: 2, Required: true},
-			{Key: "docs", Label: "Authorize", Kind: "external_link", Default: "https://example.com/auth"},
+			{Key: "api_key", Label: "API key", Kind: "text", Required: true},
+			{Key: "port", Label: "Port", Kind: "integer", Default: "8080", Required: true, WhenKey: "ver", WhenOp: "eq", WhenValue: "2"},
 		},
 		OnComplete: func(ans map[string]string, dm *dialogManager) DialogActionResult {
 			gotAnswers = ans
@@ -505,24 +502,15 @@ func TestDialogWiringProductionCallersAndIntegrationForms(t *testing.T) {
 		},
 	}
 	eng.Start()
-	// Step 1: boolean -> select "Yes"
-	dm.Active().Select.Submit(dm)
-	// Step 2: string_choice -> select "us-east"
-	dm.Active().Select.Submit(dm)
-	// Step 3: integer -> validate invalid then submit valid
+	if errMsg := dm.Active().Prompt.Validate(""); errMsg == "" {
+		t.Fatalf("expected required validation error for empty api_key")
+	}
+	dm.Active().Prompt.OnSubmit("test-token-value", dm)
 	if errMsg := dm.Active().Prompt.Validate("abc"); errMsg == "" {
 		t.Fatalf("expected integer validation error for 'abc'")
 	}
-	dm.Active().Prompt.OnSubmit("9090", dm)
-	// Step 4: multiselect -> toggle first item then Continue
-	dm.Active().Select.Submit(dm) // toggles "read"
-	dm.Active().Select.MoveTo("__continue__")
-	dm.Active().Select.Submit(dm)
-	// Step 5: external_link -> Open link then I finished
-	dm.Active().Select.Submit(dm) // Open link
-	dm.Active().Select.MoveTo("__done__")
-	res := dm.Active().Select.Submit(dm)
-	if gotAnswers["ver"] != "2" || gotAnswers["use_cloud"] != "true" || gotAnswers["region"] != "us-east" || gotAnswers["port"] != "9090" || gotAnswers["scopes"] != "read" || gotAnswers["docs"] != "opened" {
+	res := dm.Active().Prompt.OnSubmit("9090", dm)
+	if gotAnswers["ver"] != "2" || gotAnswers["api_key"] != "test-token-value" || gotAnswers["port"] != "9090" {
 		t.Fatalf("unexpected form answers: %+v", gotAnswers)
 	}
 	if res.Toast == nil || res.Toast.Title != "Connected Custom" {

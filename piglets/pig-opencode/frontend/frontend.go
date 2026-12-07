@@ -35,7 +35,7 @@ import (
 )
 
 const (
-	appDisplayVersion = "pig-opencode v0.2.0 (v2.4.4)"
+	appDisplayVersion = "0.2.0"
 	sidebarMinCols    = 140
 	sidebarWidth      = 38
 )
@@ -293,6 +293,9 @@ type session struct {
 	hwCursorRow int
 	hwCursorCol int
 	hwCursorOK  bool
+
+	// Last terminal title written via OSC 0 (matching upstream app.tsx:657-681).
+	lastTerminalTitle string
 }
 
 // Compile-time checks for D91 StructuredTranscriptSession, ScreenSession, and HardwareCursorSession.
@@ -655,6 +658,11 @@ func (s *session) HandleInput(data string) bool {
 			s.openQueuedPromptsModalLocked()
 			_ = s.paintLocked()
 			repainted = true
+		case "i":
+			if s.OpenImagePreviewDialogLocked() {
+				_ = s.paintLocked()
+				repainted = true
+			}
 		case "l":
 			s.openSessionsDialogLocked()
 			_ = s.paintLocked()
@@ -1769,10 +1777,49 @@ func (s *session) paintLocked() error {
 	} else {
 		b.WriteString("\x1b[?7h\x1b[?25l\x1b[?2026l")
 	}
+	if title := s.desiredTerminalTitleLocked(); title != "" && title != s.lastTerminalTitle {
+		s.lastTerminalTitle = title
+		b.WriteString("\x1b]0;" + sanitizeTerminalTitle(title) + "\x07")
+	}
 	s.prevLines = append(s.prevLines[:0], painted...)
 	s.prevWidth = cols
 	s.prevHeight = rows
 
 	_, err := io.WriteString(s.env.Out, b.String())
 	return err
+}
+
+func sanitizeTerminalTitle(title string) string {
+	var b strings.Builder
+	b.Grow(len(title))
+	for _, r := range title {
+		if r < 0x20 || (r >= 0x7f && r <= 0x9f) {
+			b.WriteByte(' ')
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+// desiredTerminalTitleLocked mirrors upstream packages/tui/src/app.tsx:657-681:
+// - Home route (or session with empty/fallback title): "OpenCode"
+// - Session route with a real title: "OC | <title>" truncated to 40 runes (37 + "…").
+func (s *session) desiredTerminalTitleLocked() string {
+	if !s.hasConversationLocked() {
+		return "OpenCode"
+	}
+	footer, hasFooter := s.findFooterLocked()
+	if !hasFooter {
+		return "OpenCode"
+	}
+	title := strings.TrimSpace(footer.SessionName)
+	if title == "" || strings.EqualFold(title, "New session") {
+		return "OpenCode"
+	}
+	rs := []rune(title)
+	if len(rs) > 40 {
+		title = string(rs[:37]) + "…"
+	}
+	return "OC | " + title
 }

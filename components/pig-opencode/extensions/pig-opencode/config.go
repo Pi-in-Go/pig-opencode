@@ -1673,7 +1673,7 @@ func parseReferencesConfig(raw json.RawMessage) []ReferenceConfig {
 		var out []ReferenceConfig
 		for _, r := range arr {
 			if r.URL == "" && r.Repository != "" {
-				r.URL = r.Repository
+				r.URL = ReferenceRepoCloneURL(r.Repository)
 			}
 			if r.Name != "" || r.Path != "" || r.URL != "" {
 				out = append(out, r)
@@ -1714,7 +1714,7 @@ func parseReferencesConfig(raw json.RawMessage) []ReferenceConfig {
 				rc.Name = name
 			}
 			if rc.URL == "" && rc.Repository != "" {
-				rc.URL = rc.Repository
+				rc.URL = ReferenceRepoCloneURL(rc.Repository)
 			}
 			out = append(out, rc)
 		}

@@ -29,6 +29,7 @@ settings:
   autocompleteStyle: modern
   autocompleteMaxVisible: 10
   clearOnStart: true
+  theme: dark
 strip:
   extensions: [tool-search, codemode]
   commands: [/bug, /changelog, /clone, /compact, /copy, /debug, /export, /hotkeys, /import, /logout, /model, /name, /new, /piglet, /quit, /resume, /scoped-models, /session, /share, /thinking, /tree, /trust]

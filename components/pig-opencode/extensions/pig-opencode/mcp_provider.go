@@ -277,11 +277,26 @@ func (s *runtimeState) registerConfiguredProviders(ctx sdk.Context, cfg *OpenCod
 
 		api := strings.TrimSpace(entry.API)
 		if api == "" {
+			api = inferAPIForProviderPackage(entry.Package, entry.NPM)
+		}
+		if api == "" {
 			api = "openai-completions"
 		}
 
 		pc := sdk.ProviderConfig{
 			"api": api,
+		}
+		if strings.TrimSpace(entry.Canonical) != "" {
+			pc["canonical"] = strings.TrimSpace(entry.Canonical)
+		}
+		if strings.TrimSpace(entry.Package) != "" {
+			pc["package"] = strings.TrimSpace(entry.Package)
+		}
+		if entry.Compatibility != nil {
+			pc["compatibility"] = entry.Compatibility
+		}
+		if len(entry.Settings) > 0 {
+			pc["settings"] = entry.Settings
 		}
 		if baseURL != "" {
 			pc["baseUrl"] = baseURL
@@ -359,7 +374,7 @@ func (s *runtimeState) registerConfiguredProviders(ctx sdk.Context, cfg *OpenCod
 					costMap["cacheRead"] = me.Cost[0].Cache.Read
 					costMap["cacheWrite"] = me.Cost[0].Cache.Write
 				}
-				models = append(models, map[string]any{
+				modelObj := map[string]any{
 					"id":            id,
 					"name":          mName,
 					"reasoning":     reasoning,
@@ -367,7 +382,23 @@ func (s *runtimeState) registerConfiguredProviders(ctx sdk.Context, cfg *OpenCod
 					"contextWindow": ctxWin,
 					"maxTokens":     maxTok,
 					"cost":          costMap,
-				})
+				}
+				if strings.TrimSpace(me.Type) != "" {
+					modelObj["type"] = strings.TrimSpace(me.Type)
+				}
+				if strings.TrimSpace(me.Family) != "" {
+					modelObj["family"] = strings.TrimSpace(me.Family)
+				}
+				if strings.TrimSpace(me.ReleaseDate) != "" {
+					modelObj["releaseDate"] = strings.TrimSpace(me.ReleaseDate)
+				}
+				if mAPI := inferAPIForProviderPackage(me.Package, ""); mAPI != "" {
+					modelObj["api"] = mAPI
+				}
+				if me.Compatibility != nil {
+					modelObj["compat"] = me.Compatibility
+				}
+				models = append(models, modelObj)
 			}
 			if len(models) > 0 {
 				pc["models"] = models
@@ -378,6 +409,25 @@ func (s *runtimeState) registerConfiguredProviders(ctx sdk.Context, cfg *OpenCod
 			cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("provider %q registration failed: %v", name, err))
 			s.mu.Unlock()
 		}
+	}
+}
+
+// inferAPIForProviderPackage maps OpenCode SDK package identifiers
+// (providers.<id>.package / models.<m>.package) to PiG provider API types.
+func inferAPIForProviderPackage(pkg, npm string) string {
+	p := strings.ToLower(strings.TrimSpace(pkg))
+	if p == "" {
+		p = strings.ToLower(strings.TrimSpace(npm))
+	}
+	switch {
+	case strings.Contains(p, "anthropic"):
+		return "anthropic-messages"
+	case strings.Contains(p, "google") || strings.Contains(p, "gemini"):
+		return "google-generative-ai"
+	case strings.Contains(p, "openai"):
+		return "openai-completions"
+	default:
+		return ""
 	}
 }
 

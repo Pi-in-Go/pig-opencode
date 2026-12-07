@@ -122,6 +122,7 @@ func (s *runtimeState) cmdReload(ctx sdk.Context, _ string) error {
 	s.registerConfiguredProviders(ctx, cfg)
 	s.syncActiveTools(ctx, "")
 	s.publishStatus(ctx)
+	s.publishModelsDevStatus(ctx)
 	safeNotify(ctx, fmt.Sprintf("Reloaded OpenCode config (%d file(s), %d skill(s), %d command(s)).",
 		len(cfg.LoadedFiles), len(cfg.DiscoveredSkills), len(cfg.CustomCommands)), "info")
 	return nil

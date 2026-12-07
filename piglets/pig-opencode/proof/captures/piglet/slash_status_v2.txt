@@ -1,15 +1,3 @@
-   New session           +
-                                                                        ┃ OpenCode Status                            ┃
-  ┃ ℹ OpenCode Status                                                   ┃ Agent:    build                            ┃
-  ┃     Agent:    build                                                 ┃   Theme:    opencode                       ┃
-  ┃     Theme:    opencode                                              ┃   Model:    github-copilot/gpt-6.1-sol     ┃
-  ┃     Model:    github-copilot/gpt-6.1-sol                            ┃   Thinking: medium                         ┃
-  ┃     Thinking: medium                                                ┃   Configs:  0 loaded                       ┃
-  ┃     Configs:  0 loaded                                              ┃   Skills:   2 discovered                   ┃
-  ┃     Skills:   2 discovered                                          ┃   MCP:      0 connected                    ┃
-  ┃     MCP:      0 connected                                           ┃   Todos:    0                              ┃
-  ┃     Todos:    0                                                     ┃   Modified: 0 file(s)                      ┃
-  ┃     Modified: 0 file(s)
 
 
 
@@ -21,6 +9,22 @@
 
 
 
+                                  Status                                           esc
+                                  0 MCP Servers
+
+                                  No MCP servers configured
+
+                                █  █  █  █ ▀█ · █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                █▀▀▀ ▀▀▀ ▀▀▀▀   ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                                 PiG · pig-opencode · unofficial OpenCode v2.4.4 homage
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · gpt-6.1-sol · medium
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
 
 
 
@@ -31,10 +35,6 @@
 
 
 
-  ┃
-  ┃  Ask anything… "Fix a TODO in the codebase"
-  ┃
-  ┃  Build · gpt-6.1-sol · medium
-  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                        shift+tab agents  ctrl+p commands
+
+  ⊙ 0 MCP /mcps                                                                                                  0.2.0
 

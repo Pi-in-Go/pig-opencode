@@ -1013,6 +1013,132 @@
         null,
         90
       ]
+    ],
+    "agents_dialog": [
+      [
+        "type",
+        "/agents",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ]
+    ],
+    "debug_dialog": [
+      [
+        "type",
+        "/debug",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ]
+    ],
+    "status_dialog": [
+      [
+        "type",
+        "/status",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ]
+    ],
+    "slash_automation": [
+      [
+        "type",
+        "/automation",
+        0.6
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
+    ],
+    "slash_pair": [
+      [
+        "type",
+        "/pair",
+        0.6
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
+    ],
+    "slash_update": [
+      [
+        "type",
+        "/update",
+        0.6
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
+    ],
+    "slash_reload": [
+      [
+        "type",
+        "/reload",
+        0.6
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
+    ],
+    "slash_diff": [
+      [
+        "type",
+        "/diff",
+        0.6
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
+    ],
+    "slash_restart": [
+      [
+        "type",
+        "/restart",
+        0.6
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
     ]
   }
 }

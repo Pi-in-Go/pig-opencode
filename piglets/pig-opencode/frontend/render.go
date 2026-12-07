@@ -3,13 +3,14 @@ package frontend
 import (
 	"encoding/json"
 	"fmt"
+	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
-
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 )
 
 // 4-row PiG homage block wordmark (`pig` in PiG emerald + `opencode` in OpenCode
@@ -121,19 +122,20 @@ func renderKnightRiderSpinner(frameIdx int, accent, bg string) string {
 }
 
 type opencodeStatus struct {
-	agent        string // "Build", "Plan", or "Shell"
-	theme        string
-	todos        []string
-	modified     []string
-	mcp          string
-	goal         string
-	queued       []string
-	autoAccept   bool
-	switchEvent  string   // "<seq>|<kind>|<from>|<to>"
-	instructions []string // loaded instruction file paths
-	btwState     string   // "pending|<q>" or "answer|<q>|<a>"
-	locationLost string   // non-empty directory path when session location is missing
-	sessionFind  bool     // true when experimental["session-find"] is enabled
+	agent         string // "Build", "Plan", or "Shell"
+	theme         string
+	todos         []string
+	modified      []string
+	mcp           string
+	pluginsFailed int
+	goal          string
+	queued        []string
+	autoAccept    bool
+	switchEvent   string   // "<seq>|<kind>|<from>|<to>"
+	instructions  []string // loaded instruction file paths
+	btwState      string   // "pending|<q>" or "answer|<q>|<a>"
+	locationLost  string   // non-empty directory path when session location is missing
+	sessionFind   bool     // true when experimental["session-find"] is enabled
 }
 
 func (s *session) parseStatusesLocked() opencodeStatus {
@@ -197,6 +199,10 @@ func (s *session) parseStatusesLocked() opencodeStatus {
 		case strings.HasPrefix(lower, "opencode:session_find="):
 			v := strings.ToLower(strings.TrimSpace(line[len("opencode:session_find="):]))
 			st.sessionFind = v == "true" || v == "1" || v == "on"
+		case strings.HasPrefix(lower, "opencode:plugins_failed="):
+			if n, err := strconv.Atoi(strings.TrimSpace(line[len("opencode:plugins_failed="):])); err == nil && n > 0 {
+				st.pluginsFailed = n
+			}
 		}
 	}
 	return st
@@ -355,6 +361,9 @@ func (s *session) isPiGStartupNoiseToast(toast fe.Toast) bool {
 	if strings.HasPrefix(text, "Piglet pig-opencode hid ") && strings.Contains(text, "from the registry") {
 		return true
 	}
+	if strings.Contains(text, "MCP tools are only reachable from the codemode or tool_search tool") {
+		return true
+	}
 	return false
 }
 
@@ -408,11 +417,10 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 	s.hwCursorOK = false
 
 	aux := s.auxLocked()
-	if aux.diffOpen {
+	if aux.diffOpen && (aux.diffFullscreen || cols < 108 || !s.hasConversationLocked()) {
 		lines := s.renderDiffViewerOverlayLocked(cols, rows)
 		return s.renderToastOverlayLocked(lines, cols, rows)
 	}
-
 	var lines []string
 	if !s.hasConversationLocked() {
 		lines = s.renderSplashLocked(cols, rows, st, footer, hasFooter)
@@ -455,7 +463,7 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 	} else if s.paletteOpen {
 		modal := s.renderCommandPaletteModalLocked(cols)
 		startR, padL := overlayCenteredPos(len(lines), modal, cols)
-		lines = overlayCentered(lines, modal, cols)
+		lines = overlayDialogDimmed(lines, modal, cols, false)
 		s.hwCursorRow = startR + 1
 		s.hwCursorCol = padL + 4 + visibleWidth(sanitizeSingleRow(s.paletteQuery))
 		s.hwCursorOK = true
@@ -601,7 +609,15 @@ func (s *session) renderSplashLocked(cols, rows int, st opencodeStatus, footer f
 	}
 
 	// Home footer pinned to bottom row (matching OpenCode v2.4.3 home/footer.tsx).
-	rightStr := appDisplayVersion
+	// Responsive thresholds: hidden when rows < 14 or cols < 44; hides /mcps and version when cols < 64.
+	showHomeFooter := rows >= 14 && cols >= 44
+	showMcpCmd := cols >= 64
+	showPluginCmd := cols >= 80
+	showVersion := cols >= 64
+	rightStr := ""
+	if showVersion {
+		rightStr = appDisplayVersion
+	}
 	margin := 2
 	if cols < 44 {
 		margin = 1
@@ -612,38 +628,61 @@ func (s *session) renderSplashLocked(cols, rows int, st opencodeStatus, footer f
 		margin = 0
 	}
 	leftBudget := availCols - visibleWidth(rightStr) - 2
-	var leftStyled string
-	if st.mcp != "" {
-		mcpLabel := formatHomeMCPStatus(st.mcp)
-		if leftBudget > 4 && visibleWidth(mcpLabel) > leftBudget {
-			mcpLabel = clipANSI(mcpLabel, leftBudget)
+	var leftParts []string
+	if showHomeFooter {
+		if st.mcp != "" {
+			mcpLabel := formatHomeMCPStatus(st.mcp)
+			mcpDotColor := s.theme.Success
+			if strings.Contains(strings.ToLower(mcpLabel), "failed") || strings.Contains(strings.ToLower(mcpLabel), "error") {
+				mcpDotColor = s.theme.Error
+			} else if strings.HasPrefix(mcpLabel, "0 ") {
+				mcpDotColor = s.theme.TextMuted
+			}
+			seg := styleFg(mcpDotColor, "⊙") + " " + styleFg(s.theme.Text, mcpLabel)
+			if showMcpCmd {
+				seg += " " + styleFg(s.theme.TextMuted, "/mcps")
+			}
+			leftParts = append(leftParts, seg)
 		}
-		mcpDotColor := s.theme.Success
-		if strings.HasPrefix(mcpLabel, "0 ") {
-			mcpDotColor = s.theme.TextMuted
+		if st.pluginsFailed > 0 {
+			noun := "plugins"
+			if st.pluginsFailed == 1 {
+				noun = "plugin"
+			}
+			seg := styleFg(s.theme.Error, "⊙") + " " + styleFg(s.theme.Text, fmt.Sprintf("%d %s failed", st.pluginsFailed, noun))
+			if showPluginCmd {
+				seg += " " + styleFg(s.theme.TextMuted, "/plugins")
+			}
+			leftParts = append(leftParts, seg)
 		}
-		leftStyled = styleFg(mcpDotColor, "⊙") + " " + styleFg(s.theme.Text, mcpLabel) + " " + styleFg(s.theme.TextMuted, "/mcps")
-		if leftBudget > 4 && visibleWidth(leftStyled) > leftBudget {
-			leftStyled = clipANSI(leftStyled, leftBudget)
+		if len(leftParts) == 0 && hasFooter && footer.Cwd != "" {
+			leftStr := abbreviateHomePath(footer.Cwd)
+			if footer.GitBranch != "" {
+				leftStr += ":" + footer.GitBranch
+			}
+			if leftBudget > 4 && visibleWidth(leftStr) > leftBudget {
+				leftStr = truncateFilePath(leftStr, leftBudget)
+			}
+			leftParts = append(leftParts, styleFg(s.theme.TextMuted, leftStr))
 		}
-	} else if hasFooter && footer.Cwd != "" {
-		leftStr := footer.Cwd
-		if footer.GitBranch != "" {
-			leftStr += ":" + footer.GitBranch
-		}
-		if leftBudget > 4 && visibleWidth(leftStr) > leftBudget {
-			leftStr = truncateLeft(leftStr, leftBudget)
-		}
-		leftStyled = styleFg(s.theme.TextMuted, leftStr)
 	}
-	rightStyled := styleFg(s.theme.TextMuted, rightStr)
+	leftStyled := strings.Join(leftParts, "  ")
+	if leftBudget > 4 && visibleWidth(leftStyled) > leftBudget {
+		leftStyled = clipANSI(leftStyled, leftBudget)
+	}
+	rightStyled := ""
+	if rightStr != "" {
+		rightStyled = styleFg(s.theme.TextMuted, rightStr)
+	}
 	gap := availCols - visibleWidth(leftStyled) - visibleWidth(rightStyled)
 	if gap < 1 {
 		gap = 1
 	}
 	marginPad := strings.Repeat(" ", margin)
-	footerLine := marginPad + leftStyled + strings.Repeat(" ", gap) + rightStyled + marginPad
-
+	footerLine := ""
+	if showHomeFooter {
+		footerLine = marginPad + leftStyled + strings.Repeat(" ", gap) + rightStyled + marginPad
+	}
 	// Fill full terminal height: center the block vertically matching upstream OpenCode
 	// (rows 15-27 on a 40-row terminal -> prompt box at rows 22-27, footer on row 39).
 	bottomMargin := 1
@@ -703,6 +742,54 @@ func (s *session) renderSplashLocked(cols, rows int, st opencodeStatus, footer f
 	return lines
 }
 
+// resolveProviderDisplayNameLocked resolves a provider ID (e.g. "github-copilot")
+// to its human display name ("GitHub Copilot") using the models.dev services catalog
+// or built-in popular provider names, matching upstream local.tsx:467.
+func (s *session) resolveProviderDisplayNameLocked(providerID string) string {
+	id := strings.TrimSpace(providerID)
+	if id == "" {
+		return ""
+	}
+	lower := strings.ToLower(id)
+	switch lower {
+	case "opencode":
+		return "OpenCode"
+	case "openai":
+		return "OpenAI"
+	case "anthropic":
+		return "Anthropic"
+	case "claude-agent":
+		return "Claude Agent"
+	case "github-copilot":
+		return "GitHub Copilot"
+	case "google":
+		return "Google"
+	case "amazon-bedrock":
+		return "Amazon Bedrock"
+	case "azure":
+		return "Azure OpenAI"
+	case "google-vertex":
+		return "Google Vertex"
+	case "deepseek":
+		return "DeepSeek"
+	case "mistral":
+		return "Mistral"
+	case "groq":
+		return "Groq"
+	case "ollama":
+		return "Ollama"
+	case "openrouter":
+		return "OpenRouter"
+	case "xai":
+		return "xAI"
+	}
+	for _, svc := range s.loadModelsDevServicesLocked() {
+		if strings.EqualFold(svc.ID, id) && strings.TrimSpace(svc.Name) != "" {
+			return strings.TrimSpace(svc.Name)
+		}
+	}
+	return id
+}
 func formatHomeMCPStatus(raw string) string {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -718,12 +805,17 @@ func formatHomeMCPStatus(raw string) string {
 }
 
 func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer fe.Footer, hasFooter bool) []string {
-	showSidebar := cols >= sidebarMinCols && !s.sidebarHidden
+	aux := s.auxLocked()
+	dockedDiff := aux.diffOpen && !aux.diffFullscreen && cols >= 108
+	showSidebar := !dockedDiff && cols >= sidebarMinCols && !s.sidebarHidden
+	diffPanelWidth := 0
 	mainCols := cols
-	if showSidebar {
+	if dockedDiff {
+		diffPanelWidth = cols / 2
+		mainCols = cols - diffPanelWidth
+	} else if showSidebar {
 		mainCols = cols - sidebarWidth - 1
 	}
-
 	// Horizontal outer margins matching OpenCode v2.4.3 routes/session/index.tsx (paddingLeft/Right=2, or 1 if <44).
 	hMargin := 2
 	if mainCols < 44 {
@@ -737,8 +829,12 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	mPad := strings.Repeat(" ", hMargin)
 
 	// Top session tab bar (matching OpenCode v2.4.3 session-tabs.tsx).
-	tabBar := s.renderSessionTabBarLocked(mainCols, footer, hasFooter)
-
+	// When a right panel is docked, the tab bar spans the full terminal width (rows 1).
+	tabBarWidth := mainCols
+	if dockedDiff {
+		tabBarWidth = cols
+	}
+	tabBar := s.renderSessionTabBarLocked(tabBarWidth, footer, hasFooter)
 	// Reset per-frame interactive hit targets and user message index.
 	s.userMessages = s.userMessages[:0]
 	s.hitTargets = s.hitTargets[:0]
@@ -752,8 +848,6 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	} else if effectiveVerbosity == "" {
 		effectiveVerbosity = verbosityLow
 	}
-	aux := s.auxLocked()
-
 	var transcriptLines []string
 	if len(st.instructions) > 0 {
 		instrStart := len(transcriptLines)
@@ -1199,6 +1293,25 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 			}
 		}
 	}
+	if dockedDiff {
+		diffLines := s.renderDiffViewerDockedLocked(diffPanelWidth, len(mainLines)-1, st, footer, hasFooter)
+		totalRows := len(mainLines)
+		merged := make([]string, 0, totalRows)
+		// Row 0 is the full-width session tab bar.
+		if totalRows > 0 {
+			merged = append(merged, mainLines[0])
+		}
+		for i := 1; i < totalRows; i++ {
+			left := mainLines[i]
+			right := padRightBg("", s.theme.Background, diffPanelWidth)
+			if i-1 < len(diffLines) {
+				right = diffLines[i-1]
+			}
+			merged = append(merged, padRightANSI(left, mainCols)+right)
+		}
+		s.hwCursorOK = false
+		return merged
+	}
 	if !showSidebar {
 		return mainLines
 	}
@@ -1314,9 +1427,23 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 	// Cursor starts at row offset 1, col offset 1+hPad (right after `┃  `).
 	curRowOff := 1
 	curColOff := 1 + hPad
-	if !hasEd || ed.Text == "" {
+	displayText := ""
+	displayCursor := 0
+	if hasEd {
+		displayText = ed.Text
+		displayCursor = ed.Cursor
+		if displayAgent == "Shell" && strings.HasPrefix(displayText, "!") {
+			displayText = displayText[1:]
+			if displayCursor > 0 {
+				displayCursor--
+			}
+		}
+	}
+	if !hasEd || displayText == "" {
 		placeholder := `Ask anything… "Fix a TODO in the codebase"`
-		if hasEd && ed.Placeholder != "" {
+		if displayAgent == "Shell" {
+			placeholder = `Run a command… "ls -la"`
+		} else if hasEd && ed.Placeholder != "" {
 			placeholder = ed.Placeholder
 		}
 		ph := fgHex(s.theme.TextMuted) + bgHex(bg) + clipANSI(placeholder, innerW) + ansiReset
@@ -1325,14 +1452,6 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 		maxComposerRows := s.rows / 3
 		if maxComposerRows < 6 {
 			maxComposerRows = 6
-		}
-		displayText := ed.Text
-		displayCursor := ed.Cursor
-		if displayAgent == "Shell" && strings.HasPrefix(displayText, "!") {
-			displayText = displayText[1:]
-			if displayCursor > 0 {
-				displayCursor--
-			}
 		}
 		edLines, edCurRow, edCurCol := renderEditorLinesAndCursor(displayText, displayCursor, innerW, maxComposerRows, s.theme.Text, bg)
 		curRowOff = 1 + edCurRow
@@ -1352,8 +1471,8 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 	var modelName, providerName, variantName string
 	if hasFooter {
 		modelName = footer.Model
-		providerName = footer.Provider
-		if footer.ThinkingLevel != "" && footer.ThinkingLevel != "off" {
+		providerName = s.resolveProviderDisplayNameLocked(footer.Provider)
+		if footer.ThinkingLevel != "" && footer.ThinkingLevel != "off" && footer.ThinkingLevel != "default" {
 			variantName = footer.ThinkingLevel
 		}
 	}
@@ -1411,13 +1530,12 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 		barSpinner := renderKnightRiderSpinner(s.spinFrame, accent, s.theme.Background)
 		leftHint = " " + barSpinner + "  " + styleFg(s.theme.Text, "esc") + " " + styleFg(s.theme.TextMuted, "interrupt")
 	} else if hasFooter && footer.Cwd != "" {
-		cwd := footer.Cwd
+		cwd := abbreviateHomePath(footer.Cwd)
 		if footer.GitBranch != "" {
 			cwd += ":" + footer.GitBranch
 		}
 		leftHint = styleFg(s.theme.TextMuted, cwd)
 	}
-
 	if displayAgent == "Shell" {
 		if width < 44 {
 			rightHint = styleFg(s.theme.Text, "esc") + " " + styleFg(s.theme.TextMuted, "shell")
@@ -1432,11 +1550,29 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 		} else {
 			ctxMeta = tokStr
 		}
-		rightHint = styleFg(s.theme.TextMuted, ctxMeta) + "  " +
-			styleFg(s.theme.Text, "ctrl+p") + " " + styleFg(s.theme.TextMuted, "commands")
-	} else {
-		rightHint = styleFg(s.theme.Text, "shift+tab") + " " + styleFg(s.theme.TextMuted, "agents") + "  " +
-			styleFg(s.theme.Text, "ctrl+p") + " " + styleFg(s.theme.TextMuted, "commands")
+		if footer.UsageTotals.Cost >= 0.005 {
+			ctxMeta += fmt.Sprintf(" · $%.2f", footer.UsageTotals.Cost)
+		}
+		showUsage, showShortcuts := promptFooterLayout(width, ctxMeta, "ctrl+p commands")
+		var parts []string
+		if showUsage {
+			parts = append(parts, styleFg(s.theme.TextMuted, ctxMeta))
+		}
+		if showShortcuts {
+			if aux.diffOpen && !aux.diffFullscreen {
+				parts = append(parts, ansiDim+styleFg(s.theme.TextMuted, "ctrl+p commands")+ansiReset)
+			} else {
+				parts = append(parts, styleFg(s.theme.Text, "ctrl+p")+" "+styleFg(s.theme.TextMuted, "commands"))
+			}
+		}
+		rightHint = strings.Join(parts, "  ")
+	} else if width >= 44 {
+		if aux.diffOpen && !aux.diffFullscreen {
+			rightHint = ansiDim + styleFg(s.theme.TextMuted, "shift+tab agents  ctrl+p commands") + ansiReset
+		} else {
+			rightHint = styleFg(s.theme.Text, "shift+tab") + " " + styleFg(s.theme.TextMuted, "agents") + "  " +
+				styleFg(s.theme.Text, "ctrl+p") + " " + styleFg(s.theme.TextMuted, "commands")
+		}
 	}
 
 	rightW := visibleWidth(rightHint)
@@ -1445,12 +1581,12 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 		leftBudget = 0
 	}
 	if visibleWidth(leftHint) > leftBudget {
-		if !working && hasFooter && footer.Cwd != "" {
-			cwd := footer.Cwd
+		if !working && !s.leaderPending && !aux.loadingHistory && aux.btwPendingQ == "" && hasFooter && footer.Cwd != "" {
+			cwd := abbreviateHomePath(footer.Cwd)
 			if footer.GitBranch != "" {
 				cwd += ":" + footer.GitBranch
 			}
-			leftHint = styleFg(s.theme.TextMuted, truncateLeft(cwd, leftBudget))
+			leftHint = styleFg(s.theme.TextMuted, truncateFilePath(cwd, leftBudget))
 		} else {
 			leftHint = clipANSI(leftHint, leftBudget)
 		}
@@ -1461,6 +1597,25 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 	}
 	lines = append(lines, clipANSI(leftHint+strings.Repeat(" ", gap)+rightHint, width))
 	return lines, curRowOff, curColOff
+}
+
+// promptFooterLayout ports OpenCode v2.4.3 prompt/footer.tsx:promptFooterLayout
+// to decide whether usage and shortcut hints fit in the below-prompt status bar.
+func promptFooterLayout(width int, usage, shortcuts string) (showUsage, showShortcuts bool) {
+	avail := width - min(28, width/2)
+	if avail < 0 {
+		avail = 0
+	}
+	if usage != "" && shortcuts != "" && visibleWidth(usage+"  "+shortcuts) <= avail {
+		return true, true
+	}
+	if usage != "" && visibleWidth(usage) <= avail {
+		return true, false
+	}
+	if usage == "" && shortcuts != "" && visibleWidth(shortcuts) <= avail {
+		return false, true
+	}
+	return false, false
 }
 
 // renderEditorWithCursor soft-wraps multiline text to width, places a subtle accent
@@ -3099,7 +3254,19 @@ func (s *session) renderCommandPaletteModalLocked(cols int) []string {
 }
 
 func (s *session) renderHelpModalLocked(cols int) []string {
-	_, inset, innerW := dialogDimensions(cols, 64)
+	w := 60
+	if cols-4 < w {
+		w = cols - 4
+	}
+	if w < 24 {
+		w = 24
+	}
+	inset := 3
+	innerW := w - inset*2
+	if innerW < 12 {
+		inset = 1
+		innerW = w - 2
+	}
 	bg := s.theme.BackgroundPanel
 	var out []string
 	out = append(out, s.dialogRow("", inset, innerW))
@@ -3113,6 +3280,7 @@ func (s *session) renderHelpModalLocked(cols int) []string {
 	out = append(out, s.dialogRow("", inset, innerW))
 	out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"Press ctrl+p to see all available actions and commands"+ansiReset, inset, innerW))
 	out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"in any context."+ansiReset, inset, innerW))
+	out = append(out, s.dialogRow("", inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
 	okBtn := fgHex(s.theme.Text) + bgHex(bg) + "ok " + fgHex(s.theme.TextMuted) + "enter" + ansiReset
 	okPad := innerW - visibleWidth(okBtn)
@@ -3189,6 +3357,157 @@ func truncateLeft(s string, maxCols int) string {
 		return "…"
 	}
 	return "…" + string(rs[len(rs)-(maxCols-1):])
+}
+
+// abbreviateHomePath replaces a leading user home directory with `~`
+// matching OpenCode v2.4.3 util/path-format.ts:abbreviateHome.
+func abbreviateHomePath(p string) string {
+	if p == "" {
+		return p
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return p
+	}
+	home = filepath.Clean(home)
+	clean := filepath.Clean(p)
+	if clean == home {
+		return "~"
+	}
+	if strings.HasPrefix(clean, home+string(filepath.Separator)) {
+		rel := strings.TrimPrefix(clean, home+string(filepath.Separator))
+		return "~/" + filepath.ToSlash(rel)
+	}
+	return p
+}
+
+// truncateFilePath ports OpenCode v2.4.3 packages/tui/src/ui/file-path.tsx:truncateFilePath.
+// It preserves the root (`/`), prepends `…/`, keeps as many trailing path segments as fit,
+// and abbreviates the next partially-fitting parent segment with `<prefix>…`.
+func truncateFilePath(value string, maxWidth int) string {
+	if maxWidth <= 0 {
+		return ""
+	}
+	if visibleWidth(value) <= maxWidth {
+		return value
+	}
+	sep := "/"
+	root := ""
+	if strings.HasPrefix(value, "/") {
+		root = "/"
+	} else if len(value) >= 3 && ((value[0] >= 'A' && value[0] <= 'Z') || (value[0] >= 'a' && value[0] <= 'z')) && value[1] == ':' && (value[2] == '\\' || value[2] == '/') {
+		sep = string(value[2])
+		root = value[:3]
+	}
+	source := value[len(root):]
+	rawParts := strings.Split(source, sep)
+	segments := make([]string, 0, len(rawParts))
+	for _, seg := range rawParts {
+		if seg != "" {
+			segments = append(segments, seg)
+		}
+	}
+	if len(segments) < 2 {
+		basename := value
+		if len(segments) == 1 {
+			basename = segments[0]
+		}
+		rootW := visibleWidth(root)
+		if rootW >= maxWidth {
+			return takeRunesStart(root, maxWidth)
+		}
+		return root + truncateBasename(basename, maxWidth-rootW)
+	}
+
+	basename := segments[len(segments)-1]
+	prefix := root + "…" + sep
+	basenameBudget := maxWidth - visibleWidth(prefix)
+	if basenameBudget <= 0 {
+		return takeRunesStart(prefix, maxWidth)
+	}
+	compact := truncateBasename(basename, basenameBudget)
+	if compact != basename {
+		return prefix + compact
+	}
+
+	selected := []string{basename}
+	sepW := visibleWidth(sep)
+	w := visibleWidth(prefix + basename)
+	for i := len(segments) - 2; i >= 0; i-- {
+		seg := segments[i]
+		next := visibleWidth(seg) + sepW
+		if w+next > maxWidth {
+			avail := maxWidth - w - sepW
+			if avail > 1 {
+				selected = append([]string{takeRunesStart(seg, avail-1) + "…"}, selected...)
+			}
+			break
+		}
+		selected = append([]string{seg}, selected...)
+		w += next
+	}
+	return prefix + strings.Join(selected, sep)
+}
+
+func truncateBasename(value string, maxWidth int) string {
+	if visibleWidth(value) <= maxWidth {
+		return value
+	}
+	if maxWidth <= 1 {
+		return takeRunesStart("…", maxWidth)
+	}
+	dot := strings.LastIndex(value, ".")
+	ext := ""
+	if dot > 0 {
+		ext = value[dot:]
+	}
+	extW := visibleWidth(ext)
+	if extW >= maxWidth {
+		return "…" + takeRunesEnd(ext, maxWidth-1)
+	}
+	stem := value
+	if ext != "" {
+		stem = value[:dot]
+	}
+	return takeRunesStart(stem, maxWidth-extW-1) + "…" + ext
+}
+
+func takeRunesStart(value string, maxWidth int) string {
+	if maxWidth <= 0 {
+		return ""
+	}
+	var b strings.Builder
+	w := 0
+	for _, r := range value {
+		rw := runeWidth(r)
+		if w+rw > maxWidth {
+			break
+		}
+		b.WriteRune(r)
+		w += rw
+	}
+	return b.String()
+}
+
+func takeRunesEnd(value string, maxWidth int) string {
+	if maxWidth <= 0 {
+		return ""
+	}
+	rs := []rune(value)
+	var kept []rune
+	w := 0
+	for i := len(rs) - 1; i >= 0; i-- {
+		rw := runeWidth(rs[i])
+		if w+rw > maxWidth {
+			break
+		}
+		kept = append(kept, rs[i])
+		w += rw
+	}
+	for i, j := 0, len(kept)-1; i < j; i, j = i+1, j-1 {
+		kept[i], kept[j] = kept[j], kept[i]
+	}
+	return string(kept)
 }
 
 // Keep utf16 import used for UTF-16 helpers if needed by tests.

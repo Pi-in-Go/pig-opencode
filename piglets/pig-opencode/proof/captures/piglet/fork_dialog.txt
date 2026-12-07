@@ -6,7 +6,7 @@
 
      FORK_OK
 
-     Build · gpt-6.1-sol · 3.7s · 1.9 tok/s
+     Build · gpt-6.1-sol · 2.5s · 2.8 tok/s
 
 
                                 Fork from Message                                    esc
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · gpt-6.1-sol · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
 

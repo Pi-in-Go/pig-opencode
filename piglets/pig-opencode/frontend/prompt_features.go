@@ -357,10 +357,11 @@ type promptState struct {
 	// Last pasted content for immediate re-paste expansion.
 	LastPasteChipID  int
 	LastPasteContent string
-
-	// Persistent prompt stash stack and per-tab in-memory drafts.
-	Stash  []StashEntry
-	Drafts map[string]DraftEntry
+	// Persistent prompt stash stack, per-tab in-memory drafts, structured prompt history, and /cd recents.
+	Stash     []StashEntry
+	Drafts    map[string]DraftEntry
+	History   PromptHistory
+	CDRecents []string
 
 	// Bracketed paste accumulator (`\x1b[200~` ... `\x1b[201~`).
 	inPaste  bool
@@ -888,13 +889,119 @@ func (s *session) handlePromptInputLocked(data string) PromptInputOutcome {
 		}
 	}
 
-	// Bare exit words (`exit`, `quit`, `:q`) on Enter.
+	// Bare exit words (`exit`, `quit`, `:q`) on Enter; record submitted prompts in structured history.
 	if tui.MatchesKey(data, tui.Key.Enter) || data == "\n" {
-		if ed, hasEd := s.findEditorLocked(); hasEd && IsBareExitWord(ed.Text) {
-			return PromptInputOutcome{Handled: true, SendCmd: "/exit", Quit: true}
+		if ed, hasEd := s.findEditorLocked(); hasEd {
+			if IsBareExitWord(ed.Text) {
+				return PromptInputOutcome{Handled: true, SendCmd: "/exit", Quit: true}
+			}
+			trimmed := strings.TrimSpace(ed.Text)
+			if trimmed != "" {
+				mode := "normal"
+				histText := ed.Text
+				if strings.HasPrefix(histText, "!") {
+					mode = "shell"
+					histText = histText[1:]
+				}
+				ps.History.Append(histText, mode, ps.Chips)
+				if strings.HasPrefix(strings.ToLower(trimmed), "/cd ") {
+					dirArg := strings.TrimSpace(trimmed[4:])
+					if dirArg != "" {
+						if !filepath.IsAbs(dirArg) && !strings.HasPrefix(dirArg, "~") {
+							if cwd := s.effectiveCwdLocked(); cwd != "" {
+								dirArg = filepath.Join(cwd, dirArg)
+							}
+						}
+						ps.CDRecents = append([]string{filepath.Clean(dirArg)}, ps.CDRecents...)
+						if len(ps.CDRecents) > 20 {
+							ps.CDRecents = ps.CDRecents[:20]
+						}
+					}
+				}
+			}
 		}
 	}
 
+	// Up/Down structured prompt history recall when no autocomplete popup is open and cursor is on a single line.
+	if _, hasAC := s.findDockBelowLocked(); !hasAC {
+		if ed, hasEd := s.findEditorLocked(); hasEd && (ed.Autocomplete == nil || len(ed.Autocomplete.Items) == 0) && !strings.Contains(ed.Text, "\n") {
+			if tui.MatchesKey(data, tui.Key.Up) && len(ps.History.Entries) > 0 {
+				if entry, ok := ps.History.Previous(ed.Text); ok {
+					text := entry.Text
+					if entry.Mode == "shell" && !strings.HasPrefix(text, "!") {
+						text = "!" + text
+					}
+					edLen := utf16Len(ed.Text)
+					return PromptInputOutcome{
+						Handled: true,
+						Edit:    &fe.Edit{From: 0, To: edLen, Text: text, Cursor: utf16Len(text), Len: edLen},
+					}
+				}
+			}
+			if tui.MatchesKey(data, tui.Key.Down) && ps.History.Index < len(ps.History.Entries) {
+				if entry, ok := ps.History.Next(); ok {
+					text := entry.Text
+					if entry.Mode == "shell" && !strings.HasPrefix(text, "!") {
+						text = "!" + text
+					}
+					edLen := utf16Len(ed.Text)
+					return PromptInputOutcome{
+						Handled: true,
+						Edit:    &fe.Edit{From: 0, To: edLen, Text: text, Cursor: utf16Len(text), Len: edLen},
+					}
+				}
+			}
+		}
+	}
+
+	// Tab directory completion for `/cd <arg>` using CompleteDirectoryArg.
+	if tui.MatchesKey(data, tui.Key.Tab) {
+		if ed, hasEd := s.findEditorLocked(); hasEd {
+			trimmed := strings.TrimLeft(ed.Text, " ")
+			if strings.HasPrefix(strings.ToLower(trimmed), "/cd ") {
+				arg := trimmed[4:]
+				matches := CompleteDirectoryArg(s.effectiveCwdLocked(), arg, ps.CDRecents)
+				if len(matches) == 1 {
+					next := "/cd " + matches[0].Display
+					edLen := utf16Len(ed.Text)
+					return PromptInputOutcome{
+						Handled: true,
+						Edit:    &fe.Edit{From: 0, To: edLen, Text: next, Cursor: utf16Len(next), Len: edLen},
+					}
+				}
+				if len(matches) > 1 {
+					dm := s.ensureDialogsLocked()
+					opts := make([]DialogSelectOption, 0, len(matches))
+					for _, m := range matches {
+						mCopy := m
+						opts = append(opts, DialogSelectOption{
+							Value:       mCopy.Path,
+							Title:       mCopy.Display,
+							Description: mCopy.Description,
+							OnSelect: func(_ *dialogManager) DialogActionResult {
+								next := "/cd " + mCopy.Display
+								var edit *fe.Edit
+								if curEd, ok := s.findEditorLocked(); ok {
+									l := utf16Len(curEd.Text)
+									edit = &fe.Edit{From: 0, To: l, Text: next, Cursor: utf16Len(next), Len: l}
+								}
+								return DialogActionResult{Handled: true, Close: true, Edit: edit}
+							},
+						})
+					}
+					dm.PushSelect(DialogSelectConfig{
+						ID:               "dialog-cd-complete",
+						Title:            "Select directory",
+						Size:             DialogSizeMedium,
+						SearchInTitle:    true,
+						TitlePlaceholder: "Filter directories",
+						Options:          opts,
+					})
+					return PromptInputOutcome{Handled: true}
+				}
+			}
+		}
+	}
 	// Atomic extmark chip deletion on Backspace.
 	if tui.MatchesKey(data, tui.Key.Backspace) || data == "\b" {
 		if ed, hasEd := s.findEditorLocked(); hasEd && len(ps.Chips) > 0 {

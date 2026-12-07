@@ -1,4 +1,4 @@
-   Exact Token Response          +
+   Exact Token Reply          +
 
   ┃
   ┃  Reply with exactly: TOKENS_OK
@@ -6,8 +6,8 @@
 
      TOKENS_OK
 
-     Build · gpt-6.1-sol · 2.2s · 3.3 tok/s
-     + Tokens: 1 step · latest: 21 new · 3,234 cached · 3,255 total
+     Build · gpt-6.1-sol · 1.9s · 3.6 tok/s
+     + Tokens: 1 step · latest: 21 new · 3,472 cached · 3,493 total
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · gpt-6.1-sol · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
 

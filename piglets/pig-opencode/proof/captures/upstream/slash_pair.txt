@@ -1,0 +1,40 @@
+   notes.txt line c   notes.txt beta r   Replace beta in    Exact FIND_TARGE   TIMELINE_OK repl + New session
+                                                          ┃                                                          ┃
+                                                          ┃  2 plugins failed                        › Open plugins  ┃
+                                                          ┃                                                          ┃
+                                                          ┃  /Users/kinsy/.config/opencode/plugins/axi-chrome-       ┃
+                                                          ┃  devtools-axi.js, /Users/kinsy/.config/opencode/         ┃
+                                                          ┃  plugins/axi-gh-axi.js                                   ┃
+                                                          ┃  Run /plugins to view details.                           ┃
+                                                          ┃                                                          ┃
+
+                   Pair                                                                           esc
+
+                   Open a link to connect. Links                  █▀▀▀▀▀▀▀███▀███▀███▀██▀▀▀▀█▀▀▀▀▀▀▀█
+                   work once and expire in 5                      █ █▀▀▀█ █ ▄▄███▀▀▄  █▀██ ▀█ █▀▀▀█ █
+                   minutes.                                       █ █   █ █▀ ▀█ ▄████▄▄ █▄▀██ █   █ █
+                                                                  █ ▀▀▀▀▀ █ █ █ █▀▄ ▄ ▄ █▀█▀█ ▀▀▀▀▀ █
+                   This device                                    █▀▀█▀██▀▀▄█▄ ▀▄▀▄▄▄▀▄█ █ ▄█▀▀▀█▀▀██
+                   http://localhost:49374/auth/                   █▄▀█ ▄▀▀  ▄█   ▀▄▄  ▀▄▀▀█▄▀ ▄▀▄▄▀ █
+                   connect/                                       █ ▄▄▄▀ ▀█▀▄  ▄▄▀ ▀█▄▄█ ▄█▄█ █▄██▄ █
+                   CbNsub4Dv3ATiDFF5byKHQ                         █▄██▄ ▄▀ ██▀ █  ▄█ ▀▄ ▀▄▀▄▄ ▄ █▄ ▄█
+                                                                  ██▄█▄█ ▀▀ ▄█▄▀▀█▀█▄▄▀█ ▀▄▀   ▀▄█▄▀█
+                   Links                                          █ ▀  ▀▀▀▀▀ █▀ ▄ ▄▄█▄█▀▀█▄▄▀▀▄█ ▄▀▀█
+                   http://127.0.0.1:49374/auth/                   ██▀█▄█ ▀█▀▄██▄█▄ ▄▄█ ▄ ▄█ ████▄█▀██
+                   connect/                                       █▀ ▄▄▀▀▀   ▄▄██▄█▄█▀  ▄▀█▀▀▄▄█ ▀█ █
+                   CbNsub4Dv3ATiDFF5byKHQ                         █▀▄▄ ▀█▀▄█▄▄█▀█▄█▀█▄█  ▄█ ▀  ▀▀█▄▄█
+                                                                  █▀▀▀▀▀▀▀█ ▀█▄ ████ █▄   █ █▀█  █▀▄█
+                   Run `opencode service set                      █ █▀▀▀█ ██ ▀▀▄  ▄ ▄█▀▀  ▄ ▀▀▀  █ ▄█
+                   hostname 0.0.0.0` to access                    █ █   █ █▄▀▀██▀██▀▀█▄█▄▄   ▄█  ██▀█
+                   the service remotely.                          █ ▀▀▀▀▀ █    ▀▄▀█▀ █ ▄  ▀ ▀▀ █ █▀██
+                                                                  ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+
+
+
+
+
+
+
+
+  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+

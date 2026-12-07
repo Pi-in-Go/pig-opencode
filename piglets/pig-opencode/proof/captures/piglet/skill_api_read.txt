@@ -8,9 +8,9 @@
 
      + 5 reads
 
-     5 files successfully read.
+     Successfully read 5 files.
 
-     Build · gpt-6.1-sol · 1.6s · 5.5 tok/s
+     Build · gpt-6.1-sol · 22.2s · 0.4 tok/s
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · gpt-6.1-sol · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               4.9K (0%)  ctrl+p commands
+  /private/tmp/fleet-parity/pig-opencode/work                                               5.2K (0%)  ctrl+p commands
 

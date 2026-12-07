@@ -1,4 +1,4 @@
-   Exact Response Request          +
+   Exact Queue Base Reply          +
 
   ┃
   ┃  Reply with exactly: QUEUE_BASE
@@ -6,7 +6,7 @@
 
      QUEUE_BASE
 
-     Build · gpt-6.1-sol · 1.8s · 3.2 tok/s
+     Build · gpt-6.1-sol · 2.2s · 2.7 tok/s
 
 
                                 Queued Prompts                                       esc
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · gpt-6.1-sol · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.5K (0%)  ctrl+p commands
 
