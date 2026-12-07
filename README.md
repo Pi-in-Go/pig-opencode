@@ -31,6 +31,23 @@ pig piglet build dist/staged/piglets/pig-opencode/piglet.yaml --format binary --
 ./pig-opencode
 ```
 
+## Tern
+
+When run directly inside a [Tern](https://stencil.so/tern) terminal pane (`TERM_PROGRAM=tern` with no multiplexer such as `TMUX`, `STY`, `ZELLIJ`, or `HERDR_ENV`), `pig-opencode` draws natively via the Tern Surface Protocol (TSP) using `pig-tern/frontend`. Outside Tern—or if Tern stops answering mid-run—it transparently runs `pig-opencode`'s ANSI frontend.
+
+### What is native
+
+- **Brand & welcome**: `pig-opencode` welcome card (`card[opencode.welcome]`) with product name, version, and shortcut hints.
+- **Tool cards & diffs**: OpenCode's tools map to native TSP nodes: `edit`, `write`, and `patch`/`apply_patch` carry `diff` children with `+N -M` stats; `shell`/`bash` use command targets and `code` output; `subagent`/`task` render as `agent` rows; `todowrite` renders as a `checklist`; `read`, `glob`, `grep`, `list`, `execute`, `question`, `skill`, `webfetch`, and `websearch` render as `tool` cards with OpenCode titles and targets.
+- **Exploration grouping**: consecutive `read`/`glob`/`grep`/`list`/`webfetch`/`websearch` calls fold into a collapsible `tool[opencode.group.exploration]` summary (`Explored: N reads, M searches, K fetches`).
+- **Sidebar**: on panes ≥ 120 columns, a right-docked `overlay[opencode.sidebar]` shows session/agent/model/workspace (`kv`), context usage (`meter`), tokens/cost (`stats`), todos (`checklist`), modified files (`kv`), and MCP status (`kv`).
+- **Structured transcript & dock**: native `toast`, `AssistantTurn` (`col[pig.assistant]`), inline `FormCard` (`card[pig.form]`), caret-anchored autocomplete overlay, custom working row (`row[opencode.working]` with `spinner`, `elapsed`, and `Stop` button), and post-turn receipt (`text[opencode.receipt]`), plus Tern's native pickers, prefs sheet, editor, and status strip.
+
+### Opt-outs
+
+- `PIG_TUI_NATIVE=0` (or `TERN_TSP=0`): disables native Tern drawing and uses `pig-opencode`'s ANSI frontend inside Tern.
+- `PIG_OPENCODE_STOCK_TUI=1`: disables both native Tern drawing and `pig-opencode`'s ANSI frontend, falling back to PiG's stock TUI.
+
 ## Development & Verification
 
 ```bash

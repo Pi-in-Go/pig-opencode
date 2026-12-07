@@ -33,6 +33,7 @@ import (
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
+	ternfe "github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend"
 )
 
 const (
@@ -43,7 +44,7 @@ const (
 
 // Frontend is the member's factory, the symbol the Piglet build registers.
 func Frontend() fe.Frontend {
-	return &opencodeFrontend{}
+	return ternfe.Or(newOpencodeNativeFrontend(), &opencodeFrontend{})
 }
 
 type opencodeFrontend struct{}
