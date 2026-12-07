@@ -97,8 +97,8 @@ func TestTernNativeBrandWelcomeAndStructuredTranscript(t *testing.T) {
 	if turns := terntest.NodesByRole(ops, "pig.assistant"); len(turns) != 1 {
 		t.Fatalf("expected native pig.assistant turn, got %d", len(turns))
 	}
-	if forms := terntest.NodesByRole(ops, "pig.form"); len(forms) != 1 {
-		t.Fatalf("expected native pig.form card, got %d", len(forms))
+	if forms := terntest.NodesByRole(ops, "opencode.permission"); len(forms) != 1 {
+		t.Fatalf("expected custom opencode.permission card, got %d", len(forms))
 	}
 }
 
@@ -264,13 +264,11 @@ func TestTernNativeToolCardsAndGrouping(t *testing.T) {
 	}
 }
 
-func TestTernNativeSidebarWorkingStopAutocompleteAndReceipt(t *testing.T) {
+func TestTernNativeSidebarWorkingStopAndAutocomplete(t *testing.T) {
 	host := terntest.NewHost(t)
 	host.OpenReady(Frontend(), nil)
 
 	start := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
-	end := start.Add(2 * time.Second)
-
 	ops := host.ApplyOps(
 		fe.Op{
 			Kind:   fe.Insert,
@@ -362,31 +360,270 @@ func TestTernNativeSidebarWorkingStopAutocompleteAndReceipt(t *testing.T) {
 		return host.Interrupts() == 1
 	})
 
-	// Removing working and reporting LastTurnEndedAt renders the OpenCode turn receipt.
-	ops = host.ApplyOps(
+}
+
+func TestTernNativeCompactionRuleAndAssistantTurnFooter(t *testing.T) {
+	host := terntest.NewHost(t)
+	host.OpenReady(Frontend(), nil)
+
+	ops := host.ApplyOps(
 		fe.Op{
-			Kind:   fe.Update,
+			Kind:   fe.Insert,
 			Region: fe.RegionDock,
 			ID:     "footer",
-			Index:  2,
+			Index:  0,
 			Node: fe.Footer{
-				SessionName:          "Fix parser",
-				Model:                "claude-sonnet-4",
-				LastTurnEndedAt:      end,
-				LastTurnTokensPerSec: 42.5,
-				ExtensionStatuses:    []string{"opencode:agent=Plan"},
+				Model:             "claude-sonnet-4",
+				ExtensionStatuses: []string{"opencode:agent=Plan"},
 			},
 		},
 		fe.Op{
-			Kind:   fe.Remove,
-			Region: fe.RegionDock,
-			ID:     "working",
+			Kind:   fe.Insert,
+			Region: fe.RegionMain,
+			ID:     "compact1",
 			Index:  0,
+			Node:   fe.Toast{Level: fe.ToastInfo, Text: "Context compacted (120k → 30k tokens)"},
+		},
+		fe.Op{
+			Kind:   fe.Insert,
+			Region: fe.RegionMain,
+			ID:     "turn1",
+			Index:  1,
+			Node: fe.AssistantTurn{
+				Streaming: false,
+				Parts: []fe.AssistantPart{
+					{ID: "md", Markdown: &fe.MarkdownText{Role: fe.RoleAssistant, Text: "Refactored."}},
+				},
+				TurnUsage: &fe.TurnUsage{Output: 100, Duration: 2 * time.Second},
+			},
 		},
 	)
-	rcpt := terntest.NodeByID(ops, "dock.receipt")
-	if rcpt == nil || rcpt["k"] != tern.KindText || terntest.StringProp(rcpt, "role") != "opencode.receipt" {
-		t.Fatalf("turn receipt = %#v", rcpt)
+
+	// Compaction toast renders as a horizontal rule divider.
+	rule := terntest.NodeByID(ops, "n.compact1")
+	if rule == nil || rule["k"] != tern.KindRule || terntest.StringProp(rule, "role") != "opencode.compaction" ||
+		terntest.StringProp(rule, "label") != "Compaction" {
+		t.Fatalf("compaction rule = %#v", rule)
+	}
+
+	// Settled AssistantTurn includes OpenCode's agent-coloured per-turn footer.
+	footer := terntest.NodeByID(ops, "n.turn1.footer")
+	if footer == nil || footer["k"] != tern.KindText || terntest.StringProp(footer, "role") != "opencode.turn.footer" {
+		t.Fatalf("assistant turn footer = %#v", footer)
+	}
+	spans, _ := terntest.Props(footer)["spans"].([]any)
+	var joined strings.Builder
+	for _, sp := range spans {
+		if m, ok := sp.(map[string]any); ok {
+			if txt, ok := m["t"].(string); ok {
+				joined.WriteString(txt)
+			}
+		}
+	}
+	got := joined.String()
+	if !strings.Contains(got, "Plan") || !strings.Contains(got, "claude-sonnet-4") || !strings.Contains(got, "2.0s") {
+		t.Fatalf("assistant turn footer text = %q, want Plan, model, and duration", got)
+	}
+}
+
+func TestTernNativePermissionPromptStagesAndQuestionPrompt(t *testing.T) {
+	host := terntest.NewHost(t)
+	host.OpenReady(Frontend(), nil)
+
+	permCard := fe.FormCard{
+		FormID: "perm-1",
+		Title:  "Permission required",
+		Sections: []fe.FormSection{{
+			ID:          "opencode-permission",
+			Title:       "shell",
+			Description: "rm -rf dist",
+			Fields: []fe.FormField{{
+				ID:      "decision",
+				Kind:    "radio",
+				Default: "once",
+				Options: []fe.FormOption{
+					{Value: "once", Label: "Allow once"},
+					{Value: "always", Label: "Allow always", Description: "shell(rm *)"},
+					{Value: "reject", Label: "Reject"},
+				},
+			}},
+		}},
+	}
+	qCard := fe.FormCard{
+		FormID:     "q-1",
+		Title:      "Questions",
+		SubmitText: "Submit",
+		Sections: []fe.FormSection{{
+			ID:    "sec_0",
+			Title: "Deployment",
+			Fields: []fe.FormField{{
+				ID:         "q_0",
+				Kind:       "radio",
+				Label:      "Target environment?",
+				Required:   true,
+				AllowOther: true,
+				Options: []fe.FormOption{
+					{Value: "Staging", Label: "Staging"},
+					{Value: "Production", Label: "Production"},
+				},
+			}},
+		}},
+	}
+
+	ops := host.ApplyOps(
+		fe.Op{Kind: fe.Insert, Region: fe.RegionMain, ID: "fperm", Index: 0, Node: permCard},
+		fe.Op{Kind: fe.Insert, Region: fe.RegionMain, ID: "fq", Index: 1, Node: qCard},
+	)
+
+	// Permission prompt stage 1 renders as card[opencode.permission].
+	pNode := terntest.NodeByID(ops, "n.fperm")
+	if pNode == nil || pNode["k"] != tern.KindCard || terntest.StringProp(pNode, "role") != "opencode.permission" {
+		t.Fatalf("permission card = %#v", pNode)
+	}
+
+	// Advance to reject-with-feedback second stage, type reason, and confirm.
+	host.Out().Take()
+	host.Event(`{"ev":"action","sf":"pig","id":"n.fperm.opt.reject_reason","act":"perm.reject_reason"}`)
+	host.Eventually("permission reject stage card", func() bool {
+		for _, f := range host.Frames() {
+			rawOps, _ := f.Body["ops"].([]any)
+			if rej := terntest.NodeByID(rawOps, "n.fperm"); rej != nil &&
+				terntest.StringProp(rej, "role") == "opencode.permission.reject" {
+				return true
+			}
+		}
+		return false
+	})
+	host.Event(`{"ev":"edit","sf":"pig","id":"n.fperm.reason","from":0,"to":0,"text":"use safe clean"}`)
+	host.Event(`{"ev":"action","sf":"pig","id":"n.fperm.confirm","act":"perm.reject_confirm"}`)
+	host.Eventually("permission reject submit", func() bool {
+		subs := host.FormSubmits()
+		return len(subs) == 1 && subs[0].FormID == "perm-1" && subs[0].Submitted &&
+			subs[0].Values["decision"] == "reject" && subs[0].Values["reason"] == "use safe clean"
+	})
+
+	// Question prompt renders as native questions[opencode.question] and submits selected answer.
+	qNode := terntest.NodeByID(ops, "n.fq")
+	if qNode == nil || qNode["k"] != tern.KindQuestions || terntest.StringProp(qNode, "role") != "opencode.question" {
+		t.Fatalf("question card = %#v", qNode)
+	}
+	host.Event(`{"ev":"change","sf":"pig","id":"n.fq","item":"q_0","value":"Staging"}`)
+	host.Event(`{"ev":"action","sf":"pig","id":"n.fq","act":"submit"}`)
+	host.Eventually("question form submit", func() bool {
+		subs := host.FormSubmits()
+		return len(subs) == 2 && subs[1].FormID == "q-1" && subs[1].Submitted &&
+			subs[1].Values["q_0"] == "Staging"
+	})
+
+	// Permission "Allow always" submits decision="always" (persisted by extension's pe.saved.Add).
+	permAlways := permCard
+	permAlways.FormID = "perm-2"
+	qOther := qCard
+	qOther.FormID = "q-2"
+	host.ApplyOps(
+		fe.Op{Kind: fe.Insert, Region: fe.RegionMain, ID: "fperm2", Index: 2, Node: permAlways},
+		fe.Op{Kind: fe.Insert, Region: fe.RegionMain, ID: "fq2", Index: 3, Node: qOther},
+	)
+	host.Event(`{"ev":"action","sf":"pig","id":"n.fperm2.opt.always","act":"perm.always"}`)
+	host.Eventually("permission allow always submit", func() bool {
+		subs := host.FormSubmits()
+		return len(subs) == 3 && subs[2].FormID == "perm-2" && subs[2].Submitted &&
+			subs[2].Values["decision"] == "always"
+	})
+
+	// Question free-text "other" input edits and submits custom answer.
+	host.Event(`{"ev":"edit","sf":"pig","id":"n.fq2.q_0.other","from":0,"to":0,"text":"Canary"}`)
+	host.Event(`{"ev":"action","sf":"pig","id":"n.fq2","act":"submit"}`)
+	host.Eventually("question other input submit", func() bool {
+		subs := host.FormSubmits()
+		return len(subs) == 4 && subs[3].FormID == "q-2" && subs[3].Submitted &&
+			subs[3].Values["q_0"] == "Canary"
+	})
+}
+
+func TestTernNativeFooterFilterAndOnKey(t *testing.T) {
+	host := terntest.NewHost(t)
+	host.OpenReady(Frontend(), nil)
+
+	ops := host.ApplyOps(
+		fe.Op{
+			Kind:   fe.Insert,
+			Region: fe.RegionDock,
+			ID:     "footer",
+			Index:  0,
+			Node: fe.Footer{
+				Model: "claude-sonnet-4",
+				ExtensionStatuses: []string{
+					"opencode:agent=Build",
+					"opencode:todos=[✓] Audit",
+					"opencode:modified=a.go",
+					"opencode:mcp=[github]",
+					"opencode:theme=opencode",
+					"custom:ready",
+				},
+			},
+		},
+	)
+
+	// Bottom status strip filters internal opencode:* machine statuses, showing clean agent + non-internal statuses.
+	var statusTexts []string
+	for _, n := range terntest.NodesByKind(ops, tern.KindSeg) {
+		if txt := terntest.StringProp(n, "text"); txt != "" {
+			statusTexts = append(statusTexts, txt)
+		}
+	}
+	joined := strings.Join(statusTexts, " | ")
+	if strings.Contains(joined, "opencode:") {
+		t.Fatalf("status strip leaked raw opencode:* machine state: %q", joined)
+	}
+	if !strings.Contains(joined, "Build") || !strings.Contains(joined, "custom:ready") {
+		t.Fatalf("status strip = %q, want Build and custom:ready", joined)
+	}
+	// Raw footer still reaches SideRegion (todos, modified, mcp still render).
+	if todos := terntest.NodeByID(ops, "layer.side.todos"); todos == nil || todos["k"] != tern.KindChecklist {
+		t.Fatalf("sidebar should still receive raw opencode:todos, got %#v", todos)
+	}
+
+	// Shift+Tab toggles Build -> /plan; updating agent to Plan then toggles Plan -> /build.
+	if !host.Session().HandleInput("\x1b[Z") {
+		t.Fatal("expected Shift+Tab to be consumed by OnKey")
+	}
+	if sends := host.Sends(); len(sends) != 1 || sends[0] != "/plan" {
+		t.Fatalf("Shift+Tab from Build sends = %v, want [/plan]", sends)
+	}
+	host.ApplyOps(fe.Op{
+		Kind:   fe.Update,
+		Region: fe.RegionDock,
+		ID:     "footer",
+		Index:  0,
+		Node: fe.Footer{
+			Model:             "claude-sonnet-4",
+			ExtensionStatuses: []string{"opencode:agent=Plan"},
+		},
+	})
+	if !host.Session().HandleInput("\x1b[Z") {
+		t.Fatal("expected Shift+Tab to be consumed by OnKey")
+	}
+	if sends := host.Sends(); len(sends) != 2 || sends[1] != "/build" {
+		t.Fatalf("Shift+Tab from Plan sends = %v, want [/plan /build]", sends)
+	}
+
+	// Ctrl+T while idle sends /thinking; while working it is not consumed.
+	if !host.Session().HandleInput("\x14") {
+		t.Fatal("expected Ctrl+T while idle to be consumed by OnKey")
+	}
+	if sends := host.Sends(); len(sends) != 3 || sends[2] != "/thinking" {
+		t.Fatalf("Ctrl+T sends = %v, want [..., /thinking]", sends)
+	}
+	host.ApplyOps(fe.Op{
+		Kind:   fe.Insert,
+		Region: fe.RegionDock,
+		ID:     "working",
+		Index:  1,
+		Node:   fe.Working{Message: "Working…"},
+	})
+	if host.Session().HandleInput("\x14") {
+		t.Fatal("expected Ctrl+T while working to pass through")
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"sync"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	ternfe "github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend"
@@ -23,7 +24,27 @@ type opencodeNativeFrontend struct {
 	inner fe.Frontend
 }
 
+// opencodeNativeState holds interactive UI state shared across native Tern
+// form card callbacks (multi-stage permission reject flow and question answers).
+type opencodeNativeState struct {
+	mu sync.Mutex
+
+	lastAgent   string                    // latest agent seen in Footer.ExtensionStatuses ("Build", "Plan", ...)
+	permStage   map[string]string         // formID -> "permission" | "reject"
+	permReason  map[string]string         // formID -> reject feedback text
+	questionAns map[string]map[string]any // formID -> fieldID -> answer
+}
+
+func newOpencodeNativeState() *opencodeNativeState {
+	return &opencodeNativeState{
+		lastAgent:   "Build",
+		permStage:   map[string]string{},
+		permReason:  map[string]string{},
+		questionAns: map[string]map[string]any{},
+	}
+}
 func newOpencodeNativeFrontend() fe.Frontend {
+	st := newOpencodeNativeState()
 	return opencodeNativeFrontend{
 		inner: ternfe.FrontendWith(ternfe.Options{
 			Brand: &ternfe.Brand{
@@ -41,8 +62,17 @@ func newOpencodeNativeFrontend() fe.Frontend {
 				Head:    ui.T(opencodeBrandName),
 				Nodes:   opencodeSideRegionNodes,
 			},
-			WorkingRenderer: opencodeWorkingRenderer,
-			TurnReceipt:     opencodeTurnReceipt,
+			FormCardRenderer: &ternfe.FormCardRenderer{
+				Build:    st.buildFormCard,
+				OnAction: st.onFormCardAction,
+				OnChange: st.onFormCardChange,
+				OnEdit:   st.onFormCardEdit,
+			},
+			ToastMapper:         opencodeToastMapper,
+			AssistantTurnFooter: opencodeAssistantTurnFooter,
+			WorkingRenderer:     opencodeWorkingRenderer,
+			FooterFilter:        st.filterFooter,
+			OnKey:               st.onKey,
 			StructuredTranscript: fe.StructuredTranscriptOptions{
 				Toasts:         true,
 				AssistantTurns: true,
@@ -51,7 +81,6 @@ func newOpencodeNativeFrontend() fe.Frontend {
 		}),
 	}
 }
-
 func (f opencodeNativeFrontend) Open(env fe.Env) (fe.Session, error) {
 	if env.Getenv == nil {
 		return nil, nil
@@ -83,10 +112,10 @@ func opencodeWelcomeNode(ctx ternfe.WelcomeContext) (tern.WireNode, bool) {
 					map[string]any{"t": " · ", "s": "dim"},
 					map[string]any{"t": "Build / Plan / Explore", "s": "muted"},
 					map[string]any{"t": " · ", "s": "dim"},
-					map[string]any{"t": "ctrl+p", "s": "mono"},
-					map[string]any{"t": " commands · ", "s": "dim"},
-					map[string]any{"t": "tab", "s": "mono"},
+					map[string]any{"t": "shift+tab", "s": "mono"},
 					map[string]any{"t": " switch agent · ", "s": "dim"},
+					map[string]any{"t": "ctrl+t", "s": "mono"},
+					map[string]any{"t": " thinking · ", "s": "dim"},
 					map[string]any{"t": "/themes", "s": "mono"},
 					map[string]any{"t": " 47 themes", "s": "dim"},
 				},
@@ -816,9 +845,6 @@ func opencodeSideRegionNodes(ctx ternfe.SideRegionContext) []tern.Element {
 	if st.goal != "" {
 		pairs = append(pairs, ui.Pair{K: ui.T("Goal"), V: ui.T(sanitizeSingleRow(st.goal))})
 	}
-	if st.autoAccept {
-		pairs = append(pairs, ui.Pair{K: ui.T("Permissions"), V: ui.Spans(ui.Span{T: "Auto-accept", S: "warning"})})
-	}
 	if cwd := strings.TrimSpace(f.Cwd); cwd != "" {
 		loc := abbreviateHomePath(cwd)
 		if br := strings.TrimSpace(f.GitBranch); br != "" {
@@ -971,10 +997,41 @@ func opencodeWorkingRenderer(ctx ternfe.WorkingContext) (tern.Element, bool) {
 	}, true
 }
 
-// opencodeTurnReceipt renders OpenCode's AssistantFooter receipt in the dock
-// once a turn settles (agent · model · duration · tok/s).
-func opencodeTurnReceipt(ctx ternfe.TurnReceiptContext) (tern.Element, bool) {
-	var spans []ui.Span
+// opencodeToastMapper renders PiG compaction notices as OpenCode's horizontal
+// rule divider instead of a plain toast.
+func opencodeToastMapper(id string, toast fe.Toast) (tern.WireNode, bool) {
+	isCompaction, queued, running := isCompactionToast(toast)
+	if !isCompaction {
+		return tern.WireNode{}, false
+	}
+	label := "Compaction"
+	tone := string(ui.ToneMuted)
+	switch {
+	case queued:
+		label = "Compaction queued"
+		tone = string(ui.ToneWarning)
+	case running:
+		label = "Compacting context…"
+		tone = string(ui.ToneInfo)
+	}
+	return tern.WireNode{
+		ID: id,
+		K:  tern.KindRule,
+		P: map[string]any{
+			"role":    "opencode.compaction",
+			"variant": string(ui.RuleLine),
+			"label":   label,
+			"tone":    tone,
+		},
+	}, true
+}
+
+// opencodeAssistantTurnFooter renders OpenCode's agent-coloured per-turn footer
+// (`agent · model · duration · tok/s`) on settled AssistantTurns.
+func opencodeAssistantTurnFooter(ctx ternfe.AssistantTurnContext) (tern.WireNode, bool) {
+	if ctx.Turn.Streaming {
+		return tern.WireNode{}, false
+	}
 	agent := "Build"
 	if ctx.HasFooter {
 		st := parseOpencodeStatusesFromFooter(ctx.Footer)
@@ -982,20 +1039,432 @@ func opencodeTurnReceipt(ctx ternfe.TurnReceiptContext) (tern.Element, bool) {
 			agent = st.agent
 		}
 	}
-	spans = append(spans, ui.Span{T: agent, S: "accent"})
-	if ctx.HasFooter && ctx.Footer.Model != "" {
-		spans = append(spans, ui.Span{T: " · ", S: "dim"}, ui.Span{T: ctx.Footer.Model, S: "muted"})
+	interrupted := false
+	for _, errLine := range ctx.Turn.TerminalError {
+		low := strings.ToLower(strings.TrimSpace(stripANSI(errLine)))
+		if strings.Contains(low, "interrupted") || strings.Contains(low, "aborted") {
+			interrupted = true
+			break
+		}
 	}
-	if ctx.Duration > 0 {
-		spans = append(spans, ui.Span{T: " · ", S: "dim"}, ui.Span{T: formatDurationShort(ctx.Duration), S: "muted"})
+	agentStyle := "accent"
+	switch strings.ToLower(agent) {
+	case "plan":
+		agentStyle = "info"
+	case "shell":
+		agentStyle = "warning"
 	}
-	if ctx.HasFooter && ctx.Footer.LastTurnTokensPerSec > 0 {
-		spans = append(spans, ui.Span{T: " · ", S: "dim"}, ui.Span{T: fmt.Sprintf("%.1f tok/s", ctx.Footer.LastTurnTokensPerSec), S: "muted"})
+	if len(ctx.Turn.TerminalError) > 0 && !interrupted {
+		agentStyle = "muted"
 	}
-	return ui.Text{
-		Common: ui.Common{Key: "receipt", Role: "opencode.receipt"},
-		Spans:  spans,
+
+	spans := []any{map[string]any{"t": agent, "s": agentStyle}}
+	if ctx.HasFooter && strings.TrimSpace(ctx.Footer.Model) != "" {
+		spans = append(spans,
+			map[string]any{"t": " · ", "s": "dim"},
+			map[string]any{"t": strings.TrimSpace(ctx.Footer.Model), "s": "muted"},
+		)
+	}
+	if ctx.Turn.TurnUsage != nil && ctx.Turn.TurnUsage.Duration > 0 {
+		spans = append(spans,
+			map[string]any{"t": " · ", "s": "dim"},
+			map[string]any{"t": formatDurationShort(ctx.Turn.TurnUsage.Duration), "s": "muted"},
+		)
+		if ctx.Turn.TurnUsage.Output > 0 && ctx.Turn.TurnUsage.Duration.Seconds() > 0 {
+			tps := float64(ctx.Turn.TurnUsage.Output) / ctx.Turn.TurnUsage.Duration.Seconds()
+			spans = append(spans,
+				map[string]any{"t": " · ", "s": "dim"},
+				map[string]any{"t": fmt.Sprintf("%.1f tok/s", tps), "s": "muted"},
+			)
+		}
+	}
+	if interrupted {
+		spans = append(spans,
+			map[string]any{"t": " · ", "s": "dim"},
+			map[string]any{"t": "interrupted", "s": "warning"},
+		)
+	}
+	return tern.WireNode{
+		ID: ctx.ID + ".footer",
+		K:  tern.KindText,
+		P: map[string]any{
+			"role":  "opencode.turn.footer",
+			"spans": spans,
+		},
 	}, true
+}
+
+// isQuestionFormCard reports whether a FormCard is OpenCode's question tool dialog.
+func isQuestionFormCard(card fe.FormCard) bool {
+	if strings.EqualFold(strings.TrimSpace(card.Title), "Questions") {
+		return true
+	}
+	if len(card.Sections) > 0 && strings.HasPrefix(card.Sections[0].ID, "sec_") &&
+		len(card.Sections[0].Fields) > 0 && strings.HasPrefix(card.Sections[0].Fields[0].ID, "q_") {
+		return true
+	}
+	return false
+}
+
+func (s *opencodeNativeState) buildFormCard(ctx ternfe.FormCardContext) (tern.WireNode, bool) {
+	if isPermissionFormCard(ctx.Card) {
+		return s.buildPermissionFormCard(ctx), true
+	}
+	if isQuestionFormCard(ctx.Card) {
+		return s.buildQuestionFormCard(ctx), true
+	}
+	return tern.WireNode{}, false
+}
+
+func (s *opencodeNativeState) buildPermissionFormCard(ctx ternfe.FormCardContext) tern.WireNode {
+	s.mu.Lock()
+	stage := s.permStage[ctx.Card.FormID]
+	if stage == "" {
+		stage = "permission"
+	}
+	reason := s.permReason[ctx.Card.FormID]
+	s.mu.Unlock()
+
+	if stage == "reject" {
+		return tern.WireNode{
+			ID: ctx.ID,
+			K:  tern.KindCard,
+			P: map[string]any{
+				"role": "opencode.permission.reject",
+				"tone": string(ui.ToneError),
+				"head": "✗ Reject permission",
+			},
+			C: []tern.WireNode{
+				{
+					ID: ctx.ID + ".reason",
+					K:  tern.KindInput,
+					P: map[string]any{
+						"text":        reason,
+						"placeholder": "Tell OpenCode what to do differently",
+					},
+				},
+				{
+					ID: ctx.ID + ".actions",
+					K:  tern.KindRow,
+					P:  map[string]any{"gap": "sm", "align": "center"},
+					C: []tern.WireNode{
+						{
+							ID: ctx.ID + ".back",
+							K:  tern.KindButton,
+							P: map[string]any{
+								"text":    "Back",
+								"variant": string(ui.ButtonQuiet),
+								"actions": map[string]any{"click": "perm.reject_back"},
+							},
+						},
+						{
+							ID: ctx.ID + ".confirm",
+							K:  tern.KindButton,
+							P: map[string]any{
+								"text":    "Reject",
+								"variant": string(ui.ButtonPrimary),
+								"tone":    string(ui.ToneError),
+								"actions": map[string]any{"click": "perm.reject_confirm"},
+							},
+						},
+					},
+				},
+			},
+		}
+	}
+
+	action, pattern, icon := permissionCardActionAndPattern(ctx.Card)
+	opts := permissionCardOptions(ctx.Card)
+	var children []tern.WireNode
+	if action != "" || pattern != "" {
+		var spans []any
+		if action != "" {
+			spans = append(spans, map[string]any{"t": action, "s": "strong"})
+		}
+		if pattern != "" {
+			if len(spans) > 0 {
+				spans = append(spans, map[string]any{"t": " ", "s": "dim"})
+			}
+			spans = append(spans, map[string]any{"t": pattern, "s": "mono"})
+		}
+		children = append(children, tern.WireNode{
+			ID: ctx.ID + ".target",
+			K:  tern.KindText,
+			P:  map[string]any{"spans": spans},
+		})
+	}
+	var btns []tern.WireNode
+	for _, o := range opts {
+		props := map[string]any{
+			"text":    o.label,
+			"actions": map[string]any{"click": "perm." + o.value},
+		}
+		switch o.value {
+		case "once":
+			props["variant"] = string(ui.ButtonPrimary)
+		case "reject":
+			props["tone"] = string(ui.ToneError)
+		}
+		if o.description != "" {
+			props["title"] = o.description
+		}
+		btns = append(btns, tern.WireNode{
+			ID: ctx.ID + ".opt." + o.value,
+			K:  tern.KindButton,
+			P:  props,
+		})
+	}
+	btns = append(btns, tern.WireNode{
+		ID: ctx.ID + ".opt.reject_reason",
+		K:  tern.KindButton,
+		P: map[string]any{
+			"text":    "Reject with feedback",
+			"variant": string(ui.ButtonQuiet),
+			"actions": map[string]any{"click": "perm.reject_reason"},
+		},
+	})
+	children = append(children, tern.WireNode{
+		ID: ctx.ID + ".actions",
+		K:  tern.KindRow,
+		P:  map[string]any{"gap": "sm", "align": "center"},
+		C:  btns,
+	})
+	return tern.WireNode{
+		ID: ctx.ID,
+		K:  tern.KindCard,
+		P: map[string]any{
+			"role": "opencode.permission",
+			"tone": string(ui.ToneWarning),
+			"head": strings.TrimSpace(icon + " Permission required"),
+		},
+		C: children,
+	}
+}
+
+func (s *opencodeNativeState) buildQuestionFormCard(ctx ternfe.FormCardContext) tern.WireNode {
+	s.mu.Lock()
+	ans := make(map[string]any, len(ctx.Values))
+	for k, v := range ctx.Values {
+		ans[k] = v
+	}
+	for k, v := range s.questionAns[ctx.Card.FormID] {
+		ans[k] = v
+	}
+	s.mu.Unlock()
+
+	var items []any
+	var children []tern.WireNode
+	for _, sec := range ctx.Card.Sections {
+		for _, f := range sec.Fields {
+			choices := make([]any, 0, len(f.Options))
+			for _, o := range f.Options {
+				c := map[string]any{
+					"value": o.Value,
+					"label": o.Label,
+				}
+				if o.Description != "" {
+					c["detail"] = o.Description
+				}
+				choices = append(choices, c)
+			}
+			q := map[string]any{
+				"id":       f.ID,
+				"prompt":   f.Label,
+				"choices":  choices,
+				"multi":    f.Kind == "checkbox",
+				"required": f.Required,
+			}
+			if sec.Title != "" {
+				q["description"] = sec.Title
+			}
+			if f.AllowOther {
+				q["other"] = map[string]any{"placeholder": "Type your own answer"}
+				otherText, _ := ans[f.ID].(string)
+				children = append(children, tern.WireNode{
+					ID: ctx.ID + "." + f.ID + ".other",
+					K:  tern.KindInput,
+					P: map[string]any{
+						"text":        otherText,
+						"placeholder": "Type your own answer",
+					},
+				})
+			}
+			items = append(items, q)
+		}
+	}
+	submitLabel := strings.TrimSpace(ctx.Card.SubmitText)
+	if submitLabel == "" {
+		submitLabel = "Submit"
+	}
+	return tern.WireNode{
+		ID: ctx.ID,
+		K:  tern.KindQuestions,
+		P: map[string]any{
+			"role":    "opencode.question",
+			"variant": string(ui.QuestionsList),
+			"items":   items,
+			"answers": ans,
+			"submit":  submitLabel,
+		},
+		C: children,
+	}
+}
+
+func (s *opencodeNativeState) onFormCardAction(ctx ternfe.FormCardContext, ev *tern.Action) {
+	if ev == nil {
+		return
+	}
+	if isPermissionFormCard(ctx.Card) {
+		switch ev.Act {
+		case "perm.once":
+			s.clearPermState(ctx.Card.FormID)
+			ctx.Submit(true, map[string]any{"decision": "once"}, nil)
+		case "perm.always":
+			s.clearPermState(ctx.Card.FormID)
+			ctx.Submit(true, map[string]any{"decision": "always"}, nil)
+		case "perm.reject":
+			s.clearPermState(ctx.Card.FormID)
+			ctx.Submit(true, map[string]any{"decision": "reject"}, nil)
+		case "perm.reject_reason":
+			s.mu.Lock()
+			s.permStage[ctx.Card.FormID] = "reject"
+			s.mu.Unlock()
+			ctx.Refresh()
+		case "perm.reject_back":
+			s.clearPermState(ctx.Card.FormID)
+			ctx.Refresh()
+		case "perm.reject_confirm":
+			s.mu.Lock()
+			reason := strings.TrimSpace(s.permReason[ctx.Card.FormID])
+			delete(s.permStage, ctx.Card.FormID)
+			delete(s.permReason, ctx.Card.FormID)
+			s.mu.Unlock()
+			vals := map[string]any{"decision": "reject"}
+			if reason != "" {
+				vals["reason"] = reason
+			}
+			ctx.Submit(true, vals, nil)
+		}
+		return
+	}
+	if isQuestionFormCard(ctx.Card) {
+		switch ev.Act {
+		case "submit":
+			s.mu.Lock()
+			vals := make(map[string]any, len(ctx.Values))
+			for k, v := range ctx.Values {
+				vals[k] = v
+			}
+			for k, v := range s.questionAns[ctx.Card.FormID] {
+				vals[k] = v
+			}
+			delete(s.questionAns, ctx.Card.FormID)
+			s.mu.Unlock()
+			if m, ok := ev.Value.(map[string]any); ok {
+				for k, v := range m {
+					vals[k] = v
+				}
+			}
+			if len(ev.Values) > 0 {
+				for k, v := range ev.Values {
+					vals[k] = v
+				}
+			}
+			ctx.Submit(true, vals, nil)
+		case "cancel":
+			s.mu.Lock()
+			delete(s.questionAns, ctx.Card.FormID)
+			s.mu.Unlock()
+			ctx.Submit(false, nil, nil)
+		}
+	}
+}
+
+func (s *opencodeNativeState) onFormCardChange(ctx ternfe.FormCardContext, ev *tern.Change) {
+	if ev == nil {
+		return
+	}
+	if isPermissionFormCard(ctx.Card) {
+		if strings.HasSuffix(ev.ID, ".reason") {
+			if txt, ok := ev.Value.(string); ok {
+				s.mu.Lock()
+				s.permReason[ctx.Card.FormID] = txt
+				s.mu.Unlock()
+			}
+		}
+		return
+	}
+	if isQuestionFormCard(ctx.Card) {
+		s.mu.Lock()
+		ans := s.questionAns[ctx.Card.FormID]
+		if ans == nil {
+			ans = map[string]any{}
+			s.questionAns[ctx.Card.FormID] = ans
+		}
+		if len(ev.Values) > 0 {
+			for k, v := range ev.Values {
+				ans[k] = v
+			}
+		} else if ev.Item != "" && ev.Value != nil {
+			ans[ev.Item] = ev.Value
+		} else if ev.Name != "" && ev.Value != nil {
+			ans[ev.Name] = ev.Value
+		}
+		s.mu.Unlock()
+	}
+}
+
+func (s *opencodeNativeState) onFormCardEdit(ctx ternfe.FormCardContext, ev *tern.Edit) {
+	if ev == nil {
+		return
+	}
+	if isPermissionFormCard(ctx.Card) && strings.HasSuffix(ev.ID, ".reason") {
+		s.mu.Lock()
+		cur := s.permReason[ctx.Card.FormID]
+		s.permReason[ctx.Card.FormID] = applySimpleEdit(cur, ev.From, ev.To, ev.Text)
+		s.mu.Unlock()
+		return
+	}
+	if isQuestionFormCard(ctx.Card) && strings.HasSuffix(ev.ID, ".other") {
+		rest := strings.TrimPrefix(ev.ID, ctx.ID+".")
+		qid := strings.TrimSuffix(rest, ".other")
+		if qid == "" {
+			return
+		}
+		s.mu.Lock()
+		ans := s.questionAns[ctx.Card.FormID]
+		if ans == nil {
+			ans = map[string]any{}
+			s.questionAns[ctx.Card.FormID] = ans
+		}
+		cur, _ := ans[qid].(string)
+		ans[qid] = applySimpleEdit(cur, ev.From, ev.To, ev.Text)
+		s.mu.Unlock()
+	}
+}
+
+func (s *opencodeNativeState) clearPermState(formID string) {
+	s.mu.Lock()
+	delete(s.permStage, formID)
+	delete(s.permReason, formID)
+	s.mu.Unlock()
+}
+
+func applySimpleEdit(cur string, from, to int, insert string) string {
+	rs := []rune(cur)
+	if from < 0 {
+		from = 0
+	}
+	if from > len(rs) {
+		from = len(rs)
+	}
+	if to < from {
+		to = from
+	}
+	if to > len(rs) {
+		to = len(rs)
+	}
+	return string(rs[:from]) + insert + string(rs[to:])
 }
 
 // parseOpencodeStatusesFromFooter extracts opencodeStatus from a fe.Footer
@@ -1035,12 +1504,70 @@ func parseOpencodeStatusesFromFooter(footer fe.Footer) opencodeStatus {
 			}
 		case strings.HasPrefix(lower, "opencode:goal="):
 			st.goal = strings.TrimSpace(line[len("opencode:goal="):])
-		case strings.HasPrefix(lower, "opencode:autoaccept="):
-			v := strings.ToLower(strings.TrimSpace(line[len("opencode:autoaccept="):]))
-			st.autoAccept = v == "on" || v == "true" || v == "1"
 		}
 	}
 	return st
+}
+
+// filterFooter strips pig-opencode's internal machine-state `opencode:*`
+// entries from Footer.ExtensionStatuses before pig-tern renders the bottom
+// status strip, replacing `opencode:agent=<name>` with a clean agent label
+// while preserving any non-internal extension statuses.
+func (s *opencodeNativeState) filterFooter(f fe.Footer) fe.Footer {
+	st := parseOpencodeStatusesFromFooter(f)
+	s.mu.Lock()
+	if st.agent != "" {
+		s.lastAgent = st.agent
+	}
+	s.mu.Unlock()
+
+	if len(f.ExtensionStatuses) == 0 {
+		return f
+	}
+	out := make([]string, 0, len(f.ExtensionStatuses))
+	hasAgent := false
+	for _, raw := range f.ExtensionStatuses {
+		line := strings.TrimSpace(stripANSI(raw))
+		lower := strings.ToLower(line)
+		if strings.HasPrefix(lower, "opencode:") {
+			if strings.HasPrefix(lower, "opencode:agent=") && !hasAgent && st.agent != "" {
+				out = append(out, st.agent)
+				hasAgent = true
+			}
+			continue
+		}
+		out = append(out, raw)
+	}
+	f.ExtensionStatuses = out
+	return f
+}
+
+// onKey handles pig-opencode's interactive keybinds that have real slash-command
+// paths in native Tern mode: Shift+Tab toggles Build/Plan (matching frontend.go),
+// and Ctrl+T opens the thinking variant picker when idle.
+func (s *opencodeNativeState) onKey(ev ternfe.KeyEvent) bool {
+	if ev.Send == nil {
+		return false
+	}
+	switch {
+	case ev.Key.Is("shift+tab"):
+		s.mu.Lock()
+		agent := s.lastAgent
+		s.mu.Unlock()
+		cmd := "/plan"
+		if strings.EqualFold(agent, "Plan") {
+			cmd = "/build"
+		}
+		ev.Send(cmd)
+		return true
+	case ev.Key.Is("ctrl+t"):
+		if ev.Working {
+			return false
+		}
+		ev.Send("/thinking")
+		return true
+	}
+	return false
 }
 
 func pluralCount(n int, singular, plural string) string {
