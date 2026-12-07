@@ -869,11 +869,12 @@ func (s *session) handlePromptInputLocked(data string) PromptInputOutcome {
 		return PromptInputOutcome{Handled: true}
 	}
 
-	// Two-press Escape interrupt when a turn is running.
+	// Two-press Escape interrupt when a turn is running: first Esc arms; second Esc returns
+	// Handled=false so PiG's host input handler aborts the streaming turn cleanly (never send "/abort" as chat text).
 	if tui.MatchesKey(data, tui.Key.Escape) {
 		if _, working := s.findWorkingLocked(); working {
 			if ps.ArmOrConfirmInterrupt(time.Now()) {
-				return PromptInputOutcome{Handled: true, SendCmd: "/abort"}
+				return PromptInputOutcome{Handled: false}
 			}
 			return PromptInputOutcome{Handled: true}
 		}

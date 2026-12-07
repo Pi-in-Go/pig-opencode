@@ -88,7 +88,9 @@ func (s *session) maybeInterceptSlashCommandLocked(rawText string) (handled bool
 		}
 	case "/models":
 		if arg == "" && !s.hasConnectedModelLocked() {
-			s.openFreeModelsDialogLocked()
+			// No provider connected: open the real provider/integration connection flow
+			// instead of a hard-coded catalog of models the piglet cannot run.
+			s.openIntegrationsDialogLocked("")
 			return true, ""
 		}
 	case "/stash":
@@ -220,12 +222,6 @@ func humanizeProviderName(id string) string {
 }
 
 func buildModelDialogSelectState(models []ModelDialogItem, currentKey string, connected bool, selID string, idByKey map[string]string) *DialogSelectState {
-	favSet := make(map[string]bool)
-	for _, m := range models {
-		if m.Favorite {
-			favSet[ModelDialogKey(m.ProviderID, m.ModelID)] = true
-		}
-	}
 	var opts []DialogSelectOption
 	for _, m := range models {
 		if m.Deprecated || m.IsSpeed {
@@ -292,37 +288,6 @@ func buildModelDialogSelectState(models []ModelDialogItem, currentKey string, co
 						Act:     &fe.Action{Node: selID, Kind: fe.Dismiss},
 						SendCmd: "/connect",
 					}
-				},
-			},
-			{
-				Command:    "model.dialog.favorite",
-				Key:        "ctrl+f",
-				MatchKey:   "ctrl+f",
-				RequireSel: true,
-				Group:      "primary",
-				TitleFn: func(opt *DialogSelectOption) string {
-					if opt != nil && favSet[opt.Value] {
-						return "unfavorite"
-					}
-					return "favorite"
-				},
-				OnTrigger: func(opt *DialogSelectOption, _ *dialogManager) DialogActionResult {
-					if opt == nil || selState == nil {
-						return DialogActionResult{Handled: true}
-					}
-					favSet[opt.Value] = !favSet[opt.Value]
-					for i := range selState.Cfg.Options {
-						if selState.Cfg.Options[i].Value == opt.Value {
-							if favSet[opt.Value] {
-								selState.Cfg.Options[i].Footer = "★"
-								selState.Cfg.Options[i].SearchFooter = "★"
-							} else {
-								selState.Cfg.Options[i].Footer = ""
-								selState.Cfg.Options[i].SearchFooter = ""
-							}
-						}
-					}
-					return DialogActionResult{Handled: true}
 				},
 			},
 		},
@@ -1251,114 +1216,6 @@ func (s *session) hasConnectedModelLocked() bool {
 	return m != "" && !strings.EqualFold(m, "unknown")
 }
 
-// freeModelsCatalog lists upstream OpenCode's default free models shown in DialogFreeModels
-// when no provider is connected (packages/tui/src/component/dialog-model-free.tsx).
-var freeModelsCatalog = []struct {
-	ID     string
-	Name   string
-	Detail string
-}{
-	{ID: "opencode/big-pickle", Name: "Big Pickle", Detail: "Text · 200K"},
-	{ID: "opencode/deepseek-v4.1-flash-free", Name: "DeepSeek V4.1 Flash Free", Detail: "Text · 128K · Reasoning"},
-	{ID: "opencode/subq-savant-1.4-free", Name: "SubQ Savant 1.4 Free", Detail: "Text · 128K"},
-	{ID: "opencode/tinsel-alpha-free", Name: "Tinsel Alpha Free", Detail: "Text · 128K"},
-	{ID: "opencode/seaglass-alpha-free", Name: "Seaglass Alpha Free", Detail: "Text · 128K"},
-	{ID: "opencode/tidepool-alpha-free", Name: "Tidepool Alpha Free", Detail: "Text · 128K"},
-	{ID: "opencode/hy4-flash-free", Name: "Hy4 flash Free", Detail: "Text · 128K"},
-	{ID: "opencode/iceman-free", Name: "Iceman Free", Detail: "Text · 128K"},
-	{ID: "opencode/flint-40b-free", Name: "Flint 40B Free", Detail: "Text · 128K"},
-	{ID: "opencode/nemotron-3.5-super-vl-free", Name: "Nemotron 3.5 Super VL Free", Detail: "Text, Image · 128K"},
-	{ID: "opencode/mimo-v2.6-flash-free", Name: "MiMo-V2.6-Flash Free", Detail: "Text · 128K"},
-	{ID: "opencode/nemotron-3.5-lightning-free", Name: "Nemotron 3.5 Lightning Free", Detail: "Text · 128K"},
-}
-
-// openFreeModelsDialogLocked opens upstream DialogFreeModels when no provider is connected.
-// Matches packages/tui/src/component/dialog-model-free.tsx:
-//
-//	title="Free models", description="Connect a provider for access to more models",
-//	placeholder="Search", Detail footer ("Text · 200K"), actions ctrl+a connect provider & ctrl+f favorite.
-func (s *session) openFreeModelsDialogLocked() {
-	dm := s.ensureDialogsLocked()
-	favSet := make(map[string]bool)
-	opts := make([]DialogSelectOption, 0, len(freeModelsCatalog))
-	for _, m := range freeModelsCatalog {
-		mCopy := m
-		opts = append(opts, DialogSelectOption{
-			Value:  mCopy.ID,
-			Title:  mCopy.Name,
-			Detail: mCopy.Detail,
-			OnSelect: func(_ *dialogManager) DialogActionResult {
-				return DialogActionResult{
-					Handled: true,
-					Close:   true,
-					SendCmd: "/connect",
-				}
-			},
-		})
-	}
-	var selState *DialogSelectState
-	selState = NewDialogSelect(DialogSelectConfig{
-		ID:                "dialog-model-free",
-		Title:             "Free models",
-		Description:       "Connect a provider for access to more models",
-		Placeholder:       "Search",
-		Size:              DialogSizeMedium,
-		SearchInTitle:     false,
-		Flat:              true,
-		Current:           freeModelsCatalog[0].ID,
-		PreserveSelection: true,
-		Options:           opts,
-		Actions: []DialogSelectAction{
-			{
-				Command:  "model.dialog.provider",
-				Key:      "ctrl+a",
-				MatchKey: "ctrl+a",
-				Title:    "connect provider",
-				Group:    "secondary",
-				OnTrigger: func(_ *DialogSelectOption, _ *dialogManager) DialogActionResult {
-					s.openIntegrationsDialogLocked("")
-					return DialogActionResult{Handled: true}
-				},
-			},
-			{
-				Command:    "model.dialog.favorite",
-				Key:        "ctrl+f",
-				MatchKey:   "ctrl+f",
-				RequireSel: true,
-				Group:      "primary",
-				TitleFn: func(opt *DialogSelectOption) string {
-					if opt != nil && favSet[opt.Value] {
-						return "unfavorite"
-					}
-					return "favorite"
-				},
-				OnTrigger: func(opt *DialogSelectOption, _ *dialogManager) DialogActionResult {
-					if opt == nil || selState == nil {
-						return DialogActionResult{Handled: true}
-					}
-					favSet[opt.Value] = !favSet[opt.Value]
-					for i := range selState.Cfg.Options {
-						if selState.Cfg.Options[i].Value == opt.Value {
-							if favSet[opt.Value] {
-								selState.Cfg.Options[i].Footer = "*"
-							} else {
-								selState.Cfg.Options[i].Footer = ""
-							}
-						}
-					}
-					return DialogActionResult{Handled: true}
-				},
-			},
-		},
-	})
-	dm.Push(&DialogEntry{
-		ID:     "dialog-model-free",
-		Kind:   DialogKindSelect,
-		Size:   DialogSizeMedium,
-		Select: selState,
-	})
-}
-
 // openPluginsDialogLocked opens upstream PluginsDialog ("Plugins") showing failed and discovered
 // plugins, matching packages/tui/src/feature-plugins/system/plugins.tsx.
 func (s *session) openPluginsDialogLocked() {
@@ -1769,13 +1626,12 @@ func (s *session) openOpenDialogLocked() {
 		})
 	}
 	dm.PushSelect(DialogSelectConfig{
-		ID:               "dialog-open",
-		Title:            "Open",
-		Size:             DialogSizeLarge,
-		SearchInTitle:    true,
-		TitlePlaceholder: "Search sessions and projects",
-		EmptyMessage:     "No sessions or projects found",
-		Options:          opts,
+		ID:           "dialog-open",
+		Title:        "Open",
+		Placeholder:  "Search sessions and projects…",
+		Size:         DialogSizeLarge,
+		EmptyMessage: "No sessions or projects found",
+		Options:      opts,
 	})
 }
 

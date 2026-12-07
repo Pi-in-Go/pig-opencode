@@ -182,7 +182,7 @@ func TestSessionInlinePermissionCardAndRejectReason(t *testing.T) {
 	}
 
 	plain := stripANSI(out.String())
-	for _, want := range []string{"△ Permission required", "← edit", "Allow once", "Allow always", "Reject", "1 - old", "1 + new"} {
+	for _, want := range []string{"△ Permission required", "← edit", "Allow once", "Always allow", "Reject", "1 - old", "1 + new"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected %q in permission card, got:\n%s", want, plain)
 		}
@@ -647,8 +647,8 @@ func TestRichTurnAndPermissionAndQuestionPromptsAndComposerRealData(t *testing.T
 			t.Fatalf("permission open (%dx%d) missing header", sz.cols, sz.rows)
 		}
 		out.Reset()
-		s.HandleInput("\x1b[C") // Right -> Allow always
-		if !strings.Contains(stripANSI(out.String()), "This will allow future requests matching:") {
+		s.HandleInput("\x1b[C") // Right -> Always allow
+		if !strings.Contains(stripANSI(out.String()), "This will always allow the following patterns for this project.") {
 			t.Fatalf("permission moved (%dx%d) missing always preview", sz.cols, sz.rows)
 		}
 		s.HandleInput("\r") // Enter -> submit

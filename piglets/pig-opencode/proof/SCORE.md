@@ -19,8 +19,8 @@ Total: **69 / 90** identical
 | `command_palette` | `C-p` | 122x40 | 0 | yes |
 | `palette_move_down` | `C-p Down Down Down` | 122x40 | 0 | yes |
 | `palette_close_esc` | `C-p Escape` | 122x40 | 0 | yes |
-| `dialog_models` | `/models Enter` | 122x40 | 34 | no |
-| `dialog_models_nav` | `/models Enter Down Down` | 122x40 | 34 | no |
+| `dialog_models` | `/models Enter` | 122x40 | 36 | no |
+| `dialog_models_nav` | `/models Enter Down Down` | 122x40 | 36 | no |
 | `dialog_models_esc` | `/models Enter Escape` | 122x40 | 0 | yes |
 | `dialog_agents` | `/agents Enter` | 122x40 | 0 | yes |
 | `dialog_agents_nav` | `/agents Enter Down` | 122x40 | 0 | yes |
@@ -80,7 +80,7 @@ Total: **69 / 90** identical
 | `dialog_themes_filter` | `/themes Enter n o r` | 122x40 | 0 | yes |
 | `dialog_settings_filt` | `/settings Enter s i d` | 122x40 | 6 | no |
 | `palette_filter_the` | `C-p t h e` | 122x40 | 7 | no |
-| `slash_open_dialog` | `/open Enter` | 122x40 | 30 | no |
+| `slash_open_dialog` | `/open Enter` | 122x40 | 24 | no |
 | `slash_open_esc` | `/open Enter Escape` | 122x40 | 0 | yes |
 | `slash_debug_dialog` | `/debug Enter` | 122x40 | 20 | no |
 | `slash_debug_esc` | `/debug Enter Escape` | 122x40 | 0 | yes |

@@ -1479,14 +1479,18 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 		}
 	}
 	if !hasEd || displayText == "" {
-		placeholder := `Ask anything… "Fix a TODO in the codebase"`
-		if displayAgent == "Shell" {
-			placeholder = `Run a command… "ls -la"`
-		} else if hasEd && ed.Placeholder != "" {
-			placeholder = ed.Placeholder
+		if s.hasConversationLocked() && displayAgent != "Shell" {
+			lines = append(lines, padRow(""))
+		} else {
+			placeholder := `Ask anything… "Fix a TODO in the codebase"`
+			if displayAgent == "Shell" {
+				placeholder = `Run a command… "ls -la"`
+			} else if hasEd && ed.Placeholder != "" {
+				placeholder = ed.Placeholder
+			}
+			ph := fgHex(s.theme.TextMuted) + bgHex(bg) + clipANSI(placeholder, innerW) + ansiReset
+			lines = append(lines, padRow(ph))
 		}
-		ph := fgHex(s.theme.TextMuted) + bgHex(bg) + clipANSI(placeholder, innerW) + ansiReset
-		lines = append(lines, padRow(ph))
 	} else {
 		maxComposerRows := s.rows / 3
 		if maxComposerRows < 6 {
@@ -2286,25 +2290,33 @@ func (s *session) renderMarkdownBodyLocked(text string, width int) []string {
 	var codeBuf []string
 
 	flushCode := func() {
-		bg := s.theme.BackgroundPanel
-		bar := fgHex(s.theme.BorderSubtle) + bgHex(bg) + "┃" + ansiReset
-		innerW := width - 2
-		if innerW < 4 {
-			innerW = 4
-		}
-		if fenceLang != "" {
-			hdr := fgHex(s.theme.TextMuted) + bgHex(bg) + fenceLang + ansiReset
-			out = append(out, bar+bgHex(bg)+" "+ansiReset+padRightBg(hdr, bg, innerW))
-		}
+		bg := s.theme.Background
 		for _, cl := range codeBuf {
 			styled := s.highlightCodeLineLocked(sanitizeTerminalLine(cl), fenceLang, bg)
-			out = append(out, bar+bgHex(bg)+" "+ansiReset+padRightBg(styled, bg, innerW))
+			out = append(out, styled)
 		}
 		codeBuf = codeBuf[:0]
 	}
-
-	for _, raw := range rawLines {
+	for idx := 0; idx < len(rawLines); idx++ {
+		raw := rawLines[idx]
 		trimmed := strings.TrimSpace(raw)
+		// GFM pipe tables (`| h1 | h2 |` + `|---|---|`) rendered with box-drawing borders.
+		if !inFence && strings.HasPrefix(trimmed, "|") && strings.HasSuffix(trimmed, "|") && idx+1 < len(rawLines) && isMarkdownTableSep(rawLines[idx+1]) {
+			var tableRows [][]string
+			tableRows = append(tableRows, parseMarkdownTableRow(trimmed))
+			idx += 2
+			for idx < len(rawLines) {
+				rt := strings.TrimSpace(rawLines[idx])
+				if !strings.HasPrefix(rt, "|") || !strings.HasSuffix(rt, "|") {
+					idx--
+					break
+				}
+				tableRows = append(tableRows, parseMarkdownTableRow(rt))
+				idx++
+			}
+			out = append(out, s.renderMarkdownTableLocked(tableRows, width)...)
+			continue
+		}
 		if strings.HasPrefix(trimmed, "```") {
 			if !inFence {
 				inFence = true
@@ -2364,7 +2376,7 @@ func (s *session) renderMarkdownBodyLocked(text string, width int) []string {
 			}
 			continue
 		}
-		// Unordered bullet lists.
+		// Unordered bullet lists (upstream renders `- `).
 		if strings.HasPrefix(trimmed, "- ") || strings.HasPrefix(trimmed, "* ") {
 			indent := len(raw) - len(strings.TrimLeft(raw, " "))
 			if indent > 8 {
@@ -2379,7 +2391,7 @@ func (s *session) renderMarkdownBodyLocked(text string, width int) []string {
 			wrapped := wrapPlain(body, avail)
 			for i, wl := range wrapped {
 				if i == 0 {
-					out = append(out, lead+styleFg(s.theme.TextMuted, "•")+" "+s.renderInlineMarkdownLocked(wl))
+					out = append(out, lead+styleFg(s.theme.TextMuted, "-")+" "+s.renderInlineMarkdownLocked(wl))
 				} else {
 					out = append(out, lead+"  "+s.renderInlineMarkdownLocked(wl))
 				}
@@ -2421,6 +2433,108 @@ func (s *session) renderMarkdownBodyLocked(text string, width int) []string {
 	if inFence && len(codeBuf) > 0 {
 		flushCode()
 	}
+	return out
+}
+
+func isMarkdownTableSep(line string) bool {
+	t := strings.TrimSpace(line)
+	if !strings.HasPrefix(t, "|") || !strings.HasSuffix(t, "|") {
+		return false
+	}
+	inner := strings.Trim(t, "|")
+	if inner == "" {
+		return false
+	}
+	hasDash := false
+	for _, r := range inner {
+		switch r {
+		case '-', ':', '|', ' ', '\t':
+			if r == '-' {
+				hasDash = true
+			}
+		default:
+			return false
+		}
+	}
+	return hasDash
+}
+
+func parseMarkdownTableRow(line string) []string {
+	inner := strings.TrimPrefix(strings.TrimSuffix(strings.TrimSpace(line), "|"), "|")
+	parts := strings.Split(inner, "|")
+	for i := range parts {
+		parts[i] = strings.TrimSpace(parts[i])
+	}
+	return parts
+}
+
+func (s *session) renderMarkdownTableLocked(rows [][]string, width int) []string {
+	if len(rows) == 0 {
+		return nil
+	}
+	cols := 0
+	for _, r := range rows {
+		if len(r) > cols {
+			cols = len(r)
+		}
+	}
+	if cols == 0 {
+		return nil
+	}
+	avail := width - (cols + 1) - cols*2
+	if avail < cols*2 {
+		avail = cols * 2
+	}
+	colW := make([]int, cols)
+	base := avail / cols
+	rem := avail % cols
+	for c := range cols {
+		colW[c] = base
+		if c < rem {
+			colW[c]++
+		}
+	}
+	borderFg := s.theme.BorderSubtle
+	makeBorder := func(left, mid, right string) string {
+		var b strings.Builder
+		b.WriteString(left)
+		for c, w := range colW {
+			if c > 0 {
+				b.WriteString(mid)
+			}
+			b.WriteString(strings.Repeat("─", w+2))
+		}
+		b.WriteString(right)
+		return styleFg(borderFg, b.String())
+	}
+	out := make([]string, 0, len(rows)*2+1)
+	out = append(out, makeBorder("┌", "┬", "┐"))
+	for ri, r := range rows {
+		var b strings.Builder
+		b.WriteString(styleFg(borderFg, "│"))
+		for c, w := range colW {
+			cell := ""
+			if c < len(r) {
+				cell = r[c]
+			}
+			clipped := clipPlainToWidth(cell, w)
+			pad := w - visibleWidth(clipped)
+			if pad < 0 {
+				pad = 0
+			}
+			if ri == 0 {
+				b.WriteString(" " + styleFgBold(s.theme.Text, clipped) + strings.Repeat(" ", pad) + " ")
+			} else {
+				b.WriteString(" " + styleFg(s.theme.Text, clipped) + strings.Repeat(" ", pad) + " ")
+			}
+			b.WriteString(styleFg(borderFg, "│"))
+		}
+		out = append(out, b.String())
+		if ri < len(rows)-1 {
+			out = append(out, makeBorder("├", "┼", "┤"))
+		}
+	}
+	out = append(out, makeBorder("└", "┴", "┘"))
 	return out
 }
 

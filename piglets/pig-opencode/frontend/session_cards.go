@@ -271,7 +271,7 @@ func (s *session) renderPermissionCardLocked(card fe.FormCard, width int) []stri
 	// otherwise show EditBody diff preview (if diff present) or pattern lines.
 	selectedOpt := opts[s.permCard.optionIdx]
 	if selectedOpt.value == "always" {
-		out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+"  This will allow future requests matching:"+ansiReset))
+		out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+"  This will always allow the following patterns for this project."+ansiReset))
 		rulePreview := selectedOpt.description
 		if rulePreview == "" {
 			rulePreview = pattern
@@ -279,7 +279,7 @@ func (s *session) renderPermissionCardLocked(card fe.FormCard, width int) []stri
 		if rulePreview == "" {
 			rulePreview = action + " *"
 		}
-		out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+"  "+sanitizeSingleRow(rulePreview)+ansiReset))
+		out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+"  - "+sanitizeSingleRow(rulePreview)+ansiReset))
 	} else if pattern != "" {
 		if strings.Contains(pattern, "@@") || strings.Contains(pattern, "\n+") || strings.Contains(pattern, "\n-") {
 			useSplit := s.diffViewMode == "split" || (s.diffViewMode != "unified" && s.cols > 120)
@@ -300,9 +300,13 @@ func (s *session) renderPermissionCardLocked(card fe.FormCard, width int) []stri
 		}
 	}
 
-	// Horizontal option pills: [ Allow once ]  [ Allow always ]  [ Reject ]
+	// Horizontal option pills: [ Allow once ]  [ Always allow ]  [ Reject ]
 	var pillParts []string
 	for i, opt := range opts {
+		lbl := opt.label
+		if opt.value == "always" && strings.EqualFold(lbl, "Allow always") {
+			lbl = "Always allow"
+		}
 		if i == s.permCard.optionIdx {
 			pillBg := s.theme.Secondary
 			if opt.value == "reject" {
@@ -310,20 +314,20 @@ func (s *session) renderPermissionCardLocked(card fe.FormCard, width int) []stri
 			} else if opt.value == "always" {
 				pillBg = s.theme.Warning
 			}
-			pillParts = append(pillParts, fgHex("#080808")+bgHex(pillBg)+ansiBold+" "+opt.label+" "+ansiReset)
+			pillParts = append(pillParts, fgHex("#080808")+bgHex(pillBg)+ansiBold+" "+lbl+" "+ansiReset)
 		} else {
-			pillParts = append(pillParts, fgHex(s.theme.TextMuted)+bgHex(s.theme.BackgroundElement)+" "+opt.label+" "+ansiReset)
+			pillParts = append(pillParts, fgHex(s.theme.TextMuted)+bgHex(s.theme.BackgroundElement)+" "+lbl+" "+ansiReset)
 		}
 	}
 	out = append(out, row("  "+strings.Join(pillParts, bgHex(bg)+"  ")))
 
-	// Footer hints matching OpenCode SessionQuestion.
-	hints := fgHex(s.theme.Text) + bgHex(bg) + "←/→ " + fgHex(s.theme.TextMuted) + "select  " +
+	// Footer hints matching upstream PermissionPrompt.
+	hints := fgHex(s.theme.Text) + bgHex(bg) + "ctrl+f " + fgHex(s.theme.TextMuted) + "fullscreen  " +
+		fgHex(s.theme.Text) + "⇆ " + fgHex(s.theme.TextMuted) + "select  " +
 		fgHex(s.theme.Text) + "enter " + fgHex(s.theme.TextMuted) + "confirm  " +
 		fgHex(s.theme.Text) + "r " + fgHex(s.theme.TextMuted) + "reject with reason  " +
 		fgHex(s.theme.Text) + "esc " + fgHex(s.theme.TextMuted) + "reject" + ansiReset
 	out = append(out, row(hints))
-
 	return out
 }
 

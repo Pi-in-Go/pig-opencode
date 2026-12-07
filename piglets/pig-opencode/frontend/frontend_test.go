@@ -1175,7 +1175,7 @@ func TestMarkdownAndCodeBlockRendering(t *testing.T) {
 	}
 	raw := out.String()
 	plain := stripANSI(raw)
-	for _, want := range []string{"Title", "Subtitle", "• Item with bold and inline", "┃ Quoted line", "───", "go", "func main()"} {
+	for _, want := range []string{"Title", "Subtitle", "- Item with bold and inline", "┃ Quoted line", "───", "func main()"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected %q in rendered markdown, got:\n%s", want, plain)
 		}

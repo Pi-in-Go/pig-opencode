@@ -316,6 +316,19 @@ func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
 		t.Fatalf("unexpected todowrite output: %s", tRes.(sdk.ToolResult).Content)
 	}
 
+	// 6b. todowrite with optional id and priority fields (exact scripted turn payload).
+	tRes2, err := st.handleTodoWrite(sdk.Context{}, map[string]any{
+		"todos": []any{
+			map[string]any{"id": "1", "content": "Update notes.txt", "status": "completed", "priority": "high"},
+			map[string]any{"id": "2", "content": "Verify output", "status": "pending", "priority": "medium"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("todowrite with id/priority failed: %v", err)
+	}
+	if !strings.Contains(tRes2.(sdk.ToolResult).Content, "Update notes.txt") {
+		t.Fatalf("unexpected todowrite output: %s", tRes2.(sdk.ToolResult).Content)
+	}
 	// 7. skill
 	st.cfg.DiscoveredSkills["demo"] = SkillDef{
 		Name:       "demo",

@@ -28,6 +28,7 @@ const (
 
 // TodoItem mirrors OpenCode v2.4.3's todowrite item schema.
 type TodoItem struct {
+	ID       string `json:"id,omitempty"`
 	Content  string `json:"content"`
 	Status   string `json:"status"`
 	Priority string `json:"priority,omitempty"`
@@ -310,6 +311,10 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 					"items": map[string]any{
 						"type": "object",
 						"properties": map[string]any{
+							"id": map[string]any{
+								"type":        "string",
+								"description": "Optional identifier for the task",
+							},
 							"content": map[string]any{
 								"type":        "string",
 								"description": "Brief description of the task",
@@ -319,9 +324,13 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 								"enum":        []string{"pending", "in_progress", "completed", "cancelled"},
 								"description": "Current status of the task",
 							},
+							"priority": map[string]any{
+								"type":        "string",
+								"enum":        []string{"high", "medium", "low"},
+								"description": "Priority of the task",
+							},
 						},
-						"required":             []string{"content", "status"},
-						"additionalProperties": false,
+						"required": []string{"content", "status"},
 					},
 				},
 			},

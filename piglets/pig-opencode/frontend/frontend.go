@@ -38,8 +38,8 @@ import (
 
 const (
 	appDisplayVersion = "0.2.0"
-	sidebarMinCols    = 140
-	sidebarWidth      = 38
+	sidebarMinCols    = 121
+	sidebarWidth      = 42
 )
 
 // Frontend is the member's factory, the symbol the Piglet build registers.
@@ -901,8 +901,9 @@ func (s *session) HandleInput(data string) bool {
 			}
 			return true
 		}
-		// Close sidebar on Escape when open in narrow-ish viewport (<= 160 cols).
-		if !s.sidebarHidden && s.cols >= sidebarMinCols && s.cols <= 160 && s.hasConversationLocked() {
+		// Close sidebar on Escape when open in narrow-ish viewport (<= 160 cols),
+		// unless a turn is currently running (in which case Escape must reach PiG's host interrupt).
+		if _, working := s.findWorkingLocked(); !working && !s.sidebarHidden && s.cols >= sidebarMinCols && s.cols <= 160 && s.hasConversationLocked() {
 			s.sidebarHidden = true
 			_ = s.paintLocked()
 			s.mu.Unlock()
