@@ -181,7 +181,7 @@ Combined Total: **131 / 181** identical
 | `r5_perm_ask_open_122x40` | perm prompt ask open on shell tool | 122x40 | 14 | no |
 | `r5_perm_allow_once_122x40` | perm prompt allow once runs shell tool | 122x40 | 0 | yes |
 | `r5_perm_allow_always_122x40` | perm prompt allow always skips second ask | 122x40 | 0 | yes |
-| `r5_perm_reject_122x40` | perm prompt reject declines shell tool | 122x40 | 4 | no |
+| `r5_perm_reject_122x40` | perm prompt reject declines shell tool | 122x40 | 2 | no |
 | `r5_perm_compound_deny_122x40` | perm compound line with denied rm subcommand | 122x40 | 0 | yes |
 | `r5_session_redo_122x40` | session /undo then /redo restores turn | 122x40 | 0 | yes |
 | `r5_btw_no_session_122x40` | inv btw:no-session-guard /btw on home screen | 122x40 | 0 | yes |

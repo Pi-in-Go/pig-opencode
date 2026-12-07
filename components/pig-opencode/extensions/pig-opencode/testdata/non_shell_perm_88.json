@@ -2,617 +2,1673 @@
   {
     "action": "read",
     "resource": "README.md",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": "src/main.go",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "allow"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    }
   },
   {
     "action": "read",
     "resource": ".env",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": "app/.env",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": ".env.local",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": ".env.production",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": ".env.example",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": "sub/.env.example",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": "$HOME/.ssh/id_rsa",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": "$HOME/.ssh/config",
-    "v1": "deny",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": "$HOME/.aws/credentials",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": "$HOME/notes/todo.md",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "allow"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    }
   },
   {
     "action": "read",
     "resource": "src/secret1.txt",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": "src/secret12.txt",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "allow"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    }
   },
   {
     "action": "read",
     "resource": "SRC/MAIN.GO",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "allow"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    }
   },
   {
     "action": "read",
     "resource": "config/.ENV",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": "config/.ENV.EXAMPLE",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": "$HOME/.SSH/id_ed25519",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": "a/b/c.txt",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "read",
     "resource": ".envrc",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": "src/main.go",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "allow"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "allow"
+    }
   },
   {
     "action": "edit",
     "resource": "src/util.go",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "ask"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "ask"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "ask"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "ask"
+    }
   },
   {
     "action": "edit",
     "resource": "src/readme.md",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": "go.sum",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": "package.lock",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": "sub/yarn.lock",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": "vendor/pkg/a.go",
-    "v1": "ask",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": "$HOME/.opencode/plan/p1.md",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": ".opencode/plans/design.md",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": ".opencode/plans/design.txt",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": "SRC/MAIN.GO",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "allow"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "allow"
+    }
   },
   {
     "action": "edit",
     "resource": "VENDOR/x.go",
-    "v1": "ask",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": "Makefile",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": "a/b.lock",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "edit",
     "resource": "src/sub/foo.go",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "ask"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "ask"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "ask"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "ask"
+    }
   },
   {
     "action": "edit",
     "resource": "$HOME/.opencode/plan/sub/p2.md",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "external_directory",
     "resource": "/tmp/foo/*",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "external_directory",
     "resource": "/tmp/*",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "external_directory",
     "resource": "/etc/*",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "external_directory",
     "resource": "/var/tmp/work/*",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "ask"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "ask"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "ask"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "ask"
+    }
   },
   {
     "action": "external_directory",
     "resource": "$HOME/.config/app/*",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "external_directory",
     "resource": "$HOME/.CONFIG/app/*",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "external_directory",
     "resource": "/opt/data/*",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "external_directory",
     "resource": "*",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "external_directory",
     "resource": "/tmp",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "external_directory",
     "resource": "$HOME/other/*",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "webfetch",
     "resource": "https://docs.example.com/guide",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "webfetch",
     "resource": "https://docs.example.com/",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "webfetch",
     "resource": "https://docs.example.com",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "webfetch",
     "resource": "https://evil.com/steal",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "webfetch",
     "resource": "https://api.example.com/v1/items",
-    "v1": "ask",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "webfetch",
     "resource": "https://example.org",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "allow"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "allow"
+    }
   },
   {
     "action": "webfetch",
     "resource": "https://example.org/path?q=1",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "allow"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "allow"
+    }
   },
   {
     "action": "webfetch",
     "resource": "https://other.net/page",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "webfetch",
     "resource": "http://localhost:8080/health",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "webfetch",
     "resource": "https://DOCS.EXAMPLE.COM/guide",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "webfetch",
     "resource": "https://example.org.evil.com/",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "webfetch",
     "resource": "https://evil.com",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "subagent",
     "resource": "explore",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "ask"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "ask"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "ask"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "ask"
+    }
   },
   {
     "action": "subagent",
     "resource": "general",
-    "v1": "ask",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "subagent",
     "resource": "secret-agent",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "subagent",
     "resource": "secret-",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "subagent",
     "resource": "custom",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "subagent",
     "resource": "EXPLORE",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "ask"
+    }
   },
   {
     "action": "subagent",
     "resource": "code-reviewer",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "subagent",
     "resource": "secret-ops-2",
-    "v1": "deny",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "skill",
     "resource": "opencode",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "allow"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    }
   },
   {
     "action": "skill",
     "resource": "opencode@1.0.0",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "allow"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    }
   },
   {
     "action": "skill",
     "resource": "deploy",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "skill",
     "resource": "deploy-prod",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "skill",
     "resource": "danger",
-    "v1": "deny",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "deny",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "deny",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "deny",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "skill",
     "resource": "report",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "skill",
     "resource": "OPENCODE",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    }
   },
   {
     "action": "skill",
     "resource": "my-skill",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "glob",
     "resource": "*.go",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "allow"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    }
   },
   {
     "action": "glob",
     "resource": "**/*.ts",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "grep",
     "resource": "TODO: fix",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "allow"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "allow"
+    }
   },
   {
     "action": "grep",
     "resource": "func main",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "websearch",
     "resource": "golang slices",
-    "v1": "ask",
-    "v2": "allow",
-    "v3": "allow"
+    "darwin": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "allow"
+    }
   },
   {
     "action": "websearch",
     "resource": "golang",
-    "v1": "ask",
-    "v2": "allow",
-    "v3": "allow"
+    "darwin": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "allow"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "allow"
+    }
   },
   {
     "action": "websearch",
     "resource": "rust borrow checker",
-    "v1": "ask",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "question",
     "resource": "*",
-    "v1": "allow",
-    "v2": "deny",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "deny",
+      "v3": "deny"
+    }
   },
   {
     "action": "todowrite",
     "resource": "*",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   },
   {
     "action": "doom_loop",
     "resource": "shell",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "deny"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "deny"
+    }
   },
   {
     "action": "mcp_github_read",
     "resource": "repo",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "ask"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "ask"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "ask"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "ask"
+    }
   },
   {
     "action": "mcp_github_write",
     "resource": "repo",
-    "v1": "ask",
-    "v2": "ask",
-    "v3": "ask"
+    "darwin": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "ask"
+    },
+    "linux": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "ask"
+    },
+    "windows": {
+      "v1": "ask",
+      "v2": "ask",
+      "v3": "ask"
+    }
   },
   {
     "action": "mcp_slack_post",
     "resource": "channel",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "ask"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "ask"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "ask"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "ask"
+    }
   },
   {
     "action": "unknown_tool",
     "resource": "foo",
-    "v1": "allow",
-    "v2": "allow",
-    "v3": "deny"
+    "darwin": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "linux": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    },
+    "windows": {
+      "v1": "allow",
+      "v2": "allow",
+      "v3": "deny"
+    }
   }
 ]

@@ -219,9 +219,9 @@ func TestAgentStepsAppendsMaxStepsPromptInContext(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(tmp, "opencode.json"), []byte(cfgJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	trustTempProject(t, tmp)
 
 	h := startExtensionTestHost(t, tmp)
-
 	var seenMaxTurnsCalls int
 	var notifications []string
 	answer := func(method string, args map[string]any) json.RawMessage {

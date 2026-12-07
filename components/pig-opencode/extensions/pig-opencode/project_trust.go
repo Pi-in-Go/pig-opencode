@@ -71,14 +71,52 @@ func canonicalTrustPath(p string) string {
 	return filepath.Clean(abs)
 }
 
-// isProjectTrustedWithCtx queries PiG's live host `ctx.IsProjectTrusted()` first
-// (covering session-only trust decisions) and falls back to IsProjectTrustedForDir.
-// Returns false on host/transport error (fail closed).
+// isProjectTrustedWithCtx enforces explicit project trust.
+//
+// IMPORTANT: PiG's host `ctx.IsProjectTrusted()` returns TRUE for an undecided
+// project that has no stored decision and no `.pig`/`.pi` resources
+// (PiG coding/cli/cli_runtime_build.go:205-211: `projectTrusted = saved == nil || *saved`;
+// coding/cli/project_trust.go:44-50). Therefore, a host `true` alone is NOT enough:
+// if the host says false or errors, return false; if the host says true, we STILL
+// require an explicit stored `true` in `<agentDir>/trust.json` (or `defaultProjectTrust: "always"`
+// in settings.json) via IsProjectTrustedForDir. Never treat "undecided" as trusted.
 func isProjectTrustedWithCtx(ctx interface{ IsProjectTrusted() (bool, error) }, cwd string) bool {
 	if ctx != nil {
-		if trusted, err := ctx.IsProjectTrusted(); err == nil {
-			return trusted
+		trusted, err := ctx.IsProjectTrusted()
+		if err != nil || !trusted {
+			return false
 		}
 	}
 	return IsProjectTrustedForDir(cwd, pigAgentDir())
+}
+
+// DetectUntrustedProjectResources returns the repo-relative names of OpenCode
+// project files/directories present under cwd that were ignored because cwd is
+// not trusted under PiG's project trust store.
+func DetectUntrustedProjectResources(cwd string) []string {
+	if strings.TrimSpace(cwd) == "" {
+		return nil
+	}
+	checks := []string{
+		"opencode.json",
+		"opencode.jsonc",
+		filepath.Join(".opencode", "opencode.json"),
+		filepath.Join(".opencode", "opencode.jsonc"),
+		filepath.Join(".opencode", "agent"),
+		filepath.Join(".opencode", "agents"),
+		filepath.Join(".opencode", "command"),
+		filepath.Join(".opencode", "commands"),
+		filepath.Join(".opencode", "plugin"),
+		filepath.Join(".opencode", "plugins"),
+		filepath.Join(".opencode", "skill"),
+		filepath.Join(".opencode", "skills"),
+		"AGENTS.md",
+	}
+	var found []string
+	for _, rel := range checks {
+		if _, err := os.Stat(filepath.Join(cwd, rel)); err == nil {
+			found = append(found, filepath.ToSlash(rel))
+		}
+	}
+	return found
 }

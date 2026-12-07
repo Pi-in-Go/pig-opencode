@@ -11,12 +11,18 @@ import (
 	"testing"
 )
 
+type platformVerdicts struct {
+	V1 string `json:"v1"`
+	V2 string `json:"v2"`
+	V3 string `json:"v3"`
+}
+
 type pinnedNonShellCase struct {
-	Action   string `json:"action"`
-	Resource string `json:"resource"`
-	V1       string `json:"v1"`
-	V2       string `json:"v2"`
-	V3       string `json:"v3"`
+	Action   string           `json:"action"`
+	Resource string           `json:"resource"`
+	Darwin   platformVerdicts `json:"darwin"`
+	Linux    platformVerdicts `json:"linux"`
+	Windows  platformVerdicts `json:"windows"`
 }
 
 // TestNonShellPermissionsOracle88Cases pins 88 non-shell tool permission requests
@@ -119,15 +125,43 @@ func TestNonShellPermissionsOracle88Cases(t *testing.T) {
 
 	for i, tc := range cases {
 		res := expandRes(tc.Resource)
-		// Also verify `task` alias matches `subagent` and `write`/`patch` match `edit` semantics.
-		if got := string(pe1.Evaluate(tc.Action, res)); got != tc.V1 {
-			t.Errorf("#%d (%s, %q) [r1]: got=%s, want=%s", i, tc.Action, tc.Resource, got, tc.V1)
+		platforms := []struct {
+			goos string
+			want platformVerdicts
+		}{
+			{"darwin", tc.Darwin},
+			{"linux", tc.Linux},
+			{"windows", tc.Windows},
 		}
-		if got := string(pe2.Evaluate(tc.Action, res)); got != tc.V2 {
-			t.Errorf("#%d (%s, %q) [r2]: got=%s, want=%s", i, tc.Action, tc.Resource, got, tc.V2)
+		for _, p := range platforms {
+			if got := string(pe1.EvaluateForOS(p.goos, tc.Action, res)); got != p.want.V1 {
+				t.Errorf("#%d (%s, %q) [%s r1]: got=%s, want=%s", i, tc.Action, tc.Resource, p.goos, got, p.want.V1)
+			}
+			if got := string(pe2.EvaluateForOS(p.goos, tc.Action, res)); got != p.want.V2 {
+				t.Errorf("#%d (%s, %q) [%s r2]: got=%s, want=%s", i, tc.Action, tc.Resource, p.goos, got, p.want.V2)
+			}
+			if got := string(pe3.EvaluateForOS(p.goos, tc.Action, res)); got != p.want.V3 {
+				t.Errorf("#%d (%s, %q) [%s r3]: got=%s, want=%s", i, tc.Action, tc.Resource, p.goos, got, p.want.V3)
+			}
 		}
-		if got := string(pe3.Evaluate(tc.Action, res)); got != tc.V3 {
-			t.Errorf("#%d (%s, %q) [r3]: got=%s, want=%s", i, tc.Action, tc.Resource, got, tc.V3)
+		// Also verify the live runtime.GOOS Evaluate path matches its platform entry.
+		var wantLive platformVerdicts
+		switch runtime.GOOS {
+		case "darwin":
+			wantLive = tc.Darwin
+		case "windows":
+			wantLive = tc.Windows
+		default:
+			wantLive = tc.Linux
+		}
+		if got := string(pe1.Evaluate(tc.Action, res)); got != wantLive.V1 {
+			t.Errorf("#%d (%s, %q) [live %s r1]: got=%s, want=%s", i, tc.Action, tc.Resource, runtime.GOOS, got, wantLive.V1)
+		}
+		if got := string(pe2.Evaluate(tc.Action, res)); got != wantLive.V2 {
+			t.Errorf("#%d (%s, %q) [live %s r2]: got=%s, want=%s", i, tc.Action, tc.Resource, runtime.GOOS, got, wantLive.V2)
+		}
+		if got := string(pe3.Evaluate(tc.Action, res)); got != wantLive.V3 {
+			t.Errorf("#%d (%s, %q) [live %s r3]: got=%s, want=%s", i, tc.Action, tc.Resource, runtime.GOOS, got, wantLive.V3)
 		}
 	}
 }

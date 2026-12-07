@@ -197,6 +197,8 @@ func (h *fakePiGHost) pumpUntilResponse(reqID string) map[string]any {
 					h.provs[name] = cfg
 				}
 				result = map[string]any{"ok": true}
+			case "isProjectTrusted":
+				result = map[string]any{"trusted": true}
 			case "getRegisteredProviderIDs", "listProviders":
 				result = []string{}
 			case "notify", "ui.notify":

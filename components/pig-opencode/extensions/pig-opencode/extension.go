@@ -109,9 +109,15 @@ func Extension() *sdk.Extension {
 
 	ext.OnSessionStart(func(ctx sdk.Context, _ map[string]any) (any, error) {
 		cwd := ctx.Cwd()
-		state.reloadForCwdWithTrust(cwd, isProjectTrustedWithCtx(ctx, cwd))
+		trusted := isProjectTrustedWithCtx(ctx, cwd)
+		state.reloadForCwdWithTrust(cwd, trusted)
 		state.applyStartupFlags(ctx)
 		cfg := state.getConfig()
+		if !trusted && !envTruthy("OPENCODE_DISABLE_PROJECT_CONFIG") {
+			if ignored := DetectUntrustedProjectResources(cwd); len(ignored) > 0 {
+				safeNotify(ctx, fmt.Sprintf("Ignored untrusted project config (%s). Run /trust and restart to load it.", strings.Join(ignored, ", ")), "warning")
+			}
+		}
 		state.mu.Lock()
 		bindCustom := !state.customCmdsBound
 		state.customCmdsBound = true

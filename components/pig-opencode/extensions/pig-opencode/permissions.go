@@ -83,11 +83,17 @@ func IsPathPermissionAction(action string) bool {
 
 // IgnoresCase reports whether path matching should be case-insensitive
 // (macOS volumes, Windows, or Windows machine paths like `win:C:/...`).
+// Mirrors packages/core/src/permission/policy.ts:10-14.
 func IgnoresCase(action, resource string) bool {
+	return IgnoresCaseForOS(runtime.GOOS, action, resource)
+}
+
+// IgnoresCaseForOS is the GOOS-independent form of IgnoresCase for cross-OS testing.
+func IgnoresCaseForOS(goos, action, resource string) bool {
 	if !IsPathPermissionAction(action) {
 		return false
 	}
-	return runtime.GOOS == "darwin" || runtime.GOOS == "windows" || windowsMachinePathRE.MatchString(resource)
+	return goos == "darwin" || goos == "windows" || windowsMachinePathRE.MatchString(resource)
 }
 
 // IsUniversalPattern reports whether pattern matches every possible string under
@@ -564,24 +570,32 @@ func (pe *PermissionEngine) ResolveNestedParent(callID string) string {
 }
 
 func matchRulePattern(normPerm, rulePat, resource string) bool {
-	ignoreCase := IgnoresCase(normPerm, resource)
+	return matchRulePatternForOS(runtime.GOOS, normPerm, rulePat, resource)
+}
+
+func matchRulePatternForOS(goos, normPerm, rulePat, resource string) bool {
+	ignoreCase := IgnoresCaseForOS(goos, normPerm, resource)
 	normRes := resource
 	normRule := rulePat
 	if IsPathPermissionAction(normPerm) {
 		normRes = filepath.ToSlash(expandHomePath(resource))
 		normRule = filepath.ToSlash(expandHomePath(rulePat))
 	}
-	return WildcardMatch(normRes, normRule, ignoreCase)
+	return WildcardMatchForOS(goos, normRes, normRule, ignoreCase)
 }
 
 func matchLastRule(rules []PermissionRule, normPerm, resource string) (PermissionRule, bool) {
+	return matchLastRuleForOS(runtime.GOOS, rules, normPerm, resource)
+}
+
+func matchLastRuleForOS(goos string, rules []PermissionRule, normPerm, resource string) (PermissionRule, bool) {
 	for i := len(rules) - 1; i >= 0; i-- {
 		r := rules[i]
 		rulePerm := normalizePermissionKey(r.Permission)
-		if !WildcardMatch(normPerm, rulePerm, false) {
+		if !WildcardMatchForOS(goos, normPerm, rulePerm, false) {
 			continue
 		}
-		if matchRulePattern(normPerm, r.Pattern, resource) {
+		if matchRulePatternForOS(goos, normPerm, r.Pattern, resource) {
 			return r, true
 		}
 	}
@@ -611,6 +625,34 @@ func EvaluateManagedPolicy(policies []ManagedPolicyStatement, action, resource s
 func (pe *PermissionEngine) Evaluate(permission, pattern string) PermissionAction {
 	act, _ := pe.EvaluateWithReason(permission, pattern)
 	return act
+}
+
+// EvaluateForOS evaluates (permission, pattern) using the case-sensitivity rules of goos
+// ("darwin", "linux", "windows") so tests on any OS verify all three platforms.
+func (pe *PermissionEngine) EvaluateForOS(goos, permission, pattern string) PermissionAction {
+	if pe == nil {
+		return ActionAsk
+	}
+	normPerm := normalizePermissionKey(permission)
+	for i := len(pe.restricts) - 1; i >= 0; i-- {
+		d := pe.restricts[i]
+		if WildcardMatchForOS(goos, normPerm, normalizePermissionKey(d.Action), false) && matchRulePatternForOS(goos, normPerm, d.Resource, pattern) {
+			return ActionDeny
+		}
+	}
+	primary, found := matchLastRuleForOS(goos, pe.rules, normPerm, pattern)
+	if found && primary.Action != ActionAsk {
+		return primary.Action
+	}
+	if pe.saved != nil {
+		if fb, ok := matchLastRuleForOS(goos, pe.saved.Rules(), normPerm, pattern); ok {
+			return fb.Action
+		}
+	}
+	if found {
+		return primary.Action
+	}
+	return ActionAsk
 }
 
 func (pe *PermissionEngine) EvaluateWithReason(permission, pattern string) (PermissionAction, string) {
@@ -862,6 +904,9 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 			})
 			if err == nil {
 				if !resp.Submitted {
+					// Upstream packages/core/src/permission.ts:301-306, 345-366:
+					// plain rejection without feedback aborts the turn immediately.
+					ctx.Abort()
 					return &DeclinedError{Permission: permission, Pattern: pattern}
 				}
 				decision, _ := resp.Values["decision"].(string)
@@ -878,9 +923,13 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 					}
 					return nil
 				default:
+					// Upstream permission.ts:304-305, 348: rejection WITH feedback returns
+					// CorrectedError as tool output so the model continues with user guidance;
+					// plain rejection without feedback aborts the turn (DeclinedError).
 					if feedback != "" {
 						return &CorrectedError{Feedback: feedback}
 					}
+					ctx.Abort()
 					return &DeclinedError{Permission: permission, Pattern: pattern}
 				}
 			}
@@ -895,6 +944,7 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 			if allowed, ok := cResp.(bool); ok && allowed {
 				return nil
 			}
+			ctx.Abort()
 			return &DeclinedError{Permission: permission, Pattern: pattern}
 		}
 		// Unattended / non-interactive mode: settle `ask` against unattended ruleset if set,
@@ -1026,12 +1076,17 @@ func globMatch(pattern, text string) bool {
 // - trailing ` *` matches optional arguments `( .*)?`, so `git *` matches bare `git`
 // - case-insensitive on Windows or when ignoreCase is true
 func WildcardMatch(input, pattern string, ignoreCase bool) bool {
+	return WildcardMatchForOS(runtime.GOOS, input, pattern, ignoreCase)
+}
+
+// WildcardMatchForOS is the GOOS-independent form of WildcardMatch for cross-OS testing.
+func WildcardMatchForOS(goos, input, pattern string, ignoreCase bool) bool {
 	if pattern == "*" || pattern == "**" {
 		return true
 	}
 	normInput := strings.ReplaceAll(input, "\\", "/")
 	normPat := strings.ReplaceAll(pattern, "\\", "/")
-	if runtime.GOOS == "windows" || ignoreCase {
+	if goos == "windows" || ignoreCase {
 		normInput = strings.ToLower(normInput)
 		normPat = strings.ToLower(normPat)
 	}

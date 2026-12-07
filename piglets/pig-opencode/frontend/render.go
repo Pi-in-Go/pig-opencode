@@ -48,7 +48,13 @@ const (
 // (packages/tui/src/ui/spinner.ts createFrames default width=8, style="blocks").
 const knightRiderWidth = 8
 
-var blockSpinnerFrames = []string{"▖", "▘", "▝", "▗"}
+// Upstream packages/tui/src/component/spinner-frames.ts:1 (80ms interval, spinner.tsx:34).
+// The session ticker runs at 40ms for Knight Rider, so brailleSpinnerGlyph divides spinFrame by 2.
+var blockSpinnerFrames = []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+
+func brailleSpinnerGlyph(spinFrame int) string {
+	return blockSpinnerFrames[(spinFrame/2)%len(blockSpinnerFrames)]
+}
 
 // renderKnightRiderSpinner renders OpenCode v2.4.3's exact 8-cell bidirectional
 // sliding-block progress bar (`■` active trail fading via accent -> bg, `⬝` inactive).

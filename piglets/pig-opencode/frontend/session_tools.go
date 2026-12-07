@@ -743,7 +743,7 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 	denied := isError && isPermissionDeniedError(errText)
 	failed := isError && !denied
 	expanded := card.Expanded || s.expandedToolIDs[nodeID]
-	spinGlyph := blockSpinnerFrames[s.spinFrame%len(blockSpinnerFrames)]
+	spinGlyph := brailleSpinnerGlyph(s.spinFrame)
 
 	renderInline := func(icon, label, pending string, showSpinner bool) []string {
 		fg := s.theme.TextMuted

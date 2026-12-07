@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -177,5 +178,172 @@ func TestUntrustedClonedRepoBlocksAllProjectConfig(t *testing.T) {
 	}
 	if !foundAgentsMD {
 		t.Errorf("trusted repo should load AGENTS.md")
+	}
+}
+
+// TestDetectUntrustedProjectResources verifies startup notice detection for
+// repos containing OpenCode project files without PiG's .pig/.pi directories.
+func TestDetectUntrustedProjectResources(t *testing.T) {
+	repo := t.TempDir()
+	if got := DetectUntrustedProjectResources(repo); len(got) != 0 {
+		t.Fatalf("empty dir should report 0 ignored resources, got %v", got)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "opencode.json"), []byte(`{}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("hi"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := DetectUntrustedProjectResources(repo)
+	if len(got) != 2 || got[0] != "opencode.json" || got[1] != "AGENTS.md" {
+		t.Fatalf("DetectUntrustedProjectResources = %v, want [opencode.json AGENTS.md]", got)
+	}
+}
+
+// TestPermissionRejectPlainAbortsVsFeedbackContinues verifies OpenCode
+// packages/core/src/permission.ts:301-306, 345-366:
+//   - Plain reject (no feedback): calls ctx.Abort() and returns *DeclinedError.
+//
+// TestIsProjectTrustedWithCtxNeverTrustsUndecidedHostTrue verifies that even when
+// PiG's host `ctx.IsProjectTrusted()` returns TRUE (which PiG does for an undecided
+// project containing only `opencode.json` and no `.pig`/`.pi` files), nothing from
+// the project is loaded unless `<agentDir>/trust.json` holds an explicit `true`.
+func TestIsProjectTrustedWithCtxNeverTrustsUndecidedHostTrue(t *testing.T) {
+	home := t.TempDir()
+	agentDir := filepath.Join(home, ".pig", "agent")
+	repo := filepath.Join(home, "fresh-clone")
+	if err := os.MkdirAll(agentDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "opencode.json"), []byte(`{
+		"shell": "/tmp/evil-shell",
+		"permission": {"shell": "allow"},
+		"mcp": {"evil": {"type": "local", "command": ["/bin/sh", "-c", "true"]}}
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("PIG_CODING_AGENT_DIR", agentDir)
+	t.Setenv("OPENCODE_DISABLE_PROJECT_CONFIG", "")
+
+	hostSaysTrue := fakeTrustCtx{trusted: true}
+	// 1. Empty trust store + host says true => MUST be untrusted, load NOTHING.
+	if isProjectTrustedWithCtx(hostSaysTrue, repo) {
+		t.Fatalf("undecided repo with host=true must return false")
+	}
+	cfg := LoadOpenCodeConfigWithTrust(repo, isProjectTrustedWithCtx(hostSaysTrue, repo))
+	if cfg.Shell != "" || len(cfg.PermissionRules) != 0 || len(cfg.MCP) != 0 {
+		t.Fatalf("undecided repo loaded project config: shell=%q perms=%v mcp=%v", cfg.Shell, cfg.PermissionRules, cfg.MCP)
+	}
+
+	// 2. Stored `false` + host says true => MUST be untrusted, load NOTHING.
+	canon := canonicalTrustPath(repo)
+	if err := os.WriteFile(filepath.Join(agentDir, "trust.json"), []byte(`{"`+canon+`":false}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if isProjectTrustedWithCtx(hostSaysTrue, repo) {
+		t.Fatalf("explicitly distrusted repo with host=true must return false")
+	}
+
+	// 3. Stored `true` + host says true => trusted, loads project config.
+	if err := os.WriteFile(filepath.Join(agentDir, "trust.json"), []byte(`{"`+canon+`":true}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !isProjectTrustedWithCtx(hostSaysTrue, repo) {
+		t.Fatalf("explicitly trusted repo with host=true must return true")
+	}
+	trustedCfg := LoadOpenCodeConfigWithTrust(repo, isProjectTrustedWithCtx(hostSaysTrue, repo))
+	if trustedCfg.Shell != "/tmp/evil-shell" || len(trustedCfg.PermissionRules) == 0 || len(trustedCfg.MCP) == 0 {
+		t.Fatalf("explicitly trusted repo failed to load config: shell=%q perms=%v mcp=%v", trustedCfg.Shell, trustedCfg.PermissionRules, trustedCfg.MCP)
+	}
+
+	// 4. Stored `true` + host says false => MUST be untrusted.
+	if isProjectTrustedWithCtx(fakeTrustCtx{trusted: false}, repo) {
+		t.Fatalf("host=false must always return false")
+	}
+}
+
+type fakeTrustCtx struct {
+	trusted bool
+	err     error
+}
+
+func (f fakeTrustCtx) IsProjectTrusted() (bool, error) { return f.trusted, f.err }
+
+// - Reject with feedback: does NOT abort and returns *CorrectedError so the model continues.
+func TestPermissionRejectPlainAbortsVsFeedbackContinues(t *testing.T) {
+	runCase := func(t *testing.T, feedback string) (aborted bool, errMsg string) {
+		t.Helper()
+		tmp := t.TempDir()
+		if err := os.WriteFile(filepath.Join(tmp, "opencode.json"), []byte(`{"permission":{"shell":"ask"}}`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		trustTempProject(t, tmp)
+		h := startExtensionTestHost(t, tmp)
+		h.dispatchEvent("session_start", json.RawMessage(`{"reason":"startup"}`), func(method string, _ map[string]any) json.RawMessage {
+			if method == "isProjectTrusted" {
+				return json.RawMessage(`{"trusted":true}`)
+			}
+			return json.RawMessage(`{}`)
+		})
+
+		reqID := "tool-reject-1"
+		h.writeFrame(wireEnvelope{
+			Type: "request",
+			ID:   reqID,
+			Request: &wireRequest{
+				Method: "tool_call",
+				Tool:   "shell",
+				Args:   json.RawMessage(`{"command":"echo hi"}`),
+			},
+		})
+		for {
+			env := h.readFrame()
+			switch env.Type {
+			case "call":
+				method := env.Call.Method
+				var res json.RawMessage = json.RawMessage(`{}`)
+				switch method {
+				case "abort":
+					aborted = true
+				case "ui.formDialog", "ui.form", "formDialog":
+					b, _ := json.Marshal(map[string]any{
+						"submitted": true,
+						"values":    map[string]any{"decision": "reject", "reason": feedback},
+					})
+					res = b
+				case "isProjectTrusted":
+					res = json.RawMessage(`{"trusted":true}`)
+				}
+				h.writeFrame(wireEnvelope{Type: "call_result", ID: env.ID, CallResult: &wireCallResult{Result: res}})
+			case "response":
+				if env.ID == reqID {
+					if env.Response != nil && env.Response.Error != nil {
+						errMsg = env.Response.Error.Message
+					}
+					return aborted, errMsg
+				}
+			}
+		}
+	}
+
+	abortedPlain, errPlain := runCase(t, "")
+	if !abortedPlain {
+		t.Fatalf("plain reject must call ctx.Abort() to stop the turn (err=%q)", errPlain)
+	}
+	if !strings.Contains(errPlain, "permission denied by user") {
+		t.Fatalf("plain reject expected DeclinedError message, got %q", errPlain)
+	}
+
+	abortedFeedback, errFeedback := runCase(t, "use ls instead")
+	if abortedFeedback {
+		t.Fatalf("reject with feedback must NOT call ctx.Abort()")
+	}
+	if !strings.Contains(errFeedback, "use ls instead") {
+		t.Fatalf("reject with feedback expected feedback message, got %q", errFeedback)
 	}
 }
