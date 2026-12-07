@@ -1,0 +1,82 @@
+# pig-opencode Parity Scoreboard
+
+Total: **58 / 76** identical
+
+| Scenario | Keys | Size | Diff Lines | Identical |
+|---|---|---|---|---|
+| `home_empty_122x40` | `(none)` | 122x40 | 0 | yes |
+| `home_empty_80x24` | `(none)` | 80x24 | 0 | yes |
+| `home_repo_122x40` | `(none)` | 122x40 | 0 | yes |
+| `home_repo_80x24` | `(none)` | 80x24 | 0 | yes |
+| `home_user_122x40` | `(none)` | 122x40 | 42 | no |
+| `home_user_80x24` | `(none)` | 80x24 | 27 | no |
+| `slash_menu` | `/` | 122x40 | 0 | yes |
+| `slash_menu_scroll` | `/ Down Down Down Down` | 122x40 | 0 | yes |
+| `slash_filter_th` | `/ t h` | 122x40 | 6 | no |
+| `mention_file` | `@ n o` | 122x40 | 4 | no |
+| `shell_mode` | `!` | 122x40 | 0 | yes |
+| `agent_cycle_tab` | `BTab` | 122x40 | 0 | yes |
+| `command_palette` | `C-p` | 122x40 | 0 | yes |
+| `palette_move_down` | `C-p Down Down Down` | 122x40 | 0 | yes |
+| `palette_close_esc` | `C-p Escape` | 122x40 | 0 | yes |
+| `dialog_models` | `/models Enter` | 122x40 | 34 | no |
+| `dialog_models_nav` | `/models Enter Down Down` | 122x40 | 34 | no |
+| `dialog_models_esc` | `/models Enter Escape` | 122x40 | 0 | yes |
+| `dialog_agents` | `/agents Enter` | 122x40 | 0 | yes |
+| `dialog_agents_nav` | `/agents Enter Down` | 122x40 | 0 | yes |
+| `dialog_sessions` | `/sessions Enter` | 122x40 | 0 | yes |
+| `dialog_themes` | `/themes Enter` | 122x40 | 0 | yes |
+| `dialog_themes_nav` | `/themes Enter Down Down` | 122x40 | 0 | yes |
+| `dialog_speed` | `/speed Enter` | 122x40 | 2 | no |
+| `dialog_connect` | `/connect Enter` | 122x40 | 0 | yes |
+| `dialog_help` | `/help Enter` | 122x40 | 0 | yes |
+| `dialog_status` | `/status Enter` | 122x40 | 5 | no |
+| `dialog_mcp` | `/mcps Enter` | 122x40 | 0 | yes |
+| `dialog_plugins` | `/plugins Enter` | 122x40 | 0 | yes |
+| `dialog_settings` | `/settings Enter` | 122x40 | 0 | yes |
+| `dialog_skills` | `/skills Enter` | 122x40 | 2 | no |
+| `theme_dracula` | `/themes Enter dracula Enter` | 122x40 | 0 | yes |
+| `theme_nord` | `/themes Enter nord Enter` | 122x40 | 0 | yes |
+| `palette_80x24` | `C-p` | 80x24 | 0 | yes |
+| `help_80x24` | `/help Enter` | 80x24 | 0 | yes |
+| `status_80x24` | `/status Enter` | 80x24 | 6 | no |
+| `dialog_sessions_nav` | `/sessions Enter Down Down` | 122x40 | 0 | yes |
+| `dialog_sessions_esc` | `/sessions Enter Escape` | 122x40 | 2 | no |
+| `dialog_connect_nav` | `/connect Enter Down Down` | 122x40 | 0 | yes |
+| `dialog_connect_esc` | `/connect Enter Escape` | 122x40 | 0 | yes |
+| `dialog_settings_nav` | `/settings Enter Down Down` | 122x40 | 0 | yes |
+| `dialog_settings_esc` | `/settings Enter Escape` | 122x40 | 0 | yes |
+| `dialog_plugins_esc` | `/plugins Enter Escape` | 122x40 | 0 | yes |
+| `dialog_skills_nav` | `/skills Enter Down Down` | 122x40 | 2 | no |
+| `dialog_skills_esc` | `/skills Enter Escape` | 122x40 | 0 | yes |
+| `dialog_mcp_esc` | `/mcps Enter Escape` | 122x40 | 0 | yes |
+| `dialog_help_close` | `/help Enter Escape` | 122x40 | 0 | yes |
+| `key_leader_help` | `C-x h` | 122x40 | 0 | yes |
+| `key_leader_themes` | `C-x t` | 122x40 | 0 | yes |
+| `key_leader_agents` | `C-x a` | 122x40 | 2 | no |
+| `key_leader_status` | `C-x s` | 122x40 | 5 | no |
+| `key_leader_sessions` | `C-x l` | 122x40 | 0 | yes |
+| `shell_mode_esc` | `! Escape` | 122x40 | 0 | yes |
+| `themes_80x24` | `/themes Enter` | 80x24 | 0 | yes |
+| `agents_80x24` | `/agents Enter` | 80x24 | 0 | yes |
+| `connect_80x24` | `/connect Enter` | 80x24 | 0 | yes |
+| `plugins_80x24` | `/plugins Enter` | 80x24 | 2 | no |
+| `settings_80x24` | `/settings Enter` | 80x24 | 0 | yes |
+| `mcp_80x24` | `/mcps Enter` | 80x24 | 0 | yes |
+| `sessions_80x24` | `/sessions Enter` | 80x24 | 0 | yes |
+| `home_repo_100x30` | `(none)` | 100x30 | 0 | yes |
+| `palette_100x30` | `C-p` | 100x30 | 0 | yes |
+| `themes_100x30` | `/themes Enter` | 100x30 | 0 | yes |
+| `agents_100x30` | `/agents Enter` | 100x30 | 0 | yes |
+| `sessions_100x30` | `/sessions Enter` | 100x30 | 0 | yes |
+| `connect_100x30` | `/connect Enter` | 100x30 | 0 | yes |
+| `settings_100x30` | `/settings Enter` | 100x30 | 0 | yes |
+| `mcp_100x30` | `/mcps Enter` | 100x30 | 0 | yes |
+| `plugins_100x30` | `/plugins Enter` | 100x30 | 0 | yes |
+| `help_100x30` | `/help Enter` | 100x30 | 0 | yes |
+| `skills_100x30` | `/skills Enter` | 100x30 | 0 | yes |
+| `slash_menu_100x30` | `/` | 100x30 | 0 | yes |
+| `dialog_connect_filter` | `/connect Enter a n t` | 122x40 | 10 | no |
+| `dialog_themes_filter` | `/themes Enter n o r` | 122x40 | 0 | yes |
+| `dialog_settings_filt` | `/settings Enter s i d` | 122x40 | 6 | no |
+| `palette_filter_the` | `C-p t h e` | 122x40 | 7 | no |

@@ -1042,6 +1042,10 @@ func rankSlashAutocompleteItemsWithCustom(items []sdk.AutocompleteItem, query st
 		if name == "" {
 			name = strings.ToLower(strings.TrimPrefix(it.Label, "/"))
 		}
+		// Hide speed/fast completely when model has no alternate speed tiers (upstream app.tsx:1031).
+		if name == "speed" || name == "fast" {
+			continue
+		}
 		// Hide non-upstream aliases when browsing bare `/` (still matchable when explicitly typed).
 		if hiddenSlashAliases[name] && (q == "" || !strings.HasPrefix(name, q)) {
 			continue

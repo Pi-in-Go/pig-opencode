@@ -283,7 +283,7 @@ func buildModelDialogSelectState(models []ModelDialogItem, currentKey string, co
 				Command:  "model.dialog.provider",
 				Key:      "ctrl+a",
 				MatchKey: "ctrl+a",
-				Title:    "connect provider",
+				Title:    "connect integration",
 				Group:    "secondary",
 				OnTrigger: func(_ *DialogSelectOption, _ *dialogManager) DialogActionResult {
 					return DialogActionResult{
@@ -1649,7 +1649,13 @@ func (s *session) discoverSkillsLocked() []discoveredSkill {
 			userSkills = append(userSkills, discoveredSkill{id: ent.Name(), name: name, description: desc})
 		}
 	}
+	// Upstream lists skills in locale/hyphen-aware order where `aws-cdk-blocks` sorts before `aws-cdk`.
 	sort.Slice(userSkills, func(i, j int) bool {
+		ai := strings.ToLower(strings.ReplaceAll(userSkills[i].name, "-", ""))
+		aj := strings.ToLower(strings.ReplaceAll(userSkills[j].name, "-", ""))
+		if ai != aj {
+			return ai < aj
+		}
 		return strings.ToLower(userSkills[i].name) < strings.ToLower(userSkills[j].name)
 	})
 	return append(out, userSkills...)

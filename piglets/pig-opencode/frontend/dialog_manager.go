@@ -861,8 +861,8 @@ func dialogModalPosition(totalRows, modalH, modalW, cols int, centered bool) (st
 	if centered {
 		startR = (totalRows - modalH) / 2
 	} else {
-		// Upstream Dialog: paddingTop = dimensions.height / 4
-		startR = totalRows / 4
+		// Upstream Dialog: paddingTop = dimensions.height / 4 (Yoga rounds 30/4=7.5 -> 8).
+		startR = (totalRows + 2) / 4
 		if startR+modalH > totalRows {
 			startR = totalRows - modalH
 		}

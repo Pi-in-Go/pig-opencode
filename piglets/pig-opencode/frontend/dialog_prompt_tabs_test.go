@@ -696,3 +696,45 @@ func TestParseSkillFrontmatterMultilineYAML(t *testing.T) {
 		t.Fatalf("parseSkillFrontmatter = (%q, %q)", name, desc)
 	}
 }
+
+func TestReadUpstreamSQLiteSessionsDegradesWithoutSqlite3(t *testing.T) {
+	// Create a dummy db file and run with empty PATH so sqlite3 binary is unavailable.
+	tmp := t.TempDir()
+	db := filepath.Join(tmp, "opencode.db")
+	if err := os.WriteFile(db, []byte("not-a-db"), 0o600); err != nil {
+		t.Fatalf("write dummy db: %v", err)
+	}
+	t.Setenv("PATH", tmp)
+	got := readUpstreamSQLiteSessions(db, map[string]bool{})
+	if len(got) != 0 {
+		t.Fatalf("expected empty sessions without sqlite3, got %+v", got)
+	}
+	// Opening /sessions with no sessions renders "No sessions available" with no error toast.
+	out := &syncBuffer{}
+	rawSess, err := Frontend().Open(fe.Env{
+		Out:     out,
+		Columns: 122,
+		Getenv: func(k string) string {
+			if k == "HOME" || k == "PIG_CODING_AGENT_DIR" {
+				return tmp
+			}
+			return ""
+		},
+	})
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer func() { _ = rawSess.Close() }()
+	s := rawSess.(*session)
+	s.mu.Lock()
+	s.openSessionsDialogLocked()
+	rendered := stripANSI(strings.Join(s.renderActiveDialogLocked(122, 40), "\n"))
+	hasToast := len(s.dialogs.toasts.Items) > 0
+	s.mu.Unlock()
+	if !strings.Contains(rendered, "No sessions available") {
+		t.Fatalf("expected 'No sessions available', got:\n%s", rendered)
+	}
+	if hasToast {
+		t.Fatalf("expected no error toast when sqlite3 is absent")
+	}
+}

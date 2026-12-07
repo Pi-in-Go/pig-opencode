@@ -288,8 +288,9 @@ func (s *runtimeState) cmdShell(ctx sdk.Context, args string) error {
 	return nil
 }
 
-// fuzzyMatchScore implements OpenCode's fuzzysort-style scoring (normalized 0..1)
-// so `/th` matches `/themes`, `/thinking`, `/exit` ("Exit the app"), `/auth`, etc.
+// fuzzyMatchScore ports fuzzysort's substring/subsequence scoring (normalized 0..1):
+// exact substring match (especially at a word boundary) scores higher than scattered
+// subsequence matches, and shorter targets rank above longer ones for equal match quality.
 func fuzzyMatchScore(query, target string) (float64, bool) {
 	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" {
@@ -299,15 +300,60 @@ func fuzzyMatchScore(query, target string) (float64, bool) {
 	if t == "" {
 		return 0, false
 	}
-	qi := 0
 	qRunes := []rune(q)
 	tRunes := []rune(t)
+	if len(qRunes) > len(tRunes) {
+		return 0, false
+	}
+	isBoundary := func(idx int) bool {
+		if idx == 0 {
+			return true
+		}
+		prev := tRunes[idx-1]
+		return prev == ' ' || prev == '/' || prev == '-' || prev == '_' || prev == '.'
+	}
+	// 1. Prefer exact contiguous substring match (earliest word-boundary hit wins).
+	bestSub := -1
+	bestSubBoundary := false
+	for i := 0; i <= len(tRunes)-len(qRunes); i++ {
+		ok := true
+		for j := range qRunes {
+			if tRunes[i+j] != qRunes[j] {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			b := isBoundary(i)
+			if bestSub < 0 || (b && !bestSubBoundary) {
+				bestSub = i
+				bestSubBoundary = b
+				if b {
+					break
+				}
+			}
+		}
+	}
+	if bestSub >= 0 {
+		base := 0.80
+		if bestSubBoundary {
+			base = 0.92
+		}
+		lenPenalty := float64(len(tRunes)-len(qRunes)) * 0.002
+		posPenalty := float64(bestSub) * 0.003
+		score := base - lenPenalty - posPenalty
+		if score < 0.50 {
+			score = 0.50
+		}
+		return score, true
+	}
+	// 2. Fallback: greedy subsequence match.
+	qi := 0
 	firstMatch := -1
 	lastMatch := -1
 	consecutive := 0
 	maxConsecutive := 0
 	wordBoundaryHits := 0
-
 	for ti := 0; ti < len(tRunes) && qi < len(qRunes); ti++ {
 		if tRunes[ti] == qRunes[qi] {
 			if firstMatch < 0 {
@@ -321,7 +367,7 @@ func fuzzyMatchScore(query, target string) (float64, bool) {
 			if consecutive > maxConsecutive {
 				maxConsecutive = consecutive
 			}
-			if ti == 0 || tRunes[ti-1] == ' ' || tRunes[ti-1] == '/' || tRunes[ti-1] == '-' || tRunes[ti-1] == '_' {
+			if isBoundary(ti) {
 				wordBoundaryHits++
 			}
 			lastMatch = ti
@@ -338,10 +384,10 @@ func fuzzyMatchScore(query, target string) (float64, bool) {
 	density := float64(len(qRunes)) / span
 	contigBonus := float64(maxConsecutive) / float64(len(qRunes))
 	boundaryBonus := float64(wordBoundaryHits) / float64(len(qRunes))
-	posPenalty := 1.0 / (1.0 + float64(firstMatch)*0.08)
-	score := (0.40*density + 0.30*contigBonus + 0.20*boundaryBonus + 0.10*posPenalty)
-	if score > 1.0 {
-		score = 1.0
+	lenPenalty := float64(len(tRunes)) * 0.001
+	score := 0.25*density + 0.20*contigBonus + 0.15*boundaryBonus - lenPenalty
+	if score > 0.49 {
+		score = 0.49
 	}
 	if score < 0.001 {
 		score = 0.001

@@ -175,8 +175,8 @@ var homePaletteItems = []paletteItem{
 	{Category: "System", Title: "Pair device", Command: "/pair", Description: "Pair device"},
 	{Category: "System", Title: "Reload configuration", Command: "/reload", Description: "Reload configuration"},
 	{Category: "System", Title: "View debug info", Command: "/debug", Description: "View debug info"},
-	{Category: "System", Title: "Switch theme", Command: "/themes", Shortcut: "ctrl+x t", Description: "Switch theme"},
-	{Category: "System", Title: "Help", Command: "/help", Shortcut: "ctrl+x h", Description: "Help"},
+	{Category: "System", Title: "Switch theme", Command: "/themes", Description: "Switch theme"},
+	{Category: "System", Title: "Help", Command: "/help", Description: "Help"},
 	{Category: "System", Title: "Exit the app", Command: "/exit", Description: "Exit the app"},
 	// Session
 	{Category: "Session", Title: "Switch session", Command: "/sessions", Shortcut: "ctrl+x l", Description: "Switch session"},
@@ -246,8 +246,8 @@ var sessionPaletteItems = []paletteItem{
 	{Category: "System", Title: "Pair device", Command: "/pair", Description: "Pair device"},
 	{Category: "System", Title: "Reload configuration", Command: "/reload", Description: "Reload configuration"},
 	{Category: "System", Title: "View debug info", Command: "/debug", Description: "View debug info"},
-	{Category: "System", Title: "Switch theme", Command: "/themes", Shortcut: "ctrl+x t", Description: "Switch theme"},
-	{Category: "System", Title: "Help", Command: "/help", Shortcut: "ctrl+x h", Description: "Help"},
+	{Category: "System", Title: "Switch theme", Command: "/themes", Description: "Switch theme"},
+	{Category: "System", Title: "Help", Command: "/help", Description: "Help"},
 	{Category: "System", Title: "Exit the app", Command: "/exit", Description: "Exit the app"},
 	// Agent
 	{Category: "Agent", Title: "Switch model", Command: "/models", Shortcut: "ctrl+x m", Description: "Switch model"},
@@ -717,10 +717,6 @@ func (s *session) HandleInput(data string) bool {
 			s.detailsExpanded = s.verbosity == verbosityHigh
 			_ = s.paintLocked()
 			repainted = true
-		case "h":
-			s.helpOpen = true
-			_ = s.paintLocked()
-			repainted = true
 		case "q":
 			s.openQueuedPromptsModalLocked()
 			_ = s.paintLocked()
@@ -740,8 +736,6 @@ func (s *session) HandleInput(data string) bool {
 			s.openStatusDialogLocked()
 			_ = s.paintLocked()
 			repainted = true
-		case "t":
-			sendCmd = "/themes"
 		default:
 			// Unrecognized leader key: cancel leader cleanly and clear indicator.
 			_ = s.paintLocked()

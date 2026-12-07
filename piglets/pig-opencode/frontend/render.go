@@ -448,7 +448,7 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 		}
 	} else if s.helpOpen {
 		modal := s.renderHelpModalLocked(cols)
-		lines = overlayCentered(lines, modal, cols)
+		lines = overlayDialogDimmed(lines, modal, cols, false)
 		s.hwCursorOK = false
 	} else if s.sessionModal.kind != sessionModalNone {
 		modal := s.renderSessionModalLocked(cols, rows)
@@ -3372,7 +3372,7 @@ func overlayCenteredPos(totalRows int, modal []string, cols int) (startR, padL i
 		outLen = len(modal)
 	}
 	// Position at top = rows/4 (matching OpenCode dialog.tsx:67) when it fits, else center.
-	startR = outLen / 4
+	startR = (outLen + 2) / 4
 	if startR+len(modal) > outLen {
 		startR = (outLen - len(modal)) / 2
 	}

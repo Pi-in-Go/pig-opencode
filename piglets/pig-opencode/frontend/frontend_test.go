@@ -969,7 +969,6 @@ func TestNewLeaderChordsCtrlOAndF2(t *testing.T) {
 		{"e", "/editor"},
 		{"g", "/timeline"},
 		{"m", "/models"},
-		{"t", "/themes"},
 	}
 	for _, tc := range chords {
 		if !s.HandleInput("\x18") || !s.HandleInput(tc.key) {
@@ -983,7 +982,7 @@ func TestNewLeaderChordsCtrlOAndF2(t *testing.T) {
 		t.Fatalf("expected F2 to be handled")
 	}
 
-	want := []string{"/editor", "/timeline", "/models", "/themes", "/open", "/models --recent"}
+	want := []string{"/editor", "/timeline", "/models", "/open", "/models --recent"}
 	if len(sent) != len(want) {
 		t.Fatalf("sent commands mismatch: got %v, want %v", sent, want)
 	}
@@ -1537,18 +1536,18 @@ func TestKittyKeyReleaseIgnoredAndLeaderChordWorks(t *testing.T) {
 		t.Fatalf("expected Kitty key-release for Ctrl+X to be ignored")
 	}
 
-	// Ctrl+X press (CSI-u with CapsLock bit 64+5=69), followed by Ctrl+X release, followed by Kitty 't' press -> /themes.
+	// Ctrl+X press (CSI-u with CapsLock bit 64+5=69), followed by Ctrl+X release, followed by Kitty 'm' press -> /models.
 	if !s.HandleInput("\x1b[120;69u") {
 		t.Fatalf("expected Kitty Ctrl+X with lock bit to start leader")
 	}
 	if s.HandleInput("\x1b[120;5:3u") {
 		t.Fatalf("expected Ctrl+X release event to be ignored while leaderPending")
 	}
-	if !s.HandleInput("\x1b[116;1u") {
-		t.Fatalf("expected Kitty CSI-u 't' to complete leader chord")
+	if !s.HandleInput("\x1b[109;1u") {
+		t.Fatalf("expected Kitty CSI-u 'm' to complete leader chord")
 	}
-	if len(sent) != 1 || sent[0] != "/themes" {
-		t.Fatalf("expected [/themes], got %v", sent)
+	if len(sent) != 1 || sent[0] != "/models" {
+		t.Fatalf("expected [/models], got %v", sent)
 	}
 
 	// Open palette with Kitty Ctrl+P, close with Kitty Esc (\x1b[27u).
@@ -1606,9 +1605,9 @@ func TestLeaderChordHelpAndFooterIndicatorAndHostThemeSync(t *testing.T) {
 		t.Fatalf("expected ^X … leader indicator in footer while leaderPending, got:\n%s", leaderFrame)
 	}
 
-	// 'h' completes Ctrl+X h -> opens native Help modal and clears leader indicator.
-	if !s.HandleInput("h") {
-		t.Fatalf("expected Ctrl+X h to be handled")
+	// 's' completes Ctrl+X s -> opens native Status modal and clears leader indicator (upstream keybind.ts:103).
+	if !s.HandleInput("s") {
+		t.Fatalf("expected Ctrl+X s to be handled")
 	}
 	sess.mu.Lock()
 	afterFrame := stripANSI(strings.Join(sess.composeFrameLocked(100, 24), "\n"))
@@ -1616,12 +1615,12 @@ func TestLeaderChordHelpAndFooterIndicatorAndHostThemeSync(t *testing.T) {
 	if strings.Contains(afterFrame, "^X …") {
 		t.Fatalf("expected ^X … indicator to clear after chord completes")
 	}
-	if !strings.Contains(afterFrame, "Help") || !strings.Contains(afterFrame, "Press ctrl+p to see all available actions and commands") {
-		t.Fatalf("expected native Help modal after Ctrl+X h, got:\n%s", afterFrame)
+	if !strings.Contains(afterFrame, "Status") {
+		t.Fatalf("expected native Status modal after Ctrl+X s, got:\n%s", afterFrame)
 	}
-	// Dismiss help modal with Escape.
+	// Dismiss status modal with Escape.
 	if !s.HandleInput("\x1b") {
-		t.Fatalf("expected Escape to dismiss Help modal")
+		t.Fatalf("expected Escape to dismiss Status modal")
 	}
 
 	// Switching host theme via /settings -> Theme (e.g. light) updates palette even when
