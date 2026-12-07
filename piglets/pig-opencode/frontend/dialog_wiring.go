@@ -1453,8 +1453,8 @@ func (s *session) discoverSkillsLocked() []discoveredSkill {
 	var out []discoveredSkill
 	// Built-in skills matching upstream packages/core/src/skill.ts + plugin-browser/src/skill.ts
 	builtins := []discoveredSkill{
-		{id: "opencode", name: "OpenCode", description: "Use this skill for any question about OpenCode itself, how it works, or how to configure it."},
-		{id: "report", name: "Report", description: "Use when the user wants to report an opencode issue or bug."},
+		{id: "opencode", name: "OpenCode", description: "Use this skill for any question about OpenCode itself, including how OpenCode works, using or configuring it, migrating from V1 to V2, troubleshooting it, developing plugins or integrations, using the OpenCode SDK, clients, server, or API, and contributing to the OpenCode codebase. Also use it for OpenCode agents, commands, skills, tools, permissions, MCP servers, providers, models, themes, keybinds, formatters, the CLI, TUI, desktop app, and web app."},
+		{id: "report", name: "Report", description: "Use when the user wants to report an opencode issue or bug. Collect standard diagnostics, add user-specific reproduction context, and publish the issue with GitHub CLI."},
 		{id: "browser", name: "Browser", description: "Use the in-app browser: open and read pages, click and fill forms, take screenshots, check console and network logs, and profile performance and memory. Load it before your first browser tool call."},
 	}
 	for _, b := range builtins {

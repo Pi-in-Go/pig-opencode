@@ -1337,6 +1337,44 @@ func (s *session) renderToastOverlayLocked(lines []string, cols, rows int) []str
 	if maxW < 24 {
 		maxW = 24
 	}
+	affordanceText := "x"
+	if item.ActionLabel != "" {
+		affordanceText = "› " + item.ActionLabel
+	}
+	affordanceFg := s.theme.TextMuted
+	if item.Hovered {
+		affordanceFg = s.theme.Primary
+	}
+	affordanceStyled := fgHex(affordanceFg) + bgHex(bg) + affordanceText + ansiReset
+	// Upstream ui/toast.tsx:51 uses maxWidth={Math.min(60, cols-6)} (shrink-to-fit content).
+	affW := visibleWidth(affordanceText)
+	neededInner := 0
+	if item.Title != "" {
+		if w := visibleWidth(sanitizeSingleRow(item.Title)) + 2 + affW; w > neededInner {
+			neededInner = w
+		}
+		for _, rawLine := range strings.Split(item.Message, "\n") {
+			if w := visibleWidth(rawLine); w > neededInner {
+				neededInner = w
+			}
+		}
+	} else {
+		for i, rawLine := range strings.Split(item.Message, "\n") {
+			w := visibleWidth(rawLine)
+			if i == 0 {
+				w += 2 + affW
+			}
+			if w > neededInner {
+				neededInner = w
+			}
+		}
+	}
+	if neededInner+6 < maxW {
+		maxW = neededInner + 6
+	}
+	if maxW < 16 {
+		maxW = 16
+	}
 	innerW := maxW - 6 // `┃` + 2 spaces + innerW + 2 spaces + `┃`
 	if innerW < 10 {
 		innerW = 10
@@ -1347,17 +1385,6 @@ func (s *session) renderToastOverlayLocked(lines []string, cols, rows int) []str
 		inner := bgHex(bg) + "  " + ansiReset + padRightBg(content, bg, innerW) + bgHex(bg) + "  " + ansiReset
 		return borderL + inner + borderR
 	}
-
-	affordanceText := "x"
-	if item.ActionLabel != "" {
-		affordanceText = "› " + item.ActionLabel
-	}
-	affordanceFg := s.theme.TextMuted
-	if item.Hovered {
-		affordanceFg = s.theme.Primary
-	}
-	affordanceStyled := fgHex(affordanceFg) + bgHex(bg) + affordanceText + ansiReset
-
 	var card []string
 	card = append(card, padLine("")) // paddingTop=1
 	if item.Title != "" {

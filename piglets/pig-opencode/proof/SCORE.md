@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
-UI Scenarios: **80 / 92** identical
+UI Scenarios: **84 / 95** identical
 Stub-Provider Turn Scenarios: **6 / 13** identical
-Combined Total: **86 / 105** identical
+Combined Total: **90 / 108** identical
 
 ## UI & Dialog Scenarios
 
@@ -38,7 +38,7 @@ Combined Total: **86 / 105** identical
 | `dialog_mcp` | `/mcps Enter` | 122x40 | 0 | yes |
 | `dialog_plugins` | `/plugins Enter` | 122x40 | 0 | yes |
 | `dialog_settings` | `/settings Enter` | 122x40 | 0 | yes |
-| `dialog_skills` | `/skills Enter` | 122x40 | 4 | no |
+| `dialog_skills` | `/skills Enter` | 122x40 | 0 | yes |
 | `theme_dracula` | `/themes Enter dracula Enter` | 122x40 | 0 | yes |
 | `theme_nord` | `/themes Enter nord Enter` | 122x40 | 0 | yes |
 | `palette_80x24` | `C-p` | 80x24 | 0 | yes |
@@ -51,7 +51,7 @@ Combined Total: **86 / 105** identical
 | `dialog_settings_nav` | `/settings Enter Down Down` | 122x40 | 0 | yes |
 | `dialog_settings_esc` | `/settings Enter Escape` | 122x40 | 0 | yes |
 | `dialog_plugins_esc` | `/plugins Enter Escape` | 122x40 | 0 | yes |
-| `dialog_skills_nav` | `/skills Enter Down Down` | 122x40 | 4 | no |
+| `dialog_skills_nav` | `/skills Enter Down Down` | 122x40 | 0 | yes |
 | `dialog_skills_esc` | `/skills Enter Escape` | 122x40 | 0 | yes |
 | `dialog_mcp_esc` | `/mcps Enter Escape` | 122x40 | 0 | yes |
 | `dialog_help_close` | `/help Enter Escape` | 122x40 | 0 | yes |
@@ -100,6 +100,9 @@ Combined Total: **86 / 105** identical
 | `themes_80x24_esc` | `/themes Enter Escape` | 80x24 | 0 | yes |
 | `mcp_fixture_status` | `/status Enter` | 122x40 | 10 | no |
 | `mcp_fixture_dialog` | `/mcps Enter` | 122x40 | 8 | no |
+| `noprovider_submit` | `hello Enter` | 122x40 | 0 | yes |
+| `noprovider_models` | `/models Enter` | 122x40 | 28 | no |
+| `noprovider_connect` | `/connect Enter` | 122x40 | 0 | yes |
 
 ## Stub-Provider Turn & Connected-Model Scenarios
 
@@ -117,4 +120,4 @@ Combined Total: **86 / 105** identical
 | `turn_long_output_122x40` | 120-line shell output | 122x40 | 0 | yes |
 | `turn_multi_edit_122x40` | multi-file edit (notes.txt + extra.txt) | 122x40 | 0 | yes |
 | `turn_queue_followup_122x40` | follow-up queued while streaming | 122x40 | 0 | yes |
-| `models_connected_122x40` | /models with connected stub provider | 122x40 | 30 | no |
+| `models_connected_122x40` | /models with connected stub provider | 122x40 | 6 | no |

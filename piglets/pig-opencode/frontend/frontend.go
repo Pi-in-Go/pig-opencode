@@ -978,6 +978,23 @@ func (s *session) HandleInput(data string) bool {
 					return true
 				}
 			}
+			// Upstream component/prompt/index.tsx:320-329: when no model/provider is connected
+			// and the user submits a non-slash, non-shell prompt, show warning toast and open DialogIntegration.
+			if isEnter && !s.hasConnectedModelLocked() {
+				trimmed := strings.TrimSpace(ed.Text)
+				if trimmed != "" && !strings.HasPrefix(trimmed, "/") && !strings.HasPrefix(trimmed, "!") {
+					s.ensureDialogsLocked().PushToast(ToastItem{
+						Message:  "Connect an integration to send prompts",
+						Variant:  ToastWarning,
+						Duration: 3 * time.Second,
+					})
+					s.scheduleToastTimerLocked()
+					s.openIntegrationsDialogLocked("")
+					_ = s.paintLocked()
+					s.mu.Unlock()
+					return true
+				}
+			}
 		}
 	}
 	// 9. Shift+Tab (always) or bare Tab (ONLY when editor is empty and no autocomplete dock is visible).
