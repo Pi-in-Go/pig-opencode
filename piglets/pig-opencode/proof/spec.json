@@ -1,0 +1,508 @@
+{
+  "out": "/tmp/fleet-parity/pig-opencode",
+  "cols": 120,
+  "rows": 40,
+  "ready": "Ask anything|ctrl\\+p|tab.*agents|Build",
+  "workfiles": {
+    "notes.txt": "alpha\nbeta\ngamma\n",
+    "hello.txt": "hello world\n"
+  },
+  "apps": {
+    "upstream": {
+      "cmd": [
+        "~/.local/bin/opencode"
+      ],
+      "home": "real"
+    },
+    "piglet": {
+      "cmd": [
+        "/tmp/fleet-parity/pig-opencode/bin/pig-opencode"
+      ],
+      "home": "isolated",
+      "seed": {
+        ".pig/agent/settings.json": "{\"onboardingCompleted\": true, \"defaultProjectTrust\": \"always\"}",
+        ".pig/agent/auth.json": {
+          "copy": "~/.pig/agent/auth.json"
+        }
+      }
+    }
+  },
+  "scenarios": {
+    "startup": [],
+    "slash_open": [
+      [
+        "keys",
+        [
+          "/"
+        ],
+        1.0
+      ]
+    ],
+    "slash_scroll": [
+      [
+        "keys",
+        [
+          "/"
+        ],
+        0.8
+      ],
+      [
+        "keys",
+        [
+          "Down",
+          "Down",
+          "Down",
+          "Down"
+        ],
+        0.8
+      ]
+    ],
+    "slash_filter": [
+      [
+        "type",
+        "/th",
+        0.8
+      ]
+    ],
+    "mention": [
+      [
+        "type",
+        "@no",
+        1.0
+      ]
+    ],
+    "plain_text": [
+      [
+        "type",
+        "hello world from parity test",
+        0.8
+      ]
+    ],
+    "shell_mode": [
+      [
+        "keys",
+        [
+          "!"
+        ],
+        0.8
+      ],
+      [
+        "type",
+        "echo hi",
+        0.8
+      ]
+    ],
+    "help_screen": [
+      [
+        "type",
+        "/help",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
+    ],
+    "palette": [
+      [
+        "keys",
+        [
+          "C-p"
+        ],
+        1.0
+      ]
+    ],
+    "agent_cycle": [
+      [
+        "keys",
+        [
+          "Tab"
+        ],
+        1.0
+      ]
+    ],
+    "themes_picker": [
+      [
+        "type",
+        "/themes",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
+    ],
+    "turn_text": [
+      [
+        "type",
+        "Reply with exactly: PARITY_OK",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        90
+      ]
+    ],
+    "turn_shell": [
+      [
+        "type",
+        "Run echo SHELL_OK using the shell tool and report the output briefly.",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        90
+      ]
+    ],
+    "turn_read": [
+      [
+        "type",
+        "Read notes.txt and reply with its line count.",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        90
+      ]
+    ],
+    "turn_edit": [
+      [
+        "type",
+        "Edit notes.txt to replace beta with BETA_EDITED and confirm.",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        90
+      ]
+    ],
+    "turn_edit_expanded": [
+      [
+        "type",
+        "Edit notes.txt to replace beta with BETA_EDITED and confirm.",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        90
+      ],
+      [
+        "keys",
+        [
+          "C-e"
+        ],
+        1.0
+      ]
+    ],
+    "find_in_session": [
+      [
+        "type",
+        "Reply with exactly: FIND_TARGET_ALPHA and FIND_TARGET_ALPHA",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        90
+      ],
+      [
+        "keys",
+        [
+          "C-x"
+        ],
+        0.4
+      ],
+      [
+        "keys",
+        [
+          "f"
+        ],
+        0.6
+      ],
+      [
+        "type",
+        "FIND_TARGET",
+        0.8
+      ]
+    ],
+    "timeline_dialog": [
+      [
+        "type",
+        "Reply with exactly: TIMELINE_OK",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        90
+      ],
+      [
+        "keys",
+        [
+          "C-x"
+        ],
+        0.4
+      ],
+      [
+        "keys",
+        [
+          "g"
+        ],
+        1.0
+      ]
+    ],
+    "themes_live_preview_revert": [
+      [
+        "type",
+        "/themes",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "keys",
+        [
+          "Down",
+          "Down"
+        ],
+        0.8
+      ],
+      [
+        "keys",
+        [
+          "Escape"
+        ],
+        0.8
+      ]
+    ],
+    "shell_mode_ctrlc_exit": [
+      [
+        "keys",
+        [
+          "!"
+        ],
+        0.6
+      ],
+      [
+        "keys",
+        [
+          "C-c"
+        ],
+        0.8
+      ]
+    ],
+    "models_dialog": [
+      [
+        "type",
+        "/models",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
+    ],
+    "connect_dialog": [
+      [
+        "type",
+        "/connect",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
+    ],
+    "variants_command": [
+      [
+        "type",
+        "/variants",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ]
+    ],
+    "speed_command": [
+      [
+        "type",
+        "/speed",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ]
+    ],
+    "goal_command": [
+      [
+        "type",
+        "/goal ship parity",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
+    ],
+    "system_theme": [
+      [
+        "type",
+        "/themes system",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ]
+    ],
+    "verbosity_medium": [
+      [
+        "type",
+        "Read notes.txt and reply with its line count.",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        90
+      ],
+      [
+        "keys",
+        [
+          "C-x"
+        ],
+        0.4
+      ],
+      [
+        "keys",
+        [
+          "v"
+        ],
+        0.8
+      ]
+    ],
+    "fork_dialog": [
+      [
+        "type",
+        "Reply with exactly: FORK_OK",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.0
+      ],
+      [
+        "idle",
+        null,
+        90
+      ],
+      [
+        "type",
+        "/fork",
+        0.5
+      ],
+      [
+        "keys",
+        [
+          "Enter"
+        ],
+        1.2
+      ]
+    ]
+  }
+}

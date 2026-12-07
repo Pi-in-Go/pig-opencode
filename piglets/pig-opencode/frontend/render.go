@@ -121,11 +121,14 @@ func renderKnightRiderSpinner(frameIdx int, accent, bg string) string {
 }
 
 type opencodeStatus struct {
-	agent    string // "Build", "Plan", or "Shell"
-	theme    string
-	todos    []string
-	modified []string
-	mcp      string
+	agent      string // "Build", "Plan", or "Shell"
+	theme      string
+	todos      []string
+	modified   []string
+	mcp        string
+	goal       string
+	queued     []string
+	autoAccept bool
 }
 
 func (s *session) parseStatusesLocked() opencodeStatus {
@@ -171,6 +174,13 @@ func (s *session) parseStatusesLocked() opencodeStatus {
 			} else {
 				st.mcp = rest
 			}
+		case strings.HasPrefix(lower, "opencode:goal="):
+			st.goal = strings.TrimSpace(line[len("opencode:goal="):])
+		case strings.HasPrefix(lower, "opencode:queued="):
+			st.queued = parseQueuedStatus(line[len("opencode:queued="):])
+		case strings.HasPrefix(lower, "opencode:autoaccept="):
+			v := strings.ToLower(strings.TrimSpace(line[len("opencode:autoaccept="):]))
+			st.autoAccept = v == "on" || v == "true" || v == "1"
 		}
 	}
 	return st
@@ -340,23 +350,26 @@ func (s *session) isPiGStartupBannerLines(lines []string) bool {
 		strings.Contains(joined, "escape interrupt · ctrl+c/ctrl+d") {
 		return true
 	}
-	// PiG emits startup resource inventory blocks as standalone fe.Lines nodes
-	// starting with [Context], [Skills], [Prompts], [Extensions], [Themes], or [Extension issues].
+	// PiG emits startup resource inventory blocks and bare horizontal rule dividers
+	// as standalone fe.Lines nodes. Suppress those so OpenCode's session view starts
+	// cleanly with the user's message.
+	allRulesOrBlank := true
 	for _, raw := range lines {
 		t := strings.TrimSpace(stripANSI(raw))
 		if t == "" {
 			continue
 		}
-		if strings.HasPrefix(t, "─") {
+		if strings.Trim(t, "─") == "" {
 			continue
 		}
+		allRulesOrBlank = false
 		switch t {
 		case "[Context]", "[Skills]", "[Prompts]", "[Extensions]", "[Themes]", "[Extension issues]", "Extension issues":
 			return true
 		}
 		break
 	}
-	return false
+	return allRulesOrBlank
 }
 
 func (s *session) hasConversationLocked() bool {
@@ -385,10 +398,29 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 	}
 
 	// Render modal Help, Command Palette, selector, settings, or overlay on top.
-	if s.helpOpen {
+	if s.dialogs != nil && s.dialogs.Active() != nil {
+		modal := s.renderActiveDialogLocked(cols, rows)
+		if len(modal) > 0 {
+			lines = overlayDialogDimmed(lines, modal, cols, s.dialogs.Active().Centered)
+			s.hwCursorOK = false
+		}
+	} else if s.helpOpen {
 		modal := s.renderHelpModalLocked(cols)
 		lines = overlayCentered(lines, modal, cols)
 		s.hwCursorOK = false
+	} else if s.sessionModal.kind != sessionModalNone {
+		modal := s.renderSessionModalLocked(cols, rows)
+		if len(modal) > 0 {
+			startR, padL := overlayCenteredPos(len(lines), modal, cols)
+			lines = overlayCentered(lines, modal, cols)
+			if s.sessionModal.kind == sessionModalTimeline || s.sessionModal.kind == sessionModalMessageActions {
+				s.hwCursorRow = startR + 1
+				s.hwCursorCol = padL + 4 + visibleWidth(sanitizeSingleRow(s.sessionModal.query))
+				s.hwCursorOK = true
+			} else {
+				s.hwCursorOK = false
+			}
+		}
 	} else if s.paletteOpen {
 		modal := s.renderCommandPaletteModalLocked(cols)
 		startR, padL := overlayCenteredPos(len(lines), modal, cols)
@@ -422,6 +454,7 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 			s.hwCursorOK = false
 		}
 	}
+	lines = s.renderToastOverlayLocked(lines, cols, rows)
 
 	return lines
 }
@@ -675,30 +708,163 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	// Top session tab bar (matching OpenCode v2.4.3 session-tabs.tsx).
 	tabBar := s.renderSessionTabBarLocked(mainCols, footer, hasFooter)
 
+	// Reset per-frame interactive hit targets and user message index.
+	s.userMessages = s.userMessages[:0]
+	s.hitTargets = s.hitTargets[:0]
+	s.jumpRow = -1
+	s.queuedDockStartRow = -1
+	s.queuedDockEndRow = -1
+	turnNum := 0
+
+	effectiveVerbosity := s.verbosity
+	if s.detailsExpanded {
+		effectiveVerbosity = verbosityHigh
+	} else if effectiveVerbosity == "" {
+		effectiveVerbosity = verbosityLow
+	}
+
 	var transcriptLines []string
 	for i := 0; i < len(s.mainNodes); i++ {
 		tn := s.mainNodes[i]
-		// Collapse runs of Thinking + completed ToolCards (including single tool calls,
-		// matching upstream OpenCode v2.4.3 default low-detail transcript view).
-		// Also absorb intermediate AssistantTurn nodes that contain only thinking or empty text.
-		if !s.detailsExpanded && isCollapsibleNode(tn.node) {
+
+		// Low verbosity: ActivityGroup collapses consecutive tools, thoughts, and empty tool turns,
+		// with per-group click disclosure (`+`/`−`).
+		if effectiveVerbosity == verbosityLow && isActivityGroupNode(tn.node) {
 			runEnd := i + 1
-			for runEnd < len(s.mainNodes) && (isCollapsibleNode(s.mainNodes[runEnd].node) || isEmptyToolTurnNode(s.mainNodes[runEnd].node)) {
+			for runEnd < len(s.mainNodes) && (isActivityGroupNode(s.mainNodes[runEnd].node) || isEmptyToolTurnNode(s.mainNodes[runEnd].node)) {
 				runEnd++
 			}
-			summary := s.renderCollapsedGroupSummaryLocked(s.mainNodes[i:runEnd], contentCols)
-			if summary != "" {
-				transcriptLines = append(transcriptLines, mPad+"   "+summary, "")
+			groupID := "act:" + tn.id
+			expanded := s.groupExpanded[groupID]
+			header := s.renderActivityGroupHeaderLocked(groupID, s.mainNodes[i:runEnd], expanded, contentCols-3)
+			if header != "" {
+				startLine := len(transcriptLines)
+				transcriptLines = append(transcriptLines, mPad+"   "+header)
+				s.hitTargets = append(s.hitTargets, transcriptHitTarget{
+					startLine: startLine,
+					endLine:   startLine + 1,
+					kind:      "group",
+					id:        groupID,
+				})
+				if expanded {
+					transcriptLines = append(transcriptLines, "")
+					for _, child := range s.mainNodes[i:runEnd] {
+						switch cn := child.node.(type) {
+						case fe.Thinking:
+							for _, l := range s.renderThinkingNodeLocked(cn, contentCols-3) {
+								transcriptLines = append(transcriptLines, mPad+"   "+l)
+							}
+						case fe.ToolCard:
+							tStart := len(transcriptLines)
+							for _, l := range s.renderEnhancedToolCardLocked(child.id, cn, contentCols) {
+								transcriptLines = append(transcriptLines, mPad+l)
+							}
+							tKind := "tool"
+							if strings.EqualFold(strings.TrimSpace(cn.Name), "execute") {
+								tKind = "execute"
+							}
+							s.hitTargets = append(s.hitTargets, transcriptHitTarget{
+								startLine: tStart,
+								endLine:   len(transcriptLines),
+								kind:      tKind,
+								id:        child.id,
+							})
+						}
+					}
+				}
+				transcriptLines = append(transcriptLines, "")
 			}
 			i = runEnd - 1
 			continue
 		}
+
+		// Medium verbosity: ReasoningGroup for adjacent Thinking nodes, ExplorationGroup for adjacent exploration tools.
+		if effectiveVerbosity == verbosityMedium {
+			if _, isThink := tn.node.(fe.Thinking); isThink {
+				runEnd := i + 1
+				for runEnd < len(s.mainNodes) {
+					if _, ok := s.mainNodes[runEnd].node.(fe.Thinking); !ok {
+						break
+					}
+					runEnd++
+				}
+				var thinks []fe.Thinking
+				for _, ch := range s.mainNodes[i:runEnd] {
+					thinks = append(thinks, ch.node.(fe.Thinking))
+				}
+				groupID := "reason:" + tn.id
+				expanded := s.groupExpanded[groupID]
+				startLine := len(transcriptLines)
+				for _, l := range s.renderReasoningGroupLocked(thinks, expanded, contentCols-3) {
+					transcriptLines = append(transcriptLines, mPad+"   "+l)
+				}
+				if len(transcriptLines) > startLine {
+					s.hitTargets = append(s.hitTargets, transcriptHitTarget{
+						startLine: startLine,
+						endLine:   startLine + 1,
+						kind:      "group",
+						id:        groupID,
+					})
+					transcriptLines = append(transcriptLines, "")
+				}
+				i = runEnd - 1
+				continue
+			}
+			if tc, isTC := tn.node.(fe.ToolCard); isTC && !tc.Expanded && tc.Status != fe.ToolError && isExplorationTool(tc.Name) {
+				runEnd := i + 1
+				for runEnd < len(s.mainNodes) {
+					ntc, ok := s.mainNodes[runEnd].node.(fe.ToolCard)
+					if !ok || ntc.Expanded || ntc.Status == fe.ToolError || !isExplorationTool(ntc.Name) {
+						break
+					}
+					runEnd++
+				}
+				groupID := "explore:" + tn.id
+				expanded := s.groupExpanded[groupID]
+				header := s.renderExplorationGroupHeaderLocked(s.mainNodes[i:runEnd], expanded, contentCols-3)
+				if header != "" {
+					startLine := len(transcriptLines)
+					transcriptLines = append(transcriptLines, mPad+"   "+header)
+					s.hitTargets = append(s.hitTargets, transcriptHitTarget{
+						startLine: startLine,
+						endLine:   startLine + 1,
+						kind:      "group",
+						id:        groupID,
+					})
+					if expanded {
+						for _, ch := range s.mainNodes[i:runEnd] {
+							for _, l := range s.renderEnhancedToolCardLocked(ch.id, ch.node.(fe.ToolCard), contentCols) {
+								transcriptLines = append(transcriptLines, mPad+l)
+							}
+						}
+					}
+					transcriptLines = append(transcriptLines, "")
+				}
+				i = runEnd - 1
+				continue
+			}
+		}
+
 		switch node := tn.node.(type) {
 		case fe.MarkdownText:
 			if node.Role == fe.RoleUser {
+				turnNum++
+				startLine := len(transcriptLines)
 				for _, l := range s.renderMarkdownNodeLocked(node, contentCols, st, footer, hasFooter) {
 					transcriptLines = append(transcriptLines, mPad+l)
 				}
+				s.userMessages = append(s.userMessages, transcriptUserMessage{
+					nodeID:  tn.id,
+					text:    node.Text,
+					lineIdx: startLine,
+					turnNum: turnNum,
+				})
+				s.hitTargets = append(s.hitTargets, transcriptHitTarget{
+					startLine: startLine,
+					endLine:   len(transcriptLines),
+					kind:      "user_message",
+					id:        tn.id,
+				})
 			} else {
 				for _, l := range s.renderMarkdownNodeLocked(node, contentCols-3, st, footer, hasFooter) {
 					transcriptLines = append(transcriptLines, mPad+"   "+l)
@@ -706,14 +872,22 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 			}
 			transcriptLines = append(transcriptLines, "")
 		case fe.Thinking:
-			for _, l := range s.renderThinkingNodeLocked(node, contentCols-3) {
+			groupID := "think:" + tn.id
+			startLine := len(transcriptLines)
+			for _, l := range s.renderReasoningGroupLocked([]fe.Thinking{node}, effectiveVerbosity == verbosityHigh || s.groupExpanded[groupID], contentCols-3) {
 				transcriptLines = append(transcriptLines, mPad+"   "+l)
 			}
-			transcriptLines = append(transcriptLines, "")
+			if len(transcriptLines) > startLine {
+				s.hitTargets = append(s.hitTargets, transcriptHitTarget{
+					startLine: startLine,
+					endLine:   startLine + 1,
+					kind:      "group",
+					id:        groupID,
+				})
+				transcriptLines = append(transcriptLines, "")
+			}
 		case fe.AssistantTurn:
-			// If this turn has no markdown text and is immediately followed by a collapsible tool run,
-			// skip printing a stray intermediate footer row (upstream prints one footer per reply).
-			if !s.detailsExpanded && isEmptyToolTurnNode(node) && i+1 < len(s.mainNodes) && isCollapsibleNode(s.mainNodes[i+1].node) {
+			if effectiveVerbosity == verbosityLow && isEmptyToolTurnNode(node) && i+1 < len(s.mainNodes) && isActivityGroupNode(s.mainNodes[i+1].node) {
 				continue
 			}
 			for _, l := range s.renderAssistantTurnLocked(node, contentCols-3, st, footer, hasFooter) {
@@ -724,22 +898,48 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 			if s.isPiGStartupNoiseToast(node) {
 				continue
 			}
+			if isComp, isQueued, isRun := isCompactionToast(node); isComp {
+				if isQueued {
+					transcriptLines = append(transcriptLines, mPad+s.renderCompactionQueuedLocked(contentCols), "")
+				} else {
+					for _, l := range s.renderCompactionDividerLocked("Compaction", "", "", isRun, node.Level == fe.ToastError, false, contentCols) {
+						transcriptLines = append(transcriptLines, mPad+l)
+					}
+					transcriptLines = append(transcriptLines, "")
+				}
+				continue
+			}
 			for _, l := range s.renderToastLocked(node, contentCols) {
 				transcriptLines = append(transcriptLines, mPad+l)
 			}
 			transcriptLines = append(transcriptLines, "")
 		case fe.FormCard:
-			for _, l := range s.renderFormCardLocked(node, contentCols) {
-				transcriptLines = append(transcriptLines, mPad+l)
+			if isPermissionFormCard(node) {
+				for _, l := range s.renderPermissionCardLocked(node, contentCols) {
+					transcriptLines = append(transcriptLines, mPad+l)
+				}
+			} else {
+				for _, l := range s.renderFormCardLocked(node, contentCols) {
+					transcriptLines = append(transcriptLines, mPad+l)
+				}
 			}
 			transcriptLines = append(transcriptLines, "")
 		case fe.ToolCard:
-			for _, l := range s.renderToolCardLocked(node, contentCols) {
+			tStart := len(transcriptLines)
+			for _, l := range s.renderEnhancedToolCardLocked(tn.id, node, contentCols) {
 				transcriptLines = append(transcriptLines, mPad+l)
 			}
+			tKind := "tool"
+			if strings.EqualFold(strings.TrimSpace(node.Name), "execute") {
+				tKind = "execute"
+			}
+			s.hitTargets = append(s.hitTargets, transcriptHitTarget{
+				startLine: tStart,
+				endLine:   len(transcriptLines),
+				kind:      tKind,
+				id:        tn.id,
+			})
 		case fe.Lines:
-			// Suppress PiG's stock startup banner / extension-issues dump in RegionMain
-			// so OpenCode's clean session view starts directly with the user's message.
 			if tn.id == "header" || tn.id == "banner" || s.isPiGStartupBannerLines(node.Lines) {
 				continue
 			}
@@ -752,30 +952,67 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		}
 	}
 
-	// Bottom-docked prompt box (inset by hMargin on left/right, matching OpenCode session layout).
-	rawPromptLines, curRowOff, curColOff := s.renderPromptBoxWithCursorLocked(contentCols, st, footer, hasFooter)
+	// Render WorkingRetry or WorkingCompaction live transcript banners when active.
+	if w, ok := s.findWorkingLocked(); ok {
+		if w.Kind == fe.WorkingRetry && strings.TrimSpace(w.Message) != "" {
+			if retryLine := s.renderAssistantRetryLocked(w.Message, contentCols); retryLine != "" {
+				transcriptLines = append(transcriptLines, mPad+retryLine, "")
+			}
+		} else if w.Kind == fe.WorkingCompaction {
+			for _, l := range s.renderCompactionDividerLocked("Compaction", "", "", true, false, false, contentCols) {
+				transcriptLines = append(transcriptLines, mPad+l)
+			}
+			transcriptLines = append(transcriptLines, "")
+		}
+	}
+
+	// Recompute Find matches and highlight matching transcript lines when FindBar is open.
+	if s.find.open {
+		s.recomputeFindMatchesLocked(transcriptLines)
+	}
+
+	// Optional QueuedPromptDock card above the prompt box.
+	var queuedDockLines []string
+	if len(st.queued) > 0 {
+		for _, ql := range s.renderQueuedPromptDockLocked(st.queued, contentCols) {
+			queuedDockLines = append(queuedDockLines, mPad+ql)
+		}
+	}
+
+	// Bottom-docked FindBar (when open) or prompt box (inset by hMargin on left/right).
+	var rawPromptLines []string
+	var curRowOff, curColOff int
+	if s.find.open {
+		rawPromptLines, curRowOff, curColOff = s.renderFindBarWithCursorLocked(contentCols)
+	} else {
+		rawPromptLines, curRowOff, curColOff = s.renderPromptBoxWithCursorLocked(contentCols, st, footer, hasFooter)
+	}
 	promptLines := make([]string, len(rawPromptLines))
 	for i, pl := range rawPromptLines {
 		promptLines[i] = mPad + pl
 	}
 
-	// Layout: [tabBar (1 row)] + [blank (1 row)] + [transcript] + [optional jump row] + [promptLines] + [1-row bottom margin]
+	// Layout: [tabBar (1 row)] + [blank (1 row)] + [transcript] + [optional jump row] + [optional queued dock] + [promptLines] + [1-row bottom margin]
 	headerRows := 2 // tab bar + 1-row top breathing room
 	bottomMargin := 1
-	if rows < headerRows+len(promptLines)+2 {
+	if rows < headerRows+len(promptLines)+len(queuedDockLines)+2 {
 		bottomMargin = 0
 	}
 	viewRows := rows - bottomMargin
-	if viewRows < headerRows+len(promptLines)+1 {
-		viewRows = headerRows + len(promptLines) + 1
+	if viewRows < headerRows+len(promptLines)+len(queuedDockLines)+1 {
+		viewRows = headerRows + len(promptLines) + len(queuedDockLines) + 1
 	}
-	transcriptBudget := viewRows - headerRows - len(promptLines)
+	transcriptBudget := viewRows - headerRows - len(promptLines) - len(queuedDockLines)
 	if transcriptBudget < 0 {
 		transcriptBudget = 0
 	}
 	s.maxScroll = len(transcriptLines) - transcriptBudget
 	if s.maxScroll < 0 {
 		s.maxScroll = 0
+	}
+	if s.find.open && s.findNeedsCenter {
+		s.centerScrollOnCurrentFindMatchLocked(len(transcriptLines), transcriptBudget)
+		s.findNeedsCenter = false
 	}
 	if s.scrollOffset > s.maxScroll {
 		s.scrollOffset = s.maxScroll
@@ -790,7 +1027,12 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		effectiveBudget = transcriptBudget - 1
 	}
 
+	s.transcriptTopRow = headerRows
+	s.lastTranscriptBudget = effectiveBudget
+	s.lastTranscriptTotal = len(transcriptLines)
+
 	var visibleTranscript []string
+	startIdx := 0
 	if len(transcriptLines) > effectiveBudget {
 		end := len(transcriptLines) - s.scrollOffset
 		if end > len(transcriptLines) {
@@ -804,10 +1046,26 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 				end = len(transcriptLines)
 			}
 		}
-		visibleTranscript = transcriptLines[start:end]
+		startIdx = start
+		visibleTranscript = make([]string, end-start)
+		for idx := range visibleTranscript {
+			line := transcriptLines[start+idx]
+			if s.find.open && s.find.query != "" {
+				line = s.applyFindHighlightToLineLocked(line, start+idx)
+			}
+			visibleTranscript[idx] = line
+		}
 	} else {
-		visibleTranscript = transcriptLines
+		visibleTranscript = make([]string, len(transcriptLines))
+		for idx := range visibleTranscript {
+			line := transcriptLines[idx]
+			if s.find.open && s.find.query != "" {
+				line = s.applyFindHighlightToLineLocked(line, idx)
+			}
+			visibleTranscript[idx] = line
+		}
 	}
+	s.lastTranscriptStart = startIdx
 
 	mainLines := make([]string, 0, viewRows)
 	mainLines = append(mainLines, tabBar, "")
@@ -816,6 +1074,7 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		mainLines = append(mainLines, "")
 	}
 	if showJump {
+		s.jumpRow = len(mainLines)
 		jumpLabel := styleFg(s.theme.Info, "Jump to latest ↓")
 		jw := visibleWidth(jumpLabel)
 		pad := contentCols - jw
@@ -823,6 +1082,11 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 			pad = 0
 		}
 		mainLines = append(mainLines, mPad+strings.Repeat(" ", pad)+jumpLabel)
+	}
+	if len(queuedDockLines) > 0 {
+		s.queuedDockStartRow = len(mainLines)
+		mainLines = append(mainLines, queuedDockLines...)
+		s.queuedDockEndRow = len(mainLines)
 	}
 	promptStartRow := len(mainLines)
 	s.hwCursorRow = promptStartRow + curRowOff
@@ -834,21 +1098,23 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	}
 	// Composite autocomplete popup flush ABOVE the prompt box, overlaying the
 	// bottom rows of the transcript viewport rather than shifting the prompt.
-	if ac := s.renderActiveAutocompleteLocked(contentCols); len(ac) > 0 {
-		startRow := promptStartRow - len(ac)
-		if startRow < headerRows {
-			trim := headerRows - startRow
-			if trim < len(ac) {
-				ac = ac[trim:]
-				startRow = headerRows
-			} else {
-				ac = nil
+	if !s.find.open {
+		if ac := s.renderActiveAutocompleteLocked(contentCols); len(ac) > 0 {
+			startRow := promptStartRow - len(ac)
+			if startRow < headerRows {
+				trim := headerRows - startRow
+				if trim < len(ac) {
+					ac = ac[trim:]
+					startRow = headerRows
+				} else {
+					ac = nil
+				}
 			}
-		}
-		for i, al := range ac {
-			r := startRow + i
-			if r >= headerRows && r < promptStartRow && r < len(mainLines) {
-				mainLines[r] = mPad + al
+			for i, al := range ac {
+				r := startRow + i
+				if r >= headerRows && r < promptStartRow && r < len(mainLines) {
+					mainLines[r] = mPad + al
+				}
 			}
 		}
 	}
@@ -881,6 +1147,9 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 // renderSessionTabBarLocked draws OpenCode v2.4.3's compact top session tab strip
 // (`⋮ Session Title   +` on BackgroundPanel).
 func (s *session) renderSessionTabBarLocked(width int, footer fe.Footer, hasFooter bool) string {
+	if s.tabs != nil && len(s.tabs.Tabs) > 0 {
+		return s.renderTabsStripLocked(width, footer, hasFooter)
+	}
 	title := "New session"
 	if hasFooter && strings.TrimSpace(footer.SessionName) != "" {
 		title = strings.TrimSpace(footer.SessionName)
@@ -1936,7 +2205,6 @@ func (s *session) renderThinkingNodeLocked(node fe.Thinking, width int) []string
 	return out
 }
 func (s *session) renderAssistantTurnLocked(turn fe.AssistantTurn, width int, st opencodeStatus, footer fe.Footer, hasFooter bool) []string {
-	accent := s.agentColorLocked(st.agent)
 	var out []string
 	for _, part := range turn.Parts {
 		if part.Thinking != nil {
@@ -1946,37 +2214,12 @@ func (s *session) renderAssistantTurnLocked(turn fe.AssistantTurn, width int, st
 			out = append(out, s.renderMarkdownBodyLocked(part.Markdown.Text, width)...)
 		}
 	}
-	for _, errLine := range turn.TerminalError {
-		if strings.TrimSpace(stripANSI(errLine)) == "" {
-			continue
-		}
-		out = append(out, clipANSI(styleFg(s.theme.Error, stripANSI(errLine)), width))
-	}
-	if !turn.Streaming {
-		model := ""
-		if hasFooter && footer.Model != "" {
-			model = " · " + footer.Model
-		}
-		usageMeta := ""
-		if turn.TurnUsage != nil {
-			u := turn.TurnUsage
-			var bits []string
-			if u.Duration > 0 {
-				bits = append(bits, formatDurationShort(u.Duration))
-				if u.Output > 0 && u.Duration.Seconds() > 0 {
-					tps := float64(u.Output) / u.Duration.Seconds()
-					bits = append(bits, fmt.Sprintf("%.1f tok/s", tps))
-				}
-			}
-			if len(bits) > 0 {
-				usageMeta = " · " + strings.Join(bits, " · ")
-			}
-		}
+	footerLines := s.renderAssistantFooterResponsiveLocked(turn, width, st, footer, hasFooter)
+	if len(footerLines) > 0 {
 		if len(out) > 0 {
 			out = append(out, "")
 		}
-		badge := styleFg(accent, st.agent) + styleFg(s.theme.TextMuted, model+usageMeta)
-		out = append(out, clipANSI(badge, width))
+		out = append(out, footerLines...)
 	}
 	return out
 }
@@ -2192,197 +2435,7 @@ func (s *session) renderFormCardLocked(card fe.FormCard, width int) []string {
 }
 
 func (s *session) renderToolCardLocked(card fe.ToolCard, width int) []string {
-	name := strings.ToLower(strings.TrimSpace(card.Name))
-	argStr := func(keys ...string) string {
-		if card.Arguments == nil {
-			return ""
-		}
-		for _, k := range keys {
-			if v, ok := card.Arguments[k]; ok {
-				if str, ok := v.(string); ok && str != "" {
-					return str
-				}
-			}
-		}
-		return ""
-	}
-
-	// Inline tools
-	switch name {
-	case "read":
-		p := argStr("filePath", "path", "file_path")
-		if p == "" {
-			p = strings.TrimPrefix(card.Header, "read ")
-		}
-		return []string{clipANSI(styleFg(s.theme.TextMuted, "→ Read ")+styleFg(s.theme.Text, sanitizeSingleRow(p)), width)}
-	case "glob":
-		pat := sanitizeSingleRow(argStr("pattern"))
-		return []string{clipANSI(styleFg(s.theme.TextMuted, "✱ Glob ")+styleFg(s.theme.Text, fmt.Sprintf("%q", pat)), width)}
-	case "grep":
-		pat := sanitizeSingleRow(argStr("pattern"))
-		return []string{clipANSI(styleFg(s.theme.TextMuted, "✱ Grep ")+styleFg(s.theme.Text, fmt.Sprintf("%q", pat)), width)}
-	case "skill":
-		sn := sanitizeSingleRow(argStr("id", "name", "skill"))
-		return []string{clipANSI(styleFg(s.theme.TextMuted, "→ Skill ")+styleFg(s.theme.Text, sn), width)}
-	case "webfetch":
-		u := sanitizeSingleRow(argStr("url"))
-		return []string{clipANSI(styleFg(s.theme.TextMuted, "% WebFetch ")+styleFg(s.theme.Info, u), width)}
-	case "websearch":
-		q := sanitizeSingleRow(argStr("query", "q"))
-		return []string{clipANSI(styleFg(s.theme.Info, "◈ WebSearch ")+styleFg(s.theme.Text, fmt.Sprintf("%q", q)), width)}
-	case "question":
-		q := argStr("question", "header", "title")
-		if q == "" {
-			q = card.Header
-		}
-		q = sanitizeSingleRow(q)
-		if q != "" {
-			return []string{clipANSI(styleFg(s.theme.Secondary, "? Question ")+styleFg(s.theme.Text, q), width)}
-		}
-		return []string{clipANSI(styleFg(s.theme.Secondary, "? Question"), width)}
-	case "subagent", "task":
-		agent := sanitizeSingleRow(argStr("subagent_type", "agent", "type"))
-		desc := argStr("description", "prompt")
-		if desc == "" {
-			desc = card.Header
-		}
-		desc = sanitizeSingleRow(desc)
-		label := "✓ Subagent"
-		if agent != "" {
-			label += " [" + agent + "]"
-		}
-		if desc != "" {
-			return []string{clipANSI(styleFg(s.theme.Success, label)+styleFg(s.theme.TextMuted, " ")+styleFg(s.theme.Text, desc), width)}
-		}
-		return []string{clipANSI(styleFg(s.theme.Success, label), width)}
-	}
-
-	// Block tools: BackgroundPanel + left `┃` border
-	bg := s.theme.BackgroundPanel
-	borderColor := s.theme.Border
-	if card.Status == fe.ToolError {
-		borderColor = s.theme.Error
-	}
-	innerW := width - 2
-	if innerW < 4 {
-		innerW = 4
-	}
-	bar := fgHex(borderColor) + bgHex(bg) + "┃" + ansiReset
-	row := func(content string) string {
-		return bar + bgHex(bg) + " " + ansiReset + padRightBg(content, bg, innerW)
-	}
-	renderDiffLines := func(diffText string) []string {
-		var diffOut []string
-		for i, rawDL := range strings.Split(strings.TrimRight(strings.ReplaceAll(diffText, "\r\n", "\n"), "\n"), "\n") {
-			if i >= 16 && !card.Expanded {
-				break
-			}
-			dl := sanitizeTerminalLine(rawDL)
-			switch {
-			case strings.HasPrefix(dl, "@@"):
-				diffOut = append(diffOut, row(fgHex(s.theme.Info)+bgHex(bg)+dl+ansiReset))
-			case strings.HasPrefix(dl, "+") && !strings.HasPrefix(dl, "+++"):
-				diffOut = append(diffOut, bar+bgHex(s.theme.DiffAddedBg)+" "+fgHex(s.theme.DiffAdded)+padRightBg(dl, s.theme.DiffAddedBg, innerW))
-			case strings.HasPrefix(dl, "-") && !strings.HasPrefix(dl, "---"):
-				diffOut = append(diffOut, bar+bgHex(s.theme.DiffRemovedBg)+" "+fgHex(s.theme.DiffRemoved)+padRightBg(dl, s.theme.DiffRemovedBg, innerW))
-			default:
-				diffOut = append(diffOut, row(fgHex(s.theme.TextMuted)+bgHex(bg)+dl+ansiReset))
-			}
-		}
-		return diffOut
-	}
-
-	var out []string
-	switch name {
-	case "shell", "bash":
-		cmd := argStr("command")
-		if cmd == "" {
-			cmd = strings.TrimPrefix(card.Header, "$ ")
-		}
-		cmd = sanitizeSingleRow(cmd)
-		out = append(out, row(fgHex(s.theme.Primary)+bgHex(bg)+"$ "+fgHex(s.theme.Text)+cmd+ansiReset))
-		if card.Output != "" {
-			lines := strings.Split(strings.TrimRight(strings.ReplaceAll(card.Output, "\r\n", "\n"), "\n"), "\n")
-			limit := 10
-			if card.Expanded && len(lines) > limit {
-				limit = len(lines)
-			}
-			for i, l := range lines {
-				if i >= limit {
-					out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("… %d more lines", len(lines)-limit)+ansiReset))
-					break
-				}
-				out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+sanitizeTerminalLine(l)+ansiReset))
-			}
-		}
-	case "edit":
-		p := argStr("filePath", "path", "file_path")
-		if p == "" && card.Diff != nil {
-			p = card.Diff.Path
-		}
-		out = append(out, row(fgHex(s.theme.Secondary)+bgHex(bg)+"← Edit "+fgHex(s.theme.Text)+sanitizeSingleRow(p)+ansiReset))
-		diffText := ""
-		if card.Diff != nil {
-			diffText = card.Diff.Text
-		} else if card.Output != "" {
-			diffText = card.Output
-		}
-		if diffText != "" {
-			out = append(out, renderDiffLines(diffText)...)
-		}
-	case "patch":
-		out = append(out, row(fgHex(s.theme.Secondary)+bgHex(bg)+"← Patch"+ansiReset))
-		diffText := ""
-		if card.Diff != nil {
-			diffText = card.Diff.Text
-		} else if patchArg := argStr("patchText", "patch"); patchArg != "" {
-			diffText = patchArg
-		} else if card.Output != "" {
-			diffText = card.Output
-		}
-		if diffText != "" {
-			out = append(out, renderDiffLines(diffText)...)
-		}
-	case "write":
-		p := argStr("filePath", "path", "file_path")
-		out = append(out, row(fgHex(s.theme.Success)+bgHex(bg)+"# Wrote "+fgHex(s.theme.Text)+sanitizeSingleRow(p)+ansiReset))
-	case "execute":
-		desc := sanitizeSingleRow(argStr("description"))
-		hdr := "⚡ CodeMode"
-		if desc != "" {
-			hdr += " " + desc
-		}
-		out = append(out, row(fgHex(s.theme.Accent)+bgHex(bg)+hdr+ansiReset))
-		if card.Output != "" {
-			lines := strings.Split(strings.TrimRight(strings.ReplaceAll(card.Output, "\r\n", "\n"), "\n"), "\n")
-			limit := 8
-			if card.Expanded && len(lines) > limit {
-				limit = len(lines)
-			}
-			for i, l := range lines {
-				if i >= limit {
-					out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("… %d more lines", len(lines)-limit)+ansiReset))
-					break
-				}
-				out = append(out, row(fgHex(s.theme.TextMuted)+bgHex(bg)+sanitizeTerminalLine(l)+ansiReset))
-			}
-		}
-	case "todowrite":
-		out = append(out, row(fgHex(s.theme.Primary)+bgHex(bg)+"# Todos"+ansiReset))
-		if card.Output != "" {
-			for _, tl := range strings.Split(strings.TrimSpace(strings.ReplaceAll(card.Output, "\r\n", "\n")), "\n") {
-				out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+sanitizeTerminalLine(tl)+ansiReset))
-			}
-		}
-	default:
-		hdr := card.Header
-		if hdr == "" {
-			hdr = card.Name
-		}
-		out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+sanitizeSingleRow(hdr)+ansiReset))
-	}
-
-	return out
+	return s.renderEnhancedToolCardLocked("", card, width)
 }
 
 func (s *session) renderSidebarLocked(width int, st opencodeStatus, footer fe.Footer, hasFooter bool) []string {
@@ -2407,6 +2460,12 @@ func (s *session) renderSidebarLocked(width int, st opencodeStatus, footer fe.Fo
 		title = footer.SessionName
 	}
 	out = append(out, heading(title))
+	if st.goal != "" {
+		out = append(out, row(fgHex(s.theme.Info)+bgHex(bg)+"◎ "+fgHex(s.theme.Text)+sanitizeSingleRow(st.goal)+ansiReset))
+	}
+	if st.autoAccept {
+		out = append(out, row(fgHex(s.theme.Warning)+bgHex(bg)+"⚡ Auto-accept permissions"+ansiReset))
+	}
 	out = append(out, row(""))
 	// Context
 	out = append(out, heading("Context"))
@@ -2584,6 +2643,20 @@ func (s *session) renderSelectorModalLocked(selID string, sel fe.Selector, cols 
 				}
 				selectedID = items[idx].ID
 			}
+		}
+	} else if s.dialogs != nil && s.dialogs.selectorNodeID == selID && s.dialogs.selectorDialog != nil {
+		d := s.dialogs.selectorDialog
+		query = d.Filter
+		if d.Filter != "" {
+			searchable = true
+		}
+		filtered := d.Filtered()
+		items = make([]fe.SelectorItem, len(filtered))
+		for i, o := range filtered {
+			items[i] = fe.SelectorItem{ID: o.Value, Label: o.Title, Detail: o.Description}
+		}
+		if opt := d.SelectedOption(); opt != nil {
+			selectedID = opt.Value
 		}
 	}
 	title := sel.Title

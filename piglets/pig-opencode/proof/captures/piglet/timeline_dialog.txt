@@ -1,0 +1,40 @@
+   Exact Reply Request          +
+
+  ┃
+  ┃  Reply with exactly: TIMELINE_OK
+  ┃
+
+     TIMELINE_OK
+
+     Build · gpt-6.1-sol · 3.3s · 2.5 tok/s
+
+
+                             Timeline                                                   esc
+
+                         ┃   Reply with exactly: TIMELINE_OK                             #1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Ask anything… "Fix a TODO in the codebase"
+  ┃
+  ┃  Build · gpt-6.1-sol · medium
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+

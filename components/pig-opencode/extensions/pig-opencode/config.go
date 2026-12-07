@@ -6,7 +6,11 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
+	"os/user"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -141,6 +145,9 @@ type MCPServerConfig struct {
 	Headers     map[string]string `json:"headers,omitempty"`
 	Enabled     *bool             `json:"enabled,omitempty"`
 	Timeout     int               `json:"timeout,omitempty"`
+	// v2 MCP server fields
+	Protocol string   `json:"protocol,omitempty"`
+	Args     []string `json:"args,omitempty"`
 }
 
 // FormatterConfig holds an optional post-edit auto-formatter configuration.
@@ -215,16 +222,20 @@ type OpenCodeConfig struct {
 	References   []ReferenceConfig          `json:"-"`
 	LSP          map[string]any             `json:"-"`
 
+	Cwd             string                   `json:"-"`
+	ManagedPolicies []ManagedPolicyStatement `json:"-"`
+	MCPTimeout      int                      `json:"-"`
 	// Runtime discovery metadata (never written back to disk).
-	LoadedFiles      []string               `json:"-"`
-	Warnings         []string               `json:"-"`
-	PermissionRules  []PermissionRule       `json:"-"`
-	PolicyRules      []PermissionRule       `json:"-"`
-	CustomAgents     map[string]AgentConfig `json:"-"`
-	CustomCommands   map[string]CommandDef  `json:"-"`
-	DiscoveredSkills map[string]SkillDef    `json:"-"`
-	InstructionFiles []InstructionFile      `json:"-"`
-	DiscoveredPlugins []PluginDef           `json:"-"`
+	LoadedFiles       []string               `json:"-"`
+	Warnings          []string               `json:"-"`
+	PermissionRules   []PermissionRule       `json:"-"`
+	PolicyRules       []PermissionRule       `json:"-"`
+	CustomAgents      map[string]AgentConfig `json:"-"`
+	CustomCommands    map[string]CommandDef  `json:"-"`
+	DiscoveredSkills  map[string]SkillDef    `json:"-"`
+	InstructionFiles  []InstructionFile      `json:"-"`
+	DiscoveredPlugins []PluginDef            `json:"-"`
+	ConfigReferences  []string               `json:"-"`
 }
 
 // InstructionFile is a discovered instruction file (AGENTS.md, CLAUDE.md, etc.).
@@ -331,6 +342,212 @@ func StripJSONC(input []byte) []byte {
 		final.WriteByte(c)
 	}
 	return final.Bytes()
+}
+
+var (
+	configEnvVarRE  = regexp.MustCompile(`\{env:([^}]+)\}`)
+	configFileVarRE = regexp.MustCompile(`\{file:([^}]+)\}`)
+)
+
+// SubstituteConfigVariables implements upstream ConfigVariable.substitute
+// (packages/core/src/config/variable.ts):
+//   - `{env:VAR}` across the entire config document, with automatic JSON-escaping
+//     fallback when raw substitution breaks JSONC parsing
+//   - `{file:path}` relative to configDir (with `~/` home expansion), skipping
+//     `//` comment lines, JSON-escaping trimmed file content, and substituting
+//     empty + warning on missing/unreadable files.
+func SubstituteConfigVariables(text, configDir, source string) (string, []string, []string) {
+	var warnings []string
+	var refs []string
+
+	subEnv := func(escape bool) string {
+		return configEnvVarRE.ReplaceAllStringFunc(text, func(tok string) string {
+			m := configEnvVarRE.FindStringSubmatch(tok)
+			if len(m) < 2 {
+				return ""
+			}
+			val := os.Getenv(m[1])
+			if escape {
+				b, err := json.Marshal(val)
+				if err == nil && len(b) >= 2 {
+					return string(b[1 : len(b)-1])
+				}
+			}
+			return val
+		})
+	}
+
+	subFiles := func(in string) (string, []string, []string) {
+		var out strings.Builder
+		var fWarns []string
+		var fRefs []string
+		cursor := 0
+		matches := configFileVarRE.FindAllStringSubmatchIndex(in, -1)
+		for _, idx := range matches {
+			start, end := idx[0], idx[1]
+			out.WriteString(in[cursor:start])
+			lineStart := strings.LastIndexByte(in[:start], '\n') + 1
+			prefix := strings.TrimLeft(in[lineStart:start], " \t")
+			if strings.HasPrefix(prefix, "//") {
+				out.WriteString(in[start:end])
+				cursor = end
+				continue
+			}
+			rawPath := in[idx[2]:idx[3]]
+			expanded := expandHomePath(rawPath)
+			resolved := expanded
+			if !filepath.IsAbs(resolved) && configDir != "" {
+				resolved = filepath.Join(configDir, resolved)
+			}
+			resolved = filepath.Clean(resolved)
+			fRefs = append(fRefs, resolved)
+			data, err := os.ReadFile(resolved)
+			if err != nil {
+				fWarns = append(fWarns, fmt.Sprintf("config file reference %s in %s is missing or unreadable: %v", in[start:end], source, err))
+				cursor = end
+				continue
+			}
+			trimmed := strings.TrimSpace(string(data))
+			b, err := json.Marshal(trimmed)
+			if err == nil && len(b) >= 2 {
+				out.Write(b[1 : len(b)-1])
+			}
+			cursor = end
+		}
+		out.WriteString(in[cursor:])
+		return out.String(), fWarns, fRefs
+	}
+
+	raw, fWarns, fRefs := subFiles(subEnv(false))
+	if strings.Contains(text, "{env:") {
+		var probe any
+		if err := json.Unmarshal(StripJSONC([]byte(raw)), &probe); err != nil {
+			escaped, eWarns, eRefs := subFiles(subEnv(true))
+			return escaped, eWarns, eRefs
+		}
+	}
+	warnings = append(warnings, fWarns...)
+	refs = append(refs, fRefs...)
+	return raw, warnings, refs
+}
+
+// SystemConfigDir returns the platform system managed configuration directory
+// matching upstream ConfigDiscovery.systemDirectory.
+func SystemConfigDir() string {
+	switch runtime.GOOS {
+	case "darwin":
+		return "/Library/Application Support/opencode"
+	case "windows":
+		pd := os.Getenv("ProgramData")
+		if pd == "" {
+			pd = `C:\ProgramData`
+		}
+		return filepath.Join(pd, "opencode")
+	default:
+		return "/etc/opencode"
+	}
+}
+
+// macOSPreferencePaths returns macOS MDM managed preference plist paths, most specific first.
+func macOSPreferencePaths() []string {
+	var paths []string
+	if u, err := user.Current(); err == nil && u.Username != "" {
+		paths = append(paths, filepath.Join("/Library/Managed Preferences", u.Username, "ai.opencode.managed.plist"))
+	}
+	paths = append(paths, "/Library/Managed Preferences/ai.opencode.managed.plist")
+	return paths
+}
+
+var mdmPreferenceMetadataKeys = map[string]bool{
+	"PayloadDisplayName": true,
+	"PayloadIdentifier":  true,
+	"PayloadType":        true,
+	"PayloadUUID":        true,
+	"PayloadVersion":     true,
+	"_manualProfile":     true,
+}
+
+// StripMDMPreferenceMetadata removes macOS MDM payload metadata keys from JSON.
+func StripMDMPreferenceMetadata(data []byte) []byte {
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(data, &obj); err != nil || obj == nil {
+		return data
+	}
+	for k := range mdmPreferenceMetadataKeys {
+		delete(obj, k)
+	}
+	out, err := json.Marshal(obj)
+	if err != nil {
+		return data
+	}
+	return out
+}
+
+func (cfg *OpenCodeConfig) loadMacOSMDMPlist() []byte {
+	if runtime.GOOS != "darwin" {
+		return nil
+	}
+	for _, p := range macOSPreferencePaths() {
+		if _, err := os.Stat(p); err != nil {
+			continue
+		}
+		out, err := exec.Command("plutil", "-convert", "json", "-o", "-", p).Output()
+		if err != nil {
+			cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("failed to read managed plist %s: %v", p, err))
+			continue
+		}
+		return StripMDMPreferenceMetadata(out)
+	}
+	return nil
+}
+
+// parseManagedPolicies parses upstream ConfigPolicy statements (`{action, resource, effect}`),
+// including legacy `integration.use` prefix migration (`mcp:`, `skill:`, `plugin:`).
+func parseManagedPolicies(raw any, message string) []ManagedPolicyStatement {
+	if message == "" {
+		message = "Blocked by configuration policy"
+	}
+	arr, ok := raw.([]any)
+	if !ok {
+		return nil
+	}
+	legacyPrefix := map[string]string{
+		"mcp":    "mcp.use",
+		"skill":  "skill.use",
+		"plugin": "plugin.use",
+	}
+	var out []ManagedPolicyStatement
+	for _, item := range arr {
+		obj, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		action, _ := obj["action"].(string)
+		resource, _ := obj["resource"].(string)
+		effect, _ := obj["effect"].(string)
+		effect = strings.ToLower(strings.TrimSpace(effect))
+		if effect != "allow" && effect != "deny" {
+			continue
+		}
+		if action == "integration.use" {
+			if sep := strings.IndexByte(resource, ':'); sep > 0 {
+				if migrated, ok := legacyPrefix[resource[:sep]]; ok {
+					action = migrated
+					resource = resource[sep+1:]
+				}
+			}
+		}
+		switch action {
+		case "provider.use", "tool.use", "integration.connect", "integration.use", "mcp.use", "skill.use", "plugin.use", "websearch.use":
+			out = append(out, ManagedPolicyStatement{
+				Action:   action,
+				Resource: resource,
+				Effect:   effect,
+				Message:  message,
+			})
+		}
+	}
+	return out
 }
 
 // parseEnvToggle parses an environment variable toggle value:
@@ -546,6 +763,7 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 	if err == nil {
 		cwd = absCwd
 	}
+	cfg.Cwd = cwd
 
 	// Pure-PiG opt-out: skip all native OpenCode/Claude/Agents drop-in discovery
 	// while keeping PiG-native config/resources untouched.
@@ -553,6 +771,29 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 		return cfg
 	}
 
+	// 0. Pre-scan managed policies from system dir and macOS MDM plist so earliest-loaded wins.
+	var managedDocs [][]byte
+	var managedSources []string
+	if sysDir := SystemConfigDir(); sysDir != "" && !envTruthy("OPENCODE_DISABLE_SYSTEM_CONFIG") {
+		for _, name := range []string{"opencode.json", "opencode.jsonc"} {
+			p := filepath.Join(sysDir, name)
+			if data, err := os.ReadFile(p); err == nil {
+				managedDocs = append(managedDocs, data)
+				managedSources = append(managedSources, p)
+			}
+		}
+	}
+	if plistData := cfg.loadMacOSMDMPlist(); len(plistData) > 0 {
+		managedDocs = append(managedDocs, plistData)
+		managedSources = append(managedSources, "mdm:ai.opencode.managed.plist")
+	}
+	// Extract managed policies first (earliest-loaded -> highest precedence).
+	var docPolicyGroups [][]ManagedPolicyStatement
+	for i, doc := range managedDocs {
+		if pols := extractPoliciesFromBytes(doc, filepath.Dir(managedSources[i]), managedSources[i]); len(pols) > 0 {
+			docPolicyGroups = append(docPolicyGroups, pols)
+		}
+	}
 	// 1. Global config files in precedence order (including v2 cli.json read-only).
 	gDir := globalConfigDir()
 	if gDir != "" {
@@ -589,6 +830,12 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 	// 4. $OPENCODE_CONFIG_CONTENT inline JSONC.
 	if inline := strings.TrimSpace(os.Getenv("OPENCODE_CONFIG_CONTENT")); inline != "" {
 		cfg.mergeConfigBytes([]byte(inline), "env:OPENCODE_CONFIG_CONTENT")
+	}
+	// 4b. Managed config settings load LAST (highest authority; MDM outranks system dir).
+	for i, doc := range managedDocs {
+		if cfg.mergeConfigBytes(doc, managedSources[i]) {
+			cfg.LoadedFiles = append(cfg.LoadedFiles, managedSources[i])
+		}
 	}
 
 	// 5. $OPENCODE_PERMISSION inline JSON.
@@ -706,11 +953,36 @@ func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 	mergeCmdMap(cfg.Command)
 	mergeCmdMap(cfg.Commands)
 
+	RegisterBuiltinSkills(cfg)
 	cfg.discoverInstructions(gDir, ancestors, cwd, disableProject)
-	// Re-append high-precedence policies at the end of PermissionRules so org/managed
-	// policies outrank user/project permissions under last-match-wins evaluation.
-	if len(cfg.PolicyRules) > 0 {
-		cfg.PermissionRules = append(cfg.PermissionRules, cfg.PolicyRules...)
+	// Assemble ManagedPolicies with earliest-loaded LAST so reverse scan finds earliest-loaded first
+	// (matching upstream ManagedPolicy.statements: managed > global > project).
+	if len(cfg.ManagedPolicies) > 0 {
+		docPolicyGroups = append(docPolicyGroups, cfg.ManagedPolicies)
+	}
+	var reversedPolicies []ManagedPolicyStatement
+	for i := len(docPolicyGroups) - 1; i >= 0; i-- {
+		reversedPolicies = append(reversedPolicies, docPolicyGroups[i]...)
+	}
+	cfg.ManagedPolicies = reversedPolicies
+	// Enforce skill.use, mcp.use, and provider.use managed policies.
+	if len(cfg.ManagedPolicies) > 0 {
+		for name := range cfg.DiscoveredSkills {
+			if eff, _ := EvaluateManagedPolicy(cfg.ManagedPolicies, "skill.use", name); eff == "deny" {
+				delete(cfg.DiscoveredSkills, name)
+			}
+		}
+		for name := range cfg.MCP {
+			if eff, _ := EvaluateManagedPolicy(cfg.ManagedPolicies, "mcp.use", name); eff == "deny" {
+				delete(cfg.MCP, name)
+			}
+		}
+		for name := range cfg.Provider {
+			if eff, _ := EvaluateManagedPolicy(cfg.ManagedPolicies, "provider.use", name); eff == "deny" {
+				delete(cfg.Provider, name)
+				delete(cfg.Providers, name)
+			}
+		}
 	}
 	return cfg
 }
@@ -744,8 +1016,37 @@ func (cfg *OpenCodeConfig) mergeConfigFile(path string) {
 	}
 }
 
+func extractPoliciesFromBytes(data []byte, configDir, source string) []ManagedPolicyStatement {
+	sub, _, _ := SubstituteConfigVariables(string(data), configDir, source)
+	stripped := StripJSONC([]byte(sub))
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(stripped, &raw); err != nil {
+		return nil
+	}
+	polRaw, ok := raw["policies"]
+	if !ok || len(polRaw) == 0 {
+		return nil
+	}
+	var p any
+	if err := json.Unmarshal(polRaw, &p); err != nil {
+		return nil
+	}
+	return parseManagedPolicies(p, "Blocked by configuration policy")
+}
+
 func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
-	stripped := StripJSONC(data)
+	configDir := ""
+	if source != "" && !strings.HasPrefix(source, "env:") && !strings.HasPrefix(source, "mdm:") {
+		configDir = filepath.Dir(source)
+	}
+	subText, subWarns, subRefs := SubstituteConfigVariables(string(data), configDir, source)
+	if len(subWarns) > 0 {
+		cfg.Warnings = append(cfg.Warnings, subWarns...)
+	}
+	if len(subRefs) > 0 {
+		cfg.ConfigReferences = append(cfg.ConfigReferences, subRefs...)
+	}
+	stripped := StripJSONC([]byte(subText))
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(stripped, &raw); err != nil {
 		cfg.Warnings = append(cfg.Warnings, fmt.Sprintf("failed to parse %s: %v", source, err))
@@ -781,8 +1082,76 @@ func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
 	if len(partial.Skills.Paths) > 0 {
 		cfg.Skills.Paths = append(cfg.Skills.Paths, partial.Skills.Paths...)
 	}
-	for k, v := range partial.MCP {
-		cfg.MCP[k] = v
+	// Support both v1 `mcp: { name: server }` and v2 `mcp: { timeout?: ..., servers: { name: server } }`.
+	if mcpRaw, ok := raw["mcp"]; ok && len(mcpRaw) > 0 {
+		var v2MCP struct {
+			Timeout int                        `json:"timeout,omitempty"`
+			Servers map[string]MCPServerConfig `json:"servers,omitempty"`
+		}
+		if err := json.Unmarshal(mcpRaw, &v2MCP); err == nil && (v2MCP.Servers != nil || v2MCP.Timeout > 0) {
+			if v2MCP.Timeout > 0 {
+				cfg.MCPTimeout = v2MCP.Timeout
+			}
+			for k, v := range v2MCP.Servers {
+				cfg.MCP[k] = v
+			}
+		} else {
+			for k, v := range partial.MCP {
+				cfg.MCP[k] = v
+			}
+		}
+	}
+	// Support v2 `skills` array of paths/URLs in addition to v1 `{ paths: [...] }`.
+	if skillsRaw, ok := raw["skills"]; ok && len(skillsRaw) > 0 {
+		var skillList []string
+		if err := json.Unmarshal(skillsRaw, &skillList); err == nil {
+			for _, item := range skillList {
+				if strings.TrimSpace(item) != "" {
+					cfg.Skills.Paths = append(cfg.Skills.Paths, strings.TrimSpace(item))
+				}
+			}
+		}
+	}
+	// Support v1 `snapshot` singular alias for `snapshots`.
+	if snapRaw, ok := raw["snapshot"]; ok && len(snapRaw) > 0 && partial.Snapshots == nil {
+		var b bool
+		if err := json.Unmarshal(snapRaw, &b); err == nil {
+			cfg.Snapshots = &b
+		}
+	}
+	// Support v1 `tools` map -> permission rules normalization (`false` -> deny, `true` -> allow).
+	if toolsRaw, ok := raw["tools"]; ok && len(toolsRaw) > 0 {
+		var toolsMap map[string]bool
+		if err := json.Unmarshal(toolsRaw, &toolsMap); err == nil {
+			keys := make([]string, 0, len(toolsMap))
+			for k := range toolsMap {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				eff := ActionAllow
+				if !toolsMap[k] {
+					eff = ActionDeny
+				}
+				cfg.PermissionRules = append(cfg.PermissionRules, PermissionRule{
+					Permission: normalizePermissionKey(k),
+					Pattern:    "*",
+					Action:     eff,
+				})
+			}
+		}
+	}
+	// Support v1 `mode` alias for `agents`.
+	if modeRaw, ok := raw["mode"]; ok && len(modeRaw) > 0 {
+		var modes map[string]*AgentConfig
+		if err := json.Unmarshal(modeRaw, &modes); err == nil {
+			for k, v := range modes {
+				if v != nil {
+					cfg.Agents[k] = v
+					cfg.Agent[k] = v
+				}
+			}
+		}
 	}
 	for k, v := range partial.Agent {
 		if v != nil {
@@ -902,14 +1271,18 @@ func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
 			}
 		}
 	}
-	// Policies: high-precedence org/managed permission rules.
+	// Policies: high-precedence org/managed policy statements (v2 ConfigPolicy + legacy rules).
 	if polRaw, ok := raw["policies"]; ok && len(polRaw) > 0 {
 		var p any
 		if err := json.Unmarshal(polRaw, &p); err == nil {
 			cfg.Policies = p
-			rules := parsePermissionConfig(p)
-			cfg.PolicyRules = append(cfg.PolicyRules, rules...)
-			cfg.PermissionRules = append(cfg.PermissionRules, rules...)
+			mp := parseManagedPolicies(p, "Blocked by configuration policy")
+			if len(mp) > 0 {
+				cfg.ManagedPolicies = append(cfg.ManagedPolicies, mp...)
+			} else {
+				rules := parsePermissionConfig(p)
+				cfg.PolicyRules = append(cfg.PolicyRules, rules...)
+			}
 		}
 	}
 	// Support both v1 singular `permission` and v2 plural `permissions`.

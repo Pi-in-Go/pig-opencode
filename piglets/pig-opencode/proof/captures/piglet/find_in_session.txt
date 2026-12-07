@@ -1,0 +1,40 @@
+   Repeat Target Phrase          +
+
+  ┃
+  ┃  Reply with exactly: FIND_TARGET_ALPHA and FIND_TARGET_ALPHA
+  ┃
+
+     FIND_TARGET_ALPHA and FIND_TARGET_ALPHA
+
+     Build · gpt-6.1-sol · 2.0s · 6.0 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  FIND_TARGET
+  ┃
+  ┃  Find · 1 of 4
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                                                                           enter next  shift+enter previous  esc close
+

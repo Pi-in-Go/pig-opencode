@@ -1,0 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+                                Select model                                         esc
+
+                            ┃    github-copilot/claude-fable-5
+                                 github-copilot/claude-fable-5.1
+                                 github-copilot/claude-fable-5.2
+                                 github-copilot/claude-haiku-4.5
+                                 github-copilot/claude-haiku-5.5
+                                 github-copilot/claude-opus-4.8
+                                 github-copilot/claude-opus-5.5
+                                 github-copilot/claude-sonnet-4.6
+                                 github-copilot/claude-sonnet-5
+                                 github-copilot/claude-sonnet-5.5
+                                ↓ 23 more
+
+                                enter select · esc close
+
+
+
+
+
+
+
+
+
+
+
+
+  ⊙ 0 MCP /mcps                                                                           pig-opencode v0.2.0 (v2.4.4)
+

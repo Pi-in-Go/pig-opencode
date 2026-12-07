@@ -1,0 +1,40 @@
+   Replace beta in notes          +
+
+  ┃
+  ┃  Edit notes.txt to replace beta with BETA_EDITED and confirm.
+  ┃
+
+     Build · gpt-6.1-sol · 3.2s · 9.7 tok/s
+
+     → Read /private/tmp/fleet-parity/pig-opencode/work/notes.txt
+     Build · gpt-6.1-sol · 2.3s · 23.2 tok/s
+
+  ┃ ← Patched /private/tmp/fleet-parity/pig-opencode/work/notes.txt
+  ┃ @@
+  ┃   1 - beta
+  ┃   1 + BETA_EDITED
+     Updated notes.txt: replaced beta with BETA_EDITED.
+
+     Build · gpt-6.1-sol · 1.4s · 14.2 tok/s
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Ask anything… "Fix a TODO in the codebase"
+  ┃
+  ┃  Build · gpt-6.1-sol · medium
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.4K (0%)  ctrl+p commands
+

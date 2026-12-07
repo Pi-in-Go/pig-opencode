@@ -2,7 +2,7 @@
   "version": 1,
   "name": "pig-opencode-dogfood",
   "agent": "pig-opencode",
-  "binary": "/Users/kinsy/.local/bin/pig-opencode",
+  "binary": "~/.local/bin/pig-opencode",
   "portMapFile": "portmap.json",
   "protocol": "openai",
   "model": {
@@ -932,7 +932,7 @@
         }
       ],
       "upstream": {
-        "binary": "/Users/kinsy/.local/share/pig-porter/refs/opencode/2.4.3/opencode",
+        "binary": "~/.local/share/pig-porter/refs/opencode/2.4.3/opencode",
         "args": [
           "run",
           "--standalone",

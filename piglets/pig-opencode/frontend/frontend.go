@@ -24,6 +24,8 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -75,15 +77,49 @@ func (f *opencodeFrontend) Open(env fe.Env) (fe.Session, error) {
 	} else {
 		noColor = noColorEnabled()
 	}
+	// Discover custom themes from ~/.config/opencode/themes/*.json, ~/.opencode/themes/*.json,
+	// and ./.opencode/themes/*.json so custom themes are selectable and applied at runtime.
+	var themeDirs []string
+	homeDir := ""
+	if env.Getenv != nil {
+		homeDir = strings.TrimSpace(env.Getenv("HOME"))
+	}
+	if homeDir == "" {
+		homeDir, _ = os.UserHomeDir()
+	}
+	if homeDir != "" {
+		xdg := ""
+		if env.Getenv != nil {
+			xdg = strings.TrimSpace(env.Getenv("XDG_CONFIG_HOME"))
+		} else {
+			xdg = strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME"))
+		}
+		if xdg != "" {
+			themeDirs = append(themeDirs, filepath.Join(xdg, "opencode"))
+		} else {
+			themeDirs = append(themeDirs, filepath.Join(homeDir, ".config", "opencode"))
+		}
+		themeDirs = append(themeDirs, filepath.Join(homeDir, ".opencode"))
+	}
+	if cwd, err := os.Getwd(); err == nil && cwd != "" {
+		themeDirs = append(themeDirs, filepath.Join(cwd, ".opencode"))
+	}
+	DiscoverCustomThemes(themeDirs)
 	s := &session{
-		env:       env,
-		cols:      cols,
-		rows:      rows,
-		theme:     ResolveTheme(themeName),
-		noColor:   noColor,
-		mainNodes: make([]treeNode, 0, 16),
-		dockNodes: make([]treeNode, 0, 6),
-		overlays:  make([]treeNode, 0, 2),
+		env:                env,
+		cols:               cols,
+		rows:               rows,
+		theme:              ResolveTheme(themeName),
+		noColor:            noColor,
+		mainNodes:          make([]treeNode, 0, 16),
+		dockNodes:          make([]treeNode, 0, 6),
+		overlays:           make([]treeNode, 0, 2),
+		verbosity:          verbosityLow,
+		groupExpanded:      make(map[string]bool),
+		expandedToolIDs:    make(map[string]bool),
+		jumpRow:            -1,
+		queuedDockStartRow: -1,
+		queuedDockEndRow:   -1,
 	}
 	s.enterAltScreenLocked()
 	if !isMemBuf {
@@ -214,6 +250,31 @@ type session struct {
 	themeFilterQuery  string
 	themeFilterIdx    int
 	form              formState
+	// Session-view parity state: verbosity, per-group/tool disclosure, permission card,
+	// FindBar, session modals (Timeline/MessageActions/ExecuteDetail/QueuedPrompts),
+	// scrollbar toggle, diff view mode, and mouse click hit-testing.
+	verbosity            sessionVerbosity
+	groupExpanded        map[string]bool
+	expandedToolIDs      map[string]bool
+	diffViewMode         string // "" (auto) | "unified" | "split"
+	showScrollbar        bool
+	permCard             permissionCardState
+	find                 findState
+	findNeedsCenter      bool
+	sessionModal         sessionModalState
+	userMessages         []transcriptUserMessage
+	hitTargets           []transcriptHitTarget
+	transcriptTopRow     int
+	lastTranscriptStart  int
+	lastTranscriptBudget int
+	lastTranscriptTotal  int
+	jumpRow              int
+	queuedDockStartRow   int
+	queuedDockEndRow     int
+	// Subsystems owned by OcDialogsPort (dialog_*.go, prompt_*.go, tabs_*.go).
+	dialogs *dialogManager
+	prompt  *promptState
+	tabs    *tabBarState
 
 	// Hardware cursor state (0-based row, col) computed during composeFrameLocked.
 	hwCursorRow int
@@ -334,19 +395,15 @@ func (s *session) HandleInput(data string) bool {
 	// searchable type-to-filter enhancement on the OpenCode theme picker.
 	if selID, sel, ok := s.findSelectorWithIDLocked(); ok {
 		s.leaderPending = false
-		if isThemeSelector(sel) && !sel.Searchable {
-			handled, act := s.handleThemeSelectorInputLocked(selID, sel, data)
-			if handled {
-				_ = s.paintLocked()
-			}
-			s.mu.Unlock()
-			if act != nil && s.env.Act != nil {
-				s.env.Act(*act)
-			}
-			return handled
+		handled, act := s.handleSelectorDialogInputLocked(selID, sel, data)
+		if handled {
+			_ = s.paintLocked()
 		}
 		s.mu.Unlock()
-		return false
+		if act != nil && s.env.Act != nil {
+			s.env.Act(*act)
+		}
+		return handled
 	}
 	if _, ok := s.findSettingsLocked(); ok {
 		s.leaderPending = false
@@ -359,6 +416,25 @@ func (s *session) HandleInput(data string) bool {
 		return false
 	}
 
+	// 0. Generic modal dialog stack (dialog_manager.go).
+	if s.dialogs != nil && s.dialogs.Active() != nil {
+		out := s.handleDialogInputLocked(data)
+		if out.Handled {
+			_ = s.paintLocked()
+			s.mu.Unlock()
+			if out.Act != nil && s.env.Act != nil {
+				s.env.Act(*out.Act)
+			}
+			if out.Edit != nil && s.env.Edit != nil {
+				s.env.Edit(*out.Edit)
+			}
+			if out.SendCmd != "" && s.env.Send != nil {
+				s.env.Send(out.SendCmd)
+			}
+			return true
+		}
+	}
+
 	// 1. Help modal (/help or Ctrl+X h).
 	if s.helpOpen {
 		if tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Enter) || data == "\n" || tui.MatchesKey(data, tui.Key.Ctrl("c")) {
@@ -367,6 +443,27 @@ func (s *session) HandleInput(data string) bool {
 		}
 		s.mu.Unlock()
 		return true
+	}
+	// 1a. Session native modals (Timeline, Message Actions, Execute Detail, Queued Prompts).
+	if s.sessionModal.kind != sessionModalNone {
+		handled, sendCmd, editDraft := s.handleSessionModalInputLocked(data)
+		var edLen int
+		if editDraft != "" {
+			if ed, hasEd := s.findEditorLocked(); hasEd {
+				edLen = utf16Len(ed.Text)
+			}
+		}
+		if handled {
+			_ = s.paintLocked()
+		}
+		s.mu.Unlock()
+		if sendCmd != "" && s.env.Send != nil {
+			s.env.Send(sendCmd)
+		}
+		if editDraft != "" && s.env.Edit != nil {
+			s.env.Edit(fe.Edit{From: 0, To: edLen, Text: editDraft, Cursor: utf16Len(editDraft), Len: edLen})
+		}
+		return handled
 	}
 
 	// 1b. Command Palette modal (Ctrl+P).
@@ -390,7 +487,15 @@ func (s *session) HandleInput(data string) bool {
 	}
 	// 2. Active inline FormCard in RegionMain.
 	if card, ok := s.findFormCardLocked(); ok {
-		handled, submit := s.handleFormCardInputLocked(card, data)
+		// Auto-close FindBar when a permission or form card arrives (matching find-view.tsx).
+		s.find.open = false
+		var handled bool
+		var submit *fe.FormSubmit
+		if isPermissionFormCard(card) {
+			handled, submit = s.handlePermissionCardInputLocked(card, data)
+		} else {
+			handled, submit = s.handleFormCardInputLocked(card, data)
+		}
 		if handled {
 			_ = s.paintLocked()
 		}
@@ -399,6 +504,15 @@ func (s *session) HandleInput(data string) bool {
 			s.env.SubmitForm(*submit)
 		}
 		return handled
+	}
+
+	// 2b. Inline FindBar (replaces prompt while open, preserving prompt draft).
+	if s.find.open {
+		if s.handleFindBarInputLocked(data) {
+			_ = s.paintLocked()
+			s.mu.Unlock()
+			return true
+		}
 	}
 
 	// 3. Leader chord second key (after Ctrl+X).
@@ -427,7 +541,14 @@ func (s *session) HandleInput(data string) bool {
 		case "x":
 			sendCmd = "/export"
 		case "f":
-			prefill = "/find "
+			if s.hasConversationLocked() {
+				s.find.open = true
+				s.findNeedsCenter = true
+				_ = s.paintLocked()
+				repainted = true
+			} else {
+				prefill = "/find "
+			}
 		case "c":
 			sendCmd = "/compact"
 		case "a":
@@ -435,7 +556,19 @@ func (s *session) HandleInput(data string) bool {
 		case "e":
 			sendCmd = "/editor"
 		case "g":
-			sendCmd = "/timeline"
+			if s.hasConversationLocked() && len(s.userMessages) > 0 {
+				s.openTimelineModalLocked()
+				_ = s.paintLocked()
+				repainted = true
+			} else {
+				sendCmd = "/timeline"
+			}
+		case "v":
+			// Cycle verbosity: low -> medium -> high -> low.
+			s.verbosity = nextVerbosity(s.verbosity)
+			s.detailsExpanded = s.verbosity == verbosityHigh
+			_ = s.paintLocked()
+			repainted = true
 		case "h":
 			s.helpOpen = true
 			_ = s.paintLocked()
@@ -494,14 +627,38 @@ func (s *session) HandleInput(data string) bool {
 		return false
 	}
 
-	// 4c. Ctrl+E: toggle collapsed tool & thought group details.
+	// 4c. Ctrl+E: toggle collapsed tool & thought group details (syncs verbosity).
 	if tui.MatchesKey(data, tui.Key.Ctrl("e")) {
 		if s.hasConversationLocked() {
-			s.detailsExpanded = !s.detailsExpanded
+			if s.detailsExpanded {
+				s.detailsExpanded = false
+				s.verbosity = verbosityLow
+			} else {
+				s.detailsExpanded = true
+				s.verbosity = verbosityHigh
+			}
 			_ = s.paintLocked()
 			s.mu.Unlock()
 			return true
 		}
+	}
+	// 4c1. Tab strip mouse clicks/wheel on row 0 (tabs_strip.go).
+	if s.tabs != nil {
+		if handled, tabCmd := s.handleTabMouseLocked(data); handled {
+			_ = s.paintLocked()
+			s.mu.Unlock()
+			if tabCmd != "" && s.env.Send != nil {
+				s.env.Send(tabCmd)
+			}
+			return true
+		}
+	}
+
+	// 4c2. Mouse left-click on transcript items (groups, tools, execute detail, user messages, jump-to-latest, queued dock).
+	if s.hasConversationLocked() && s.handleSessionMouseClickLocked(data) {
+		_ = s.paintLocked()
+		s.mu.Unlock()
+		return true
 	}
 
 	// 4d. Transcript scrolling: PgUp/PgDn, Shift+Up/Shift+Down, Ctrl+U (empty editor),
@@ -564,6 +721,19 @@ func (s *session) HandleInput(data string) bool {
 		return true
 	}
 
+	// 6d. Prompt features (two-press Escape interrupt, bracketed paste chips, exit words, shell Ctrl+C).
+	if pout := s.handlePromptInputLocked(data); pout.Handled {
+		_ = s.paintLocked()
+		s.mu.Unlock()
+		if pout.Edit != nil && s.env.Edit != nil {
+			s.env.Edit(*pout.Edit)
+		}
+		if pout.SendCmd != "" && s.env.Send != nil {
+			s.env.Send(pout.SendCmd)
+		}
+		return true
+	}
+
 	// 7. Escape while in shell mode (editor starts with `!`): exit shell mode by clearing leading `!`.
 	if tui.MatchesKey(data, tui.Key.Escape) {
 		if ed, hasEd := s.findEditorLocked(); hasEd && strings.HasPrefix(ed.Text, "!") {
@@ -573,6 +743,13 @@ func (s *session) HandleInput(data string) bool {
 			if s.env.Edit != nil {
 				s.env.Edit(fe.Edit{From: 0, To: edLen, Text: rest, Cursor: utf16Len(rest), Len: edLen})
 			}
+			return true
+		}
+		// Close sidebar on Escape when open in narrow-ish viewport (<= 160 cols).
+		if !s.sidebarHidden && s.cols >= sidebarMinCols && s.cols <= 160 && s.hasConversationLocked() {
+			s.sidebarHidden = true
+			_ = s.paintLocked()
+			s.mu.Unlock()
 			return true
 		}
 	}

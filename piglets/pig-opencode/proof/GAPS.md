@@ -26,7 +26,7 @@ Captured at `120×40` via `/tmp/fleet-parity/parity.py /tmp/fleet-parity/pig-ope
 
 ## Core Hooks Needed
 
-PiG core (`/Users/kinsy/tmp/pig-piglet-lock`) was not modified by this agent. `CoreFrontendHooks` landed 3 of our requested hooks (`fe.Editor.Autocomplete`, `fe.HardwareCursorSession`, `ctx.HasCustomFrontend()`, and `fe.Overlay.Backdrop`); `pig-opencode` now consumes `fe.Editor.Autocomplete` and `fe.HardwareCursorSession`. Remaining core hooks:
+PiG core (`github.com/MichaelKinsy/PiG`) was not modified by this agent. `CoreFrontendHooks` landed 3 of our requested hooks (`fe.Editor.Autocomplete`, `fe.HardwareCursorSession`, `ctx.HasCustomFrontend()`, and `fe.Overlay.Backdrop`); `pig-opencode` now consumes `fe.Editor.Autocomplete` and `fe.HardwareCursorSession`. Remaining core hooks:
 
 1. **Backdrop dimming on `fe.Selector` + shared ANSI dimmer (`extensions/sdk/frontend/frontend.go`)**
    - **Visible difference blocked**: Behind `Ctrl+P` Command Palette and `/themes` picker, upstream dims the underlying startup screen (`#080808` → `#030303`, `#202020` → `#0d0d0d`, `#7699fe` → `#313f69`) and lets the dimmed prompt box show through on the left/right of the modal. `fe.Overlay.Backdrop` was added for `fe.Overlay`, but `fe.Selector` (used by `/themes`) does not carry `Backdrop`, and frontends still need a cell-level ANSI compositor/dimmer to composite a 60-col modal over dimmed left/right columns.

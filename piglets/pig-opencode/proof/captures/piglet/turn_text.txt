@@ -1,4 +1,4 @@
-   Exact Reply Request          +
+   Exact Parity Response          +
 
   ┃
   ┃  Reply with exactly: PARITY_OK
@@ -6,7 +6,7 @@
 
      PARITY_OK
 
-     Build · gpt-6.1-sol · 2.6s · 2.7 tok/s
+     Build · gpt-6.1-sol · 1.5s · 4.5 tok/s
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · gpt-6.1-sol · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               2.6K (0%)  ctrl+p commands
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
 

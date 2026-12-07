@@ -181,6 +181,7 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 	ext.Command("find", "Find in session", s.cmdFind)
 	ext.Command("thinking", "Switch model variant", s.cmdThinking)
 	ext.Command("variants", "Switch model variant", s.cmdThinking)
+	ext.Command("effort", "Switch model variant", s.cmdThinking)
 	ext.Command("undo", "Undo previous message", func(ctx sdk.Context, _ string) error {
 		return s.cmdUndo(ctx)
 	})
@@ -280,8 +281,45 @@ func (s *runtimeState) cmdAgents(ctx sdk.Context, args string) error {
 	return nil
 }
 
+// discoverCustomOpenCodeThemeNames scans standard OpenCode config dirs for themes/*.json.
+func discoverCustomOpenCodeThemeNames(cwd string) []string {
+	var dirs []string
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		if xdg := strings.TrimSpace(os.Getenv("XDG_CONFIG_HOME")); xdg != "" {
+			dirs = append(dirs, filepath.Join(xdg, "opencode"))
+		} else {
+			dirs = append(dirs, filepath.Join(home, ".config", "opencode"))
+		}
+		dirs = append(dirs, filepath.Join(home, ".opencode"))
+	}
+	if cwd != "" {
+		dirs = append(dirs, filepath.Join(cwd, ".opencode"))
+	}
+	seen := make(map[string]struct{})
+	var names []string
+	for _, d := range dirs {
+		entries, err := os.ReadDir(filepath.Join(d, "themes"))
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(strings.ToLower(e.Name()), ".json") {
+				continue
+			}
+			name := strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))
+			key := strings.ToLower(name)
+			if _, dup := seen[key]; !dup && name != "" {
+				seen[key] = struct{}{}
+				names = append(names, name)
+			}
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
 // lookupOpenCodeTheme resolves a theme name case-insensitively against OpenCodeThemes
-// (plus built-in light/classic aliases).
+// (plus built-in light/classic/system aliases).
 func lookupOpenCodeTheme(name string) (string, bool) {
 	key := strings.ToLower(strings.TrimSpace(name))
 	if key == "" {
@@ -293,17 +331,34 @@ func lookupOpenCodeTheme(name string) (string, bool) {
 		}
 	}
 	switch key {
-	case "opencode-light", "opencode-classic":
+	case "opencode-light", "opencode-classic", "system":
 		return key, true
 	}
 	return "", false
 }
 
 func (s *runtimeState) cmdThemes(ctx sdk.Context, args string) error {
+	customNames := discoverCustomOpenCodeThemeNames(s.effectiveCwd(ctx))
 	target := strings.TrimSpace(args)
 	if target == "" {
+		themes := OpenCodeThemes
+		if len(customNames) > 0 {
+			seen := make(map[string]struct{}, len(OpenCodeThemes)+len(customNames))
+			themes = make([]string, 0, len(OpenCodeThemes)+len(customNames))
+			for _, t := range OpenCodeThemes {
+				seen[strings.ToLower(t)] = struct{}{}
+				themes = append(themes, t)
+			}
+			for _, c := range customNames {
+				if _, ok := seen[strings.ToLower(c)]; !ok {
+					seen[strings.ToLower(c)] = struct{}{}
+					themes = append(themes, c)
+				}
+			}
+			sort.Strings(themes)
+		}
 		if ctx.HasUI() {
-			choice, ok, err := ctx.Select("Select OpenCode theme", OpenCodeThemes)
+			choice, ok, err := ctx.Select("Select OpenCode theme", themes)
 			if err != nil {
 				return err
 			}
@@ -314,7 +369,7 @@ func (s *runtimeState) cmdThemes(ctx sdk.Context, args string) error {
 				target = str
 			}
 		} else {
-			ctx.Notify(fmt.Sprintf("Active theme: %s (%d available: %s)", s.getTheme(), len(OpenCodeThemes), strings.Join(OpenCodeThemes, ", ")), "info")
+			ctx.Notify(fmt.Sprintf("Active theme: %s (%d available: %s)", s.getTheme(), len(themes), strings.Join(themes, ", ")), "info")
 			return nil
 		}
 	}
@@ -322,6 +377,14 @@ func (s *runtimeState) cmdThemes(ctx sdk.Context, args string) error {
 		return nil
 	}
 	canonical, ok := lookupOpenCodeTheme(target)
+	if !ok {
+		for _, c := range customNames {
+			if strings.EqualFold(c, target) {
+				canonical, ok = c, true
+				break
+			}
+		}
+	}
 	if !ok {
 		ctx.Notify(fmt.Sprintf("Unknown theme %q — run /themes to pick from %d themes", target, len(OpenCodeThemes)), "error")
 		return nil

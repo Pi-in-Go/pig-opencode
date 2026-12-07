@@ -1,4 +1,4 @@
-   Run Shell Echo Command          +
+   Shell Command Output          +
 
   ┃
   ┃  Run echo SHELL_OK using the shell tool and report the output briefly.
@@ -8,7 +8,7 @@
 
      Output: SHELL_OK
 
-     Build · gpt-6.1-sol · 2.0s · 5.5 tok/s
+     Build · gpt-6.1-sol · 1.3s · 8.4 tok/s
 
 
 
@@ -36,5 +36,5 @@
   ┃
   ┃  Build · gpt-6.1-sol · medium
   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-  /private/tmp/fleet-parity/pig-opencode/work                                               2.6K (0%)  ctrl+p commands
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
 

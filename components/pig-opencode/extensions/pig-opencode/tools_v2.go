@@ -431,6 +431,20 @@ func (s *runtimeState) handleWebSearch(ctx sdk.Context, params map[string]any) (
 	cfgKey := strings.TrimSpace(expandEnvTokens(cfg.Websearch.APIKey))
 	cfgBaseURL := strings.TrimRight(strings.TrimSpace(expandEnvTokens(cfg.Websearch.BaseURL)), "/")
 
+	// Enforce websearch.use managed policy if configured.
+	checkWSProvider := func(prov string) error {
+		if cfg != nil && len(cfg.ManagedPolicies) > 0 {
+			if eff, msg := EvaluateManagedPolicy(cfg.ManagedPolicies, "websearch.use", prov); eff == "deny" {
+				return fmt.Errorf("%s (websearch provider %q)", msg, prov)
+			}
+		}
+		return nil
+	}
+	if cfgProvider != "" {
+		if err := checkWSProvider(cfgProvider); err != nil {
+			return nil, sdk.NewToolError(err.Error())
+		}
+	}
 	if cfgProvider != "" {
 		provider = cfgProvider
 		switch cfgProvider {
@@ -742,16 +756,62 @@ func (s *runtimeState) handleExecute(ctx sdk.Context, params map[string]any) (an
 		return nil, sdk.NewToolError(err.Error())
 	}
 
-	catalog := codeModeCatalog()
+	catalog, mcpIndex := s.buildCodeModeCatalog(ctx)
 	catalogJSON, _ := json.Marshal(catalog)
 
 	// Prefer a working bun or node runtime for full JS execution, skipping broken shims.
 	if runtimeBin := resolveJSRuntime(); runtimeBin != "" {
-		return s.runJSCodeMode(ctx, runtimeBin, code, string(catalogJSON))
+		return s.runJSCodeMode(ctx, runtimeBin, code, string(catalogJSON), mcpIndex)
 	}
 
 	// Pure-Go fallback interpreter for common Code Mode expressions when neither bun nor node is installed.
 	return s.runGoCodeModeFallback(ctx, code, catalog)
+}
+
+// buildCodeModeCatalog merges built-in opencode.* tools with connected MCP tools
+// discovered via ctx.GetAllTools() (source prefixed "mcp:").
+func (s *runtimeState) buildCodeModeCatalog(ctx sdk.Context) ([]map[string]any, map[string]map[string]string) {
+	catalog := codeModeCatalog()
+	mcpIndex := make(map[string]map[string]string) // namespace -> toolName -> fullHostToolName
+	allTools, err := safeGetAllTools(ctx)
+	if err != nil {
+		return catalog, mcpIndex
+	}
+	for _, t := range allTools {
+		if !strings.HasPrefix(t.Source, "mcp:") {
+			continue
+		}
+		ns := strings.TrimPrefix(t.Source, "mcp:")
+		if ns == "" {
+			continue
+		}
+		shortName := t.Name
+		if strings.HasPrefix(shortName, ns+"__") {
+			shortName = strings.TrimPrefix(shortName, ns+"__")
+		} else if strings.HasPrefix(shortName, ns+"_") {
+			shortName = strings.TrimPrefix(shortName, ns+"_")
+		}
+		if mcpIndex[ns] == nil {
+			mcpIndex[ns] = make(map[string]string)
+		}
+		mcpIndex[ns][shortName] = t.Name
+		catalog = append(catalog, map[string]any{
+			"namespace":   ns,
+			"name":        ns + "." + shortName,
+			"description": t.Description,
+			"parameters":  t.Parameters,
+		})
+	}
+	return catalog, mcpIndex
+}
+
+func safeGetAllTools(ctx sdk.Context) (tools []sdk.ToolInfo, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("host unavailable: %v", r)
+		}
+	}()
+	return ctx.GetAllTools()
 }
 
 // resolveJSRuntime probes candidate JS runtimes (bun, node) and returns the first
@@ -885,9 +945,119 @@ func (s *runtimeState) dispatchCodeModeCall(ctx sdk.Context, method string, args
 		return map[string]any{"path": targetPath, "removed": true}, nil
 	case "opencode.list_mcp_resources":
 		return s.codeModeListMCPResources(ctx, args), nil
+	case "codemode.fetch":
+		return s.codeModeFetch(ctx, args)
 	default:
+		// Bridge connected MCP tools via ctx.ExecuteTool when method is "mcp:<hostToolName>".
+		if strings.HasPrefix(method, "mcp:") {
+			hostTool := strings.TrimPrefix(method, "mcp:")
+			if err := s.checkPermission(ctx, hostTool, "*"); err != nil {
+				return nil, err
+			}
+			outcome, err := ctx.ExecuteTool(hostTool, args, nil)
+			if err != nil {
+				return nil, err
+			}
+			var parts []string
+			for _, c := range outcome.Result.Content {
+				if c.Text != "" {
+					parts = append(parts, c.Text)
+				}
+			}
+			text := strings.Join(parts, "\n")
+			if outcome.IsError {
+				return nil, fmt.Errorf("%s", text)
+			}
+			return text, nil
+		}
 		return nil, fmt.Errorf("unknown Code Mode tool %q", method)
 	}
+}
+
+// codeModeFetch implements permission-checked HTTP fetch for Code Mode
+// (matching upstream CodeModeFetch: blocks file: and URL credentials, checks
+// webfetch permission on initial URL and every redirect hop up to 20, strips
+// Authorization/Cookie headers cross-origin, converts 303/301/302 POST->GET,
+// 30s timeout).
+func (s *runtimeState) codeModeFetch(ctx sdk.Context, args map[string]any) (any, error) {
+	rawURL := strings.TrimSpace(sdk.Param[string](args, "url"))
+	if rawURL == "" {
+		return nil, fmt.Errorf("fetch: url is required")
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil, fmt.Errorf("fetch: only http and https URLs are permitted (got %q)", rawURL)
+	}
+	if u.User != nil {
+		return nil, fmt.Errorf("fetch: URLs with embedded credentials are not permitted")
+	}
+	if err := s.checkPermission(ctx, "webfetch", rawURL); err != nil {
+		return nil, err
+	}
+	method := strings.ToUpper(strings.TrimSpace(sdk.Param[string](args, "method")))
+	if method == "" {
+		method = http.MethodGet
+	}
+	bodyStr := sdk.Param[string](args, "body")
+	reqCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	var bodyReader io.Reader
+	if bodyStr != "" {
+		bodyReader = strings.NewReader(bodyStr)
+	}
+	req, err := http.NewRequestWithContext(reqCtx, method, rawURL, bodyReader)
+	if err != nil {
+		return nil, err
+	}
+	if hdrs, ok := args["headers"].(map[string]any); ok {
+		for k, v := range hdrs {
+			req.Header.Set(k, fmt.Sprint(v))
+		}
+	}
+	client := &http.Client{
+		Timeout: 30 * time.Second,
+		CheckRedirect: func(nextReq *http.Request, via []*http.Request) error {
+			if len(via) >= 20 {
+				return fmt.Errorf("fetch: exceeded maximum of 20 redirects")
+			}
+			if nextReq.URL.Scheme != "http" && nextReq.URL.Scheme != "https" {
+				return fmt.Errorf("fetch: redirect to non-http(s) scheme %q blocked", nextReq.URL.Scheme)
+			}
+			if nextReq.URL.User != nil {
+				return fmt.Errorf("fetch: redirect to URL with credentials blocked")
+			}
+			if err := s.checkPermission(ctx, "webfetch", nextReq.URL.String()); err != nil {
+				return err
+			}
+			prev := via[len(via)-1]
+			if prev.URL.Scheme != nextReq.URL.Scheme || !strings.EqualFold(prev.URL.Host, nextReq.URL.Host) {
+				nextReq.Header.Del("Authorization")
+				nextReq.Header.Del("Cookie")
+				nextReq.Header.Del("Proxy-Authorization")
+			}
+			return nil
+		},
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, err
+	}
+	respHeaders := make(map[string]string, len(resp.Header))
+	for k, vals := range resp.Header {
+		respHeaders[strings.ToLower(k)] = strings.Join(vals, ", ")
+	}
+	return map[string]any{
+		"ok":      resp.StatusCode >= 200 && resp.StatusCode < 300,
+		"status":  resp.StatusCode,
+		"url":     resp.Request.URL.String(),
+		"headers": respHeaders,
+		"body":    string(data),
+	}, nil
 }
 
 func (s *runtimeState) codeModeModels(ctx sdk.Context, args map[string]any) map[string]any {
@@ -1335,7 +1505,8 @@ func (s *runtimeState) startCodeModeBridge(ctx sdk.Context) (string, string, fun
 	return "http://" + ln.Addr().String() + "/call", token, cleanup, nil
 }
 
-func (s *runtimeState) runJSCodeMode(ctx sdk.Context, runtimeBin, code, catalogJSON string) (any, error) {
+func (s *runtimeState) runJSCodeMode(ctx sdk.Context, runtimeBin, code, catalogJSON string, mcpIndex map[string]map[string]string) (any, error) {
+	mcpIndexJSON, _ := json.Marshal(mcpIndex)
 	bridgeURL, token, cleanup, err := s.startCodeModeBridge(ctx)
 	if err != nil {
 		return nil, sdk.NewToolError(fmt.Sprintf("failed to start Code Mode bridge: %v", err))
@@ -1361,21 +1532,63 @@ func (s *runtimeState) runJSCodeMode(ctx sdk.Context, runtimeBin, code, catalogJ
 	tokenJSON, _ := json.Marshal(token)
 	wrapper := fmt.Sprintf(`
 const __catalog = %s;
+const __mcpIndex = %s;
 const __bridgeURL = %s;
 const __bridgeToken = %s;
+const __nativeFetch = globalThis.fetch;
 const __logs = [];
 const console = {
   log: (...a) => __logs.push(a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')),
   error: (...a) => __logs.push(a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')),
   warn: (...a) => __logs.push(a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')),
 };
+function __tokenize(str) {
+  return String(str || '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map(w => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w));
+}
 function search(query) {
-  const q = typeof query === 'object' && query !== null ? String(query.query || '').toLowerCase() : String(query || '').toLowerCase();
-  if (!q) return __catalog;
-  return __catalog.filter(t => t.name.toLowerCase().includes(q) || t.description.toLowerCase().includes(q));
+  const opts = typeof query === 'object' && query !== null ? query : { query: String(query || '') };
+  const q = String(opts.query || '').trim();
+  const nsFilter = opts.namespace ? String(opts.namespace).toLowerCase() : '';
+  const limit = opts.limit > 0 ? Number(opts.limit) : 20;
+  const offset = opts.offset > 0 ? Number(opts.offset) : 0;
+  const pool = nsFilter ? __catalog.filter(t => String(t.namespace || t.name.split('.')[0] || '').toLowerCase() === nsFilter) : __catalog;
+  if (!q) return pool.slice(offset, offset + limit);
+  const qLower = q.toLowerCase();
+  const exact = pool.filter(t => String(t.name || '').toLowerCase() === qLower);
+  if (exact.length > 0) return exact;
+  const qTerms = __tokenize(q);
+  const k1 = 1.2, b = 0.75;
+  const docs = pool.map(t => {
+    const nameTokens = __tokenize(t.name);
+    const descTokens = __tokenize(t.description);
+    const paramTokens = __tokenize(t.parameters ? JSON.stringify(t.parameters) : '');
+    return { t, nameTokens, descTokens, paramTokens, len: nameTokens.length + descTokens.length + paramTokens.length };
+  });
+  const avgLen = docs.reduce((s, d) => s + d.len, 0) / Math.max(1, docs.length);
+  const scored = [];
+  for (const d of docs) {
+    let score = 0;
+    for (const qt of qTerms) {
+      const countIn = (arr) => arr.filter(w => w === qt || (qt.length >= 4 && w.startsWith(qt))).length;
+      const tf = 3.0 * countIn(d.nameTokens) + 1.5 * countIn(d.descTokens) + 0.5 * countIn(d.paramTokens);
+      if (tf > 0) {
+        const df = docs.filter(o => countIn(o.nameTokens) + countIn(o.descTokens) + countIn(o.paramTokens) > 0).length;
+        const idf = Math.log(1 + (docs.length - df + 0.5) / (df + 0.5));
+        score += idf * ((tf * (k1 + 1)) / (tf + k1 * (1 - b + b * (d.len / Math.max(1, avgLen)))));
+      }
+    }
+    if (score > 0) scored.push({ t: d.t, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(offset, offset + limit).map(s => s.t);
 }
 async function __call(method, args) {
-  const resp = await fetch(__bridgeURL, {
+  const resp = await __nativeFetch(__bridgeURL, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -1388,6 +1601,23 @@ async function __call(method, args) {
     throw new Error(data.error || ('bridge HTTP ' + resp.status));
   }
   return data.result;
+}
+// Permission-checked fetch routed through Go bridge (blocks file:, credentials, enforces webfetch per hop).
+async function fetch(url, init) {
+  const res = await __call('codemode.fetch', {
+    url: String(url),
+    method: (init && init.method) || 'GET',
+    headers: (init && init.headers) || {},
+    body: init && init.body != null ? String(init.body) : '',
+  });
+  return {
+    ok: !!res.ok,
+    status: res.status,
+    url: res.url,
+    headers: new Map(Object.entries(res.headers || {})),
+    text: async () => res.body,
+    json: async () => JSON.parse(res.body),
+  };
 }
 const __sessionApi = {
   rename: (opts) => __call('opencode.session_rename', opts),
@@ -1413,6 +1643,12 @@ const tools = {
     list_mcp_resources: (opts) => __call('opencode.list_mcp_resources', opts),
   },
 };
+for (const [ns, mapping] of Object.entries(__mcpIndex || {})) {
+  if (!tools[ns]) tools[ns] = {};
+  for (const [shortName, hostTool] of Object.entries(mapping || {})) {
+    tools[ns][shortName] = (opts) => __call('mcp:' + hostTool, opts);
+  }
+}
 (async () => {
   try {
     const __result = await (async () => {
@@ -1429,7 +1665,7 @@ const tools = {
     process.exit(1);
   }
 })();
-`, catalogJSON, string(bridgeURLJSON), string(tokenJSON), execBody)
+`, catalogJSON, string(mcpIndexJSON), string(bridgeURLJSON), string(tokenJSON), execBody)
 	execCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(execCtx, runtimeBin, "-e", wrapper)

@@ -1,11 +1,15 @@
 package pigopencode
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
@@ -25,6 +29,96 @@ type PermissionRule struct {
 	Permission string
 	Pattern    string
 	Action     PermissionAction
+}
+
+// ManagedPolicyStatement mirrors upstream ConfigPolicy.Info with org-attributed message.
+type ManagedPolicyStatement struct {
+	Action   string // "provider.use", "tool.use", "integration.connect", "integration.use", "mcp.use", "skill.use", "plugin.use", "websearch.use"
+	Resource string
+	Effect   string // "allow" or "deny"
+	Message  string // e.g. "Blocked by configuration policy" or "Blocked by <org>'s policy"
+}
+
+// PolicyDeny is a monotone deny rule that floats above override and fallback layers.
+type PolicyDeny struct {
+	Action   string
+	Resource string
+	Message  string
+}
+
+// CorrectedError is returned when the user rejects a permission request with feedback.
+type CorrectedError struct {
+	Feedback string
+}
+
+func (e *CorrectedError) Error() string {
+	return e.Feedback
+}
+
+// DeclinedError is returned when the user rejects a permission request without feedback.
+type DeclinedError struct {
+	Permission string
+	Pattern    string
+}
+
+func (e *DeclinedError) Error() string {
+	return fmt.Sprintf("permission denied by user: %s on %q", e.Permission, truncateSingleLine(e.Pattern, 80))
+}
+
+var (
+	windowsMachinePathRE = regexp.MustCompile(`^[a-z][a-z0-9-]{1,62}:(?:[A-Za-z]:/|//)`)
+	universalPatternRE   = regexp.MustCompile(`^\*+(?: \*)?$`)
+	siteOriginRE         = regexp.MustCompile(`(?i)^https?://[^/\\?#@\s*]+`)
+)
+
+// IsPathPermissionAction reports whether action's resources are file paths.
+func IsPathPermissionAction(action string) bool {
+	switch normalizePermissionKey(action) {
+	case "external_directory", "read", "edit", "write", "patch":
+		return true
+	default:
+		return false
+	}
+}
+
+// IgnoresCase reports whether path matching should be case-insensitive
+// (macOS volumes, Windows, or Windows machine paths like `win:C:/...`).
+func IgnoresCase(action, resource string) bool {
+	if !IsPathPermissionAction(action) {
+		return false
+	}
+	return runtime.GOOS == "darwin" || runtime.GOOS == "windows" || windowsMachinePathRE.MatchString(resource)
+}
+
+// IsUniversalPattern reports whether pattern matches every possible string under
+// WildcardMatch: one or more `*`, optionally followed by trailing ` *`.
+func IsUniversalPattern(pattern string) bool {
+	return universalPatternRE.MatchString(pattern)
+}
+
+// PermissionSite computes the "Allow always" patterns for a web URL matching
+// upstream Permission.site (packages/core/src/permission.ts).
+func PermissionSite(rawURL string) []string {
+	if loc := siteOriginRE.FindStringIndex(rawURL); loc != nil {
+		end := loc[1]
+		if end == len(rawURL) || strings.ContainsRune(`/\\?#`, rune(rawURL[end])) {
+			origin := rawURL[:end]
+			return []string{origin, origin + "/*"}
+		}
+	}
+	if strings.ContainsAny(rawURL, "*?") {
+		return nil
+	}
+	return []string{rawURL}
+}
+
+// expandRulePattern expands ~/ and $HOME/ only for path actions, preserving
+// shell and non-path resources verbatim (matching upstream agent.ts:111).
+func expandRulePattern(action, pattern string) string {
+	if IsPathPermissionAction(action) {
+		return expandHomePath(pattern)
+	}
+	return pattern
 }
 
 // BuiltinAgentInfo describes a built-in OpenCode agent.
@@ -178,9 +272,10 @@ func parsePermissionConfig(raw any) []PermissionRule {
 			}
 			effStr, _ := obj["effect"].(string)
 			if act := normalizeAction(effStr); act != "" {
+				normPerm := normalizePermissionKey(permStr)
 				rules = append(rules, PermissionRule{
-					Permission: normalizePermissionKey(permStr),
-					Pattern:    expandHomePath(resStr),
+					Permission: normPerm,
+					Pattern:    expandRulePattern(normPerm, resStr),
 					Action:     act,
 				})
 			}
@@ -210,7 +305,7 @@ func parsePermissionConfig(raw any) []PermissionRule {
 						if act := normalizeAction(s); act != "" {
 							rules = append(rules, PermissionRule{
 								Permission: normPerm,
-								Pattern:    expandHomePath(pat),
+								Pattern:    expandRulePattern(normPerm, pat),
 								Action:     act,
 							})
 						}
@@ -235,9 +330,115 @@ func normalizeAction(s string) PermissionAction {
 	}
 }
 
-// PermissionEngine evaluates OpenCode last-match-wins permission rules.
-type PermissionEngine struct {
+// SavedPermissionStore persists "Allow always" approvals per project directory.
+type SavedPermissionStore struct {
+	mu    sync.Mutex
+	path  string
 	rules []PermissionRule
+}
+
+func opencodeDataDir() string {
+	if xdg := strings.TrimSpace(os.Getenv("XDG_DATA_HOME")); xdg != "" {
+		return filepath.Join(xdg, "opencode")
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ""
+	}
+	return filepath.Join(home, ".local", "share", "opencode")
+}
+
+func savedPermissionsFile(cwd string) string {
+	base := opencodeDataDir()
+	if base == "" {
+		return ""
+	}
+	key := "default"
+	if cwd != "" {
+		key = strings.NewReplacer("/", "_", "\\", "_", ":", "_", " ", "_").Replace(filepath.Clean(cwd))
+		if len(key) > 96 {
+			key = key[len(key)-96:]
+		}
+	}
+	return filepath.Join(base, "permissions", key+".json")
+}
+
+func loadSavedPermissions(cwd string) *SavedPermissionStore {
+	s := &SavedPermissionStore{path: savedPermissionsFile(cwd)}
+	if s.path == "" {
+		return s
+	}
+	data, err := os.ReadFile(s.path)
+	if err != nil {
+		return s
+	}
+	_ = json.Unmarshal(data, &s.rules)
+	return s
+}
+
+func (s *SavedPermissionStore) Rules() []PermissionRule {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return cloneRules(s.rules)
+}
+
+func (s *SavedPermissionStore) Add(permission string, patterns []string) error {
+	if s == nil || len(patterns) == 0 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	normPerm := normalizePermissionKey(permission)
+	for _, pat := range patterns {
+		if pat == "" {
+			continue
+		}
+		dup := false
+		for _, existing := range s.rules {
+			if existing.Permission == normPerm && existing.Pattern == pat && existing.Action == ActionAllow {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			s.rules = append(s.rules, PermissionRule{
+				Permission: normPerm,
+				Pattern:    pat,
+				Action:     ActionAllow,
+			})
+		}
+	}
+	if s.path == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(s.rules, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(s.path, data, 0o600)
+}
+
+// PermissionEngine evaluates OpenCode layered permission policies:
+//   - rules: ordered last-match-wins (builtin defaults -> config -> custom agent)
+//   - restricts: monotone deny layer (cannot be undone by override or fallback)
+//   - fallback: saved "Allow always" rules that settle `ask` without overriding `deny` or `allow`
+//   - managedPolicies: earliest-loaded-wins org/config policy statements
+//   - unattended: optional unattended ruleset settling `ask` when non-interactive (default denies)
+type PermissionEngine struct {
+	rules           []PermissionRule
+	restricts       []PolicyDeny
+	saved           *SavedPermissionStore
+	managedPolicies []ManagedPolicyStatement
+	unattended      []PermissionRule
+	unattendedSet   bool
+	nestedMu        sync.Mutex
+	nestedParents   map[string]string
 }
 
 // NewPermissionEngine constructs an engine for the active agent + user overrides.
@@ -249,7 +450,11 @@ func NewPermissionEngine(agentName string, cfg *OpenCodeConfig) *PermissionEngin
 	} else {
 		rules = append(rules, defaultBasePermissionRules()...)
 	}
+	var restricts []PolicyDeny
+	var managed []ManagedPolicyStatement
+	cwd := ""
 	if cfg != nil {
+		cwd = cfg.Cwd
 		if len(cfg.PermissionRules) > 0 {
 			rules = append(rules, cfg.PermissionRules...)
 		}
@@ -261,42 +466,301 @@ func NewPermissionEngine(agentName string, cfg *OpenCodeConfig) *PermissionEngin
 				rules = append(rules, parsePermissionConfig(custom.Permissions)...)
 			}
 		}
+		// Managed policies and legacy PolicyRules float in the monotone restrict layer
+		// so custom agent permissions or saved approvals can never undo them.
+		if len(cfg.ManagedPolicies) > 0 {
+			managed = append(managed, cfg.ManagedPolicies...)
+		}
+		for _, pr := range cfg.PolicyRules {
+			if pr.Action == ActionDeny {
+				restricts = append(restricts, PolicyDeny{
+					Action:   pr.Permission,
+					Resource: pr.Pattern,
+					Message:  "Blocked by configuration policy",
+				})
+			}
+		}
 	}
-	return &PermissionEngine{rules: rules}
+	return &PermissionEngine{
+		rules:           rules,
+		restricts:       restricts,
+		saved:           loadSavedPermissions(cwd),
+		managedPolicies: managed,
+		nestedParents:   make(map[string]string),
+	}
+}
+
+// WithRestrict adds monotone deny rules that cannot be undone by override or fallback.
+func (pe *PermissionEngine) WithRestrict(denies ...PolicyDeny) *PermissionEngine {
+	if pe == nil || len(denies) == 0 {
+		return pe
+	}
+	pe.restricts = append(pe.restricts, denies...)
+	return pe
+}
+
+// WithSavedRules attaches an in-memory saved-approvals fallback store (useful in tests).
+func (pe *PermissionEngine) WithSavedRules(rules ...PermissionRule) *PermissionEngine {
+	if pe == nil {
+		return pe
+	}
+	pe.saved = &SavedPermissionStore{rules: cloneRules(rules)}
+	return pe
+}
+
+// WithUnattended enables unattended mode with an explicit ruleset settling `ask`.
+func (pe *PermissionEngine) WithUnattended(rules ...PermissionRule) *PermissionEngine {
+	if pe == nil {
+		return pe
+	}
+	pe.unattended = cloneRules(rules)
+	pe.unattendedSet = true
+	return pe
+}
+
+// RegisterNested maps a nested Code Mode tool call ID to its parent call ID.
+// Nested calls within nested calls resolve transitively to the outermost parent.
+func (pe *PermissionEngine) RegisterNested(callID, parentID string) func() {
+	if pe == nil || callID == "" || parentID == "" {
+		return func() {}
+	}
+	pe.nestedMu.Lock()
+	if pe.nestedParents == nil {
+		pe.nestedParents = make(map[string]string)
+	}
+	if outer, ok := pe.nestedParents[parentID]; ok {
+		parentID = outer
+	}
+	pe.nestedParents[callID] = parentID
+	pe.nestedMu.Unlock()
+	return func() {
+		pe.nestedMu.Lock()
+		delete(pe.nestedParents, callID)
+		pe.nestedMu.Unlock()
+	}
+}
+
+// ResolveNestedParent returns the attributed outer call ID for a nested call.
+func (pe *PermissionEngine) ResolveNestedParent(callID string) string {
+	if pe == nil || callID == "" {
+		return callID
+	}
+	pe.nestedMu.Lock()
+	defer pe.nestedMu.Unlock()
+	if p, ok := pe.nestedParents[callID]; ok {
+		return p
+	}
+	return callID
+}
+
+func matchRulePattern(normPerm, rulePat, resource string) bool {
+	ignoreCase := IgnoresCase(normPerm, resource)
+	normRes := resource
+	normRule := rulePat
+	if IsPathPermissionAction(normPerm) {
+		normRes = filepath.ToSlash(expandHomePath(resource))
+		normRule = filepath.ToSlash(expandHomePath(rulePat))
+	}
+	if WildcardMatch(normRes, normRule, ignoreCase) {
+		return true
+	}
+	if IsPathPermissionAction(normPerm) {
+		base := filepath.Base(normRes)
+		if base != "" && base != normRes && WildcardMatch(base, normRule, ignoreCase) {
+			return true
+		}
+	}
+	return false
+}
+
+func matchLastRule(rules []PermissionRule, normPerm, resource string) (PermissionRule, bool) {
+	for i := len(rules) - 1; i >= 0; i-- {
+		r := rules[i]
+		rulePerm := normalizePermissionKey(r.Permission)
+		if !WildcardMatch(normPerm, rulePerm, false) {
+			continue
+		}
+		if matchRulePattern(normPerm, r.Pattern, resource) {
+			return r, true
+		}
+	}
+	return PermissionRule{}, false
+}
+
+// EvaluateManagedPolicy evaluates earliest-loaded-wins managed policies for
+// (action, resource). Returns ("allow", "") when no statement matches.
+func EvaluateManagedPolicy(policies []ManagedPolicyStatement, action, resource string) (string, string) {
+	// Statements are stored with earliest-loaded LAST so reverse scan finds earliest-loaded first.
+	for i := len(policies) - 1; i >= 0; i-- {
+		p := policies[i]
+		if p.Action == action && WildcardMatch(resource, p.Resource, false) {
+			msg := p.Message
+			if msg == "" {
+				msg = "Blocked by configuration policy"
+			}
+			return p.Effect, msg
+		}
+	}
+	return "allow", ""
 }
 
 // Evaluate returns the winning PermissionAction for (permission, pattern).
-// Last matching rule wins; defaults to ActionAsk if no rule matches.
+// Monotone restrict layer wins first; then last-match-wins rules; then saved
+// fallback settles `ask` without overriding `deny` or `allow`.
 func (pe *PermissionEngine) Evaluate(permission, pattern string) PermissionAction {
+	act, _ := pe.EvaluateWithReason(permission, pattern)
+	return act
+}
+
+// EvaluateWithReason evaluates a single resource and returns any policy denial message.
+func (pe *PermissionEngine) EvaluateWithReason(permission, pattern string) (PermissionAction, string) {
 	if pe == nil {
-		return ActionAllow
+		return ActionAllow, ""
 	}
 	normPerm := normalizePermissionKey(permission)
-	normalizedPattern := filepath.ToSlash(expandHomePath(pattern))
-	basePattern := ""
-	if normPerm != "shell" {
-		basePattern = filepath.Base(normalizedPattern)
+
+	// 1. Managed policies (`tool.use` with `<tool>:<input>` resource).
+	if len(pe.managedPolicies) > 0 {
+		res := normPerm + ":" + pattern
+		if eff, msg := EvaluateManagedPolicy(pe.managedPolicies, "tool.use", res); eff == "deny" {
+			return ActionDeny, msg
+		}
 	}
 
-	matched := PermissionAction("")
-	for _, r := range pe.rules {
-		rulePerm := normalizePermissionKey(r.Permission)
-		if !globMatch(rulePerm, normPerm) {
-			continue
-		}
-		rulePat := filepath.ToSlash(expandHomePath(r.Pattern))
-		if globMatch(rulePat, normalizedPattern) || (basePattern != "" && globMatch(rulePat, basePattern)) {
-			matched = r.Action
+	// 2. Monotone restrict layer (cannot be undone by override or fallback).
+	for i := len(pe.restricts) - 1; i >= 0; i-- {
+		d := pe.restricts[i]
+		if WildcardMatch(normPerm, normalizePermissionKey(d.Action), false) && matchRulePattern(normPerm, d.Resource, pattern) {
+			return ActionDeny, d.Message
 		}
 	}
-	if matched == "" {
+
+	// 3. Base + override rules (last-match-wins).
+	primary, found := matchLastRule(pe.rules, normPerm, pattern)
+	if found && primary.Action != ActionAsk {
+		return primary.Action, ""
+	}
+
+	// 4. Fallback layer (saved "Allow always" approvals settle `ask` only).
+	if pe.saved != nil {
+		if fb, ok := matchLastRule(pe.saved.Rules(), normPerm, pattern); ok {
+			return fb.Action, ""
+		}
+	}
+	if found {
+		return primary.Action, ""
+	}
+	return ActionAsk, ""
+}
+
+// EvaluateAll combines evaluations across multiple resources under the effect
+// lattice `deny > ask > allow` (matching upstream PermissionPolicy.evaluateAll).
+func (pe *PermissionEngine) EvaluateAll(permission string, resources []string) PermissionAction {
+	if len(resources) == 0 {
+		return ActionAllow
+	}
+	hasAsk := false
+	for _, r := range resources {
+		eff := pe.Evaluate(permission, r)
+		if eff == ActionDeny {
+			return ActionDeny
+		}
+		if eff == ActionAsk {
+			hasAsk = true
+		}
+	}
+	if hasAsk {
 		return ActionAsk
 	}
-	return matched
+	return ActionAllow
+}
+
+func foldReachableEffects(initial map[PermissionAction]bool, rules []PermissionRule, normPerm string) map[PermissionAction]bool {
+	reachable := make(map[PermissionAction]bool, len(initial))
+	for k, v := range initial {
+		if v {
+			reachable[k] = true
+		}
+	}
+	for _, r := range rules {
+		if !WildcardMatch(normPerm, normalizePermissionKey(r.Permission), false) {
+			continue
+		}
+		if IsUniversalPattern(r.Pattern) {
+			reachable = map[PermissionAction]bool{r.Action: true}
+			continue
+		}
+		reachable[r.Action] = true
+	}
+	return reachable
+}
+
+// ReachableEffects computes a sound over-approximation of effects Evaluate can
+// return for any resource of permission (matching PermissionPolicy.reachableEffects).
+func (pe *PermissionEngine) ReachableEffects(permission string) map[PermissionAction]bool {
+	if pe == nil {
+		return map[PermissionAction]bool{ActionAllow: true}
+	}
+	normPerm := normalizePermissionKey(permission)
+	// Start from base rules with default `ask`.
+	reachable := foldReachableEffects(map[PermissionAction]bool{ActionAsk: true}, pe.rules, normPerm)
+
+	// Fallback settles `ask` if reachable.
+	if reachable[ActionAsk] && pe.saved != nil {
+		savedRules := pe.saved.Rules()
+		if len(savedRules) > 0 {
+			savedReachable := foldReachableEffects(map[PermissionAction]bool{ActionAsk: true}, savedRules, normPerm)
+			delete(reachable, ActionAsk)
+			for eff := range savedReachable {
+				reachable[eff] = true
+			}
+		}
+	}
+
+	// Monotone restrict layer.
+	for _, d := range pe.restricts {
+		if !WildcardMatch(normPerm, normalizePermissionKey(d.Action), false) {
+			continue
+		}
+		if IsUniversalPattern(d.Resource) {
+			return map[PermissionAction]bool{ActionDeny: true}
+		}
+		reachable[ActionDeny] = true
+	}
+	return reachable
+}
+
+// IsActionDenied returns true only when every resource for permission is
+// guaranteed to evaluate to `deny` (matching PermissionPolicy.isActionDenied).
+func (pe *PermissionEngine) IsActionDenied(permission string) bool {
+	effects := pe.ReachableEffects(permission)
+	return len(effects) == 1 && effects[ActionDeny]
+}
+
+// ScopedRules returns live non-universal rules matching permission that have
+// not been superseded by a later universal rule.
+func (pe *PermissionEngine) ScopedRules(permission string) []PermissionRule {
+	if pe == nil {
+		return nil
+	}
+	normPerm := normalizePermissionKey(permission)
+	var out []PermissionRule
+	for _, r := range pe.rules {
+		if !WildcardMatch(normPerm, normalizePermissionKey(r.Permission), false) {
+			continue
+		}
+		if IsUniversalPattern(r.Pattern) {
+			out = nil
+			continue
+		}
+		out = append(out, r)
+	}
+	return out
 }
 
 // Check enforces permission for a tool invocation. If action is "deny", returns
-// an error. If action is "ask" and ctx has UI, prompts via ctx.Confirm.
+// an error. If action is "ask" and ctx has UI, prompts via inline FormDialog
+// (once / always / reject + optional feedback) with fallback to ctx.Confirm.
 func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentName string) error {
 	normPerm := normalizePermissionKey(permission)
 
@@ -308,39 +772,121 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 		if agentName == "plan" {
 			return fmt.Errorf("permission denied in plan mode: execute tool is disallowed; switch to /build to run Code Mode")
 		}
-		if pe.Evaluate("shell", "*") == ActionDeny || pe.Evaluate("edit", "*") == ActionDeny {
+		if pe.IsActionDenied("shell") || pe.IsActionDenied("edit") {
 			return fmt.Errorf("permission denied: execute requires shell and edit permissions (agent: %s)", agentName)
 		}
 	}
 
-	action := pe.Evaluate(normPerm, pattern)
+	action, reason := pe.EvaluateWithReason(normPerm, pattern)
 	switch action {
 	case ActionAllow:
 		return nil
 	case ActionDeny:
+		if reason != "" {
+			return fmt.Errorf("%s: %s on %q", reason, permission, truncateSingleLine(pattern, 80))
+		}
 		if agentName == "plan" && (normPerm == "edit" || normPerm == "write" || normPerm == "patch") {
 			return fmt.Errorf("Cannot use %s to modify files outside the Plan directory: %s", permission, PlanDirectory())
 		}
 		return fmt.Errorf("permission denied: %s on %q (agent: %s)", permission, truncateSingleLine(pattern, 80), agentName)
 	case ActionAsk:
 		if ctx.HasUI() {
-			resp, err := ctx.Confirm(
+			savePatterns := computeSavePatterns(normPerm, pattern)
+			options := []sdk.FormOption{
+				{Value: "once", Label: "Allow once"},
+			}
+			if len(savePatterns) > 0 {
+				options = append(options, sdk.FormOption{
+					Value:       "always",
+					Label:       "Allow always",
+					Description: strings.Join(savePatterns, ", "),
+				})
+			}
+			options = append(options, sdk.FormOption{Value: "reject", Label: "Reject"})
+			resp, err := ctx.FormDialog(sdk.FormDialogRequest{
+				Title:  "Permission required",
+				Inline: true,
+				Sections: []sdk.FormSection{{
+					ID:          "opencode-permission",
+					Title:       permission,
+					Description: truncateSingleLine(pattern, 200),
+					Fields: []sdk.FormField{
+						{
+							ID:       "decision",
+							Kind:     "radio",
+							Label:    fmt.Sprintf("Agent %q requests %s", agentName, permission),
+							Required: true,
+							Default:  "once",
+							Options:  options,
+						},
+						{
+							ID:          "reason",
+							Kind:        "text",
+							Label:       "Feedback (optional)",
+							Placeholder: "Tell the model what to do differently...",
+						},
+					},
+				}},
+			})
+			if err == nil {
+				if !resp.Submitted {
+					return &DeclinedError{Permission: permission, Pattern: pattern}
+				}
+				decision, _ := resp.Values["decision"].(string)
+				feedback := strings.TrimSpace(fmt.Sprint(resp.Values["reason"]))
+				if resp.Values["reason"] == nil {
+					feedback = ""
+				}
+				switch decision {
+				case "once":
+					return nil
+				case "always":
+					if pe.saved != nil && len(savePatterns) > 0 {
+						_ = pe.saved.Add(normPerm, savePatterns)
+					}
+					return nil
+				default:
+					if feedback != "" {
+						return &CorrectedError{Feedback: feedback}
+					}
+					return &DeclinedError{Permission: permission, Pattern: pattern}
+				}
+			}
+			// Fallback to ctx.Confirm when FormDialog is not supported by the host.
+			cResp, cErr := ctx.Confirm(
 				fmt.Sprintf("Allow %s?", permission),
 				fmt.Sprintf("Agent %q requests %s on %s", agentName, permission, truncateSingleLine(pattern, 120)),
 			)
-			if err != nil {
-				return fmt.Errorf("permission prompt failed for %s: %w", permission, err)
+			if cErr != nil {
+				return fmt.Errorf("permission prompt failed for %s: %w", permission, cErr)
 			}
-			if allowed, ok := resp.(bool); ok && allowed {
+			if allowed, ok := cResp.(bool); ok && allowed {
 				return nil
 			}
-			return fmt.Errorf("permission denied by user: %s on %q", permission, truncateSingleLine(pattern, 80))
+			return &DeclinedError{Permission: permission, Pattern: pattern}
 		}
-		// Non-interactive mode: allow unless explicitly denied.
-		return nil
+		// Unattended / non-interactive mode: settle `ask` against unattended ruleset if set,
+		// otherwise deny when unattended mode is active (matching Permission.Unattended).
+		if pe.unattendedSet {
+			if r, ok := matchLastRule(pe.unattended, normPerm, pattern); ok && r.Action == ActionAllow {
+				return nil
+			}
+			return fmt.Errorf("Permission %s needs approval, and nobody is present to give it", permission)
+		}
+		return fmt.Errorf("Permission %s needs approval, and nobody is present to give it", permission)
 	default:
 		return nil
 	}
+}
+
+func computeSavePatterns(normPerm, pattern string) []string {
+	if normPerm == "webfetch" || strings.HasPrefix(pattern, "http://") || strings.HasPrefix(pattern, "https://") {
+		return PermissionSite(pattern)
+	}
+	if pattern == "" {
+		return []string{"*"}
+	}
+	return []string{pattern}
 }
 
 // isMutatingBashCommand detects common mutating shell commands in plan mode.
@@ -368,12 +914,34 @@ func isMutatingBashCommand(cmd string) bool {
 	return false
 }
 
-// globMatch matches pattern against text supporting *, ?, and **.
+// globMatch matches pattern against text supporting *, ?, and trailing ` *`.
 func globMatch(pattern, text string) bool {
+	return WildcardMatch(text, pattern, false)
+}
+
+// WildcardMatch implements upstream Wildcard.match (packages/core/src/util/wildcard.ts):
+// - normalizes `\` to `/` in both input and pattern
+// - `*` matches any chars (including newlines), `?` matches single char
+// - trailing ` *` matches optional arguments `( .*)?`, so `git *` matches bare `git`
+// - case-insensitive on Windows or when ignoreCase is true
+func WildcardMatch(input, pattern string, ignoreCase bool) bool {
 	if pattern == "*" || pattern == "**" {
 		return true
 	}
-	return matchWildcard(pattern, text)
+	normInput := strings.ReplaceAll(input, "\\", "/")
+	normPat := strings.ReplaceAll(pattern, "\\", "/")
+	if runtime.GOOS == "windows" || ignoreCase {
+		normInput = strings.ToLower(normInput)
+		normPat = strings.ToLower(normPat)
+	}
+	// Trailing ` *` matches optional arguments: `git *` matches both `git` and `git status`.
+	if strings.HasSuffix(normPat, " *") {
+		prefix := normPat[:len(normPat)-2]
+		if matchWildcard(prefix, normInput) {
+			return true
+		}
+	}
+	return matchWildcard(normPat, normInput)
 }
 
 func matchWildcard(pat, str string) bool {

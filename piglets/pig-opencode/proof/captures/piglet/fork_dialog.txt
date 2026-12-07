@@ -1,0 +1,40 @@
+   Exact Reply Request          +
+
+  ┃
+  ┃  Reply with exactly: FORK_OK
+  ┃
+
+     FORK_OK
+
+     Build · gpt-6.1-sol · 2.5s · 2.8 tok/s
+
+
+                                Fork from Message                                    esc
+                                Select a user message to copy the active path up to
+                                that point into a new session
+
+                            ┃    Reply with exactly: FORK_OK  Message 1 of 1
+
+                                enter select · esc close
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+  ┃
+  ┃  Ask anything… "Fix a TODO in the codebase"
+  ┃
+  ┃  Build · gpt-6.1-sol · medium
+  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+  /private/tmp/fleet-parity/pig-opencode/work                                               3.3K (0%)  ctrl+p commands
+

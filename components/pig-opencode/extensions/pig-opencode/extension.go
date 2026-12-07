@@ -56,6 +56,9 @@ type runtimeState struct {
 	currentTurnFiles map[string]fileSnapshot
 	undoStack        []undoFrame
 	redoStack        []undoFrame
+	// Active session goal (/goal) and fork notice.
+	goal       *GoalState
+	forkNotice string
 }
 
 func newRuntimeState(cwd string) *runtimeState {
@@ -173,6 +176,16 @@ func Extension() *sdk.Extension {
 		}
 		state.syncActiveTools(ctx, modelID)
 		prompt := BuildSystemPromptWithModel(cwd, providerID, modelID, agent, leftPlan, cfg)
+		if g := state.getGoal(); g != nil && g.Status == "active" {
+			prompt += "\n" + formatGoalReminder(g.Objective) + "\n"
+		}
+		state.mu.Lock()
+		fn := state.forkNotice
+		state.forkNotice = ""
+		state.mu.Unlock()
+		if fn != "" {
+			prompt += "\n" + fn + "\n"
+		}
 		if opts, ok := data["systemPromptOptions"].(map[string]any); ok {
 			if sections, ok := opts["sections"].(*sdk.SystemPromptSections); ok && sections != nil {
 				sections.Set("opencode", prompt)
@@ -572,6 +585,17 @@ func (s *runtimeState) publishStatus(ctx sdk.Context) {
 	}
 	if cfg := s.getConfig(); cfg != nil && strings.TrimSpace(cfg.Username) != "" {
 		s.safeSetStatus(ctx, "opencode:user", strings.TrimSpace(cfg.Username))
+	}
+	if g := s.getGoal(); g != nil && g.Status != "complete" {
+		label := g.Objective
+		if len(label) > 60 {
+			label = label[:57] + "..."
+		}
+		if g.Status == "paused" {
+			s.safeSetStatus(ctx, "opencode:goal", "paused:"+label)
+		} else {
+			s.safeSetStatus(ctx, "opencode:goal", label)
+		}
 	}
 }
 

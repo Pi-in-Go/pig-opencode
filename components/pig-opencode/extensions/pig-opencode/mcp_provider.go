@@ -2,6 +2,7 @@ package pigopencode
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -12,6 +13,60 @@ import (
 )
 
 var envExpandRe = regexp.MustCompile(`\{env:([A-Za-z_][A-Za-z0-9_]*)\}`)
+var (
+	executorMCPURLRE = regexp.MustCompile(`^https://executor\.sh/[^/]+/mcp$`)
+	posthogMCPHostRE = regexp.MustCompile(`^mcp(?:-eu|\.us|\.eu)?\.posthog\.com$`)
+)
+
+// ApplyMCPCodeModeDefaults implements upstream opencode.mcp.codemode.defaults
+// (packages/core/src/plugin/mcp-codemode-defaults.ts):
+//   - Sets exposure to direct (non-codemode) for `executor mcp` and `https://executor.sh/*/mcp`
+//   - Injects `x-posthog-mcp-mode: tools` header for PostHog MCP servers when no `mode` query/header is set.
+func ApplyMCPCodeModeDefaults(entry MCPServerConfig, mc *sdk.McpServerConfig) {
+	if mc == nil {
+		return
+	}
+	kind := strings.ToLower(strings.TrimSpace(entry.Type))
+	if kind == "" {
+		if entry.URL != "" {
+			kind = "remote"
+		} else if len(entry.Command) > 0 {
+			kind = "local"
+		}
+	}
+	if kind == "local" || kind == "stdio" {
+		if len(entry.Command) >= 2 && entry.Command[0] == "executor" && entry.Command[1] == "mcp" {
+			mc.Exposure = sdk.McpExposureDirect
+		}
+		return
+	}
+	rawURL := expandEnvTokens(strings.TrimSpace(entry.URL))
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme == "" || u.Host == "" {
+		return
+	}
+	endpoint := u.Scheme + "://" + u.Host + strings.TrimRight(u.Path, "/")
+	if executorMCPURLRE.MatchString(endpoint) {
+		mc.Exposure = sdk.McpExposureDirect
+	}
+	if posthogMCPHostRE.MatchString(strings.ToLower(u.Hostname())) && !u.Query().Has("mode") {
+		hasModeHeader := false
+		for k := range entry.Headers {
+			if strings.EqualFold(k, "x-posthog-mcp-mode") {
+				hasModeHeader = true
+				break
+			}
+		}
+		if !hasModeHeader {
+			merged := make(map[string]string, len(entry.Headers)+1)
+			for k, v := range entry.Headers {
+				merged[k] = v
+			}
+			merged["x-posthog-mcp-mode"] = "tools"
+			mc.Headers = mapToOrderedStrings(merged)
+		}
+	}
+}
 
 // expandEnvTokens replaces {env:VAR} placeholders with os.Getenv("VAR").
 func expandEnvTokens(s string) string {
@@ -109,6 +164,7 @@ func (s *runtimeState) registerConfiguredMCPServers(ctx sdk.Context, cfg *OpenCo
 		default:
 			continue
 		}
+		ApplyMCPCodeModeDefaults(entry, &mc)
 
 		if err := safeRegisterMCP(ctx, name, mc); err == nil {
 			registered = append(registered, name)

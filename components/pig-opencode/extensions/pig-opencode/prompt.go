@@ -1,6 +1,7 @@
 package pigopencode
 
 import (
+	_ "embed"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +10,113 @@ import (
 	"strings"
 	"time"
 )
+
+//go:embed prompts/anthropic.txt
+var promptAnthropic string
+
+//go:embed prompts/gpt.txt
+var promptGPT string
+
+//go:embed prompts/gpt-6.2.txt
+var promptGPT62 string
+
+//go:embed prompts/gpt-astra.txt
+var promptGPTAstra string
+
+//go:embed prompts/meta.txt
+var promptMeta string
+
+//go:embed prompts/trinity.txt
+var promptTrinity string
+
+var gpt62Prefixes = []string{
+	"gpt-6.2",
+	"gpt-6-2",
+	"gpt-62",
+	"gpt-latest",
+	"gpt-sol-latest",
+	"gpt-astra-latest",
+	"gpt-terra-latest",
+}
+
+var defaultOpenCodePromptTools = []string{"shell", "write", "edit"}
+
+// RenderSystemPromptTemplate substitutes ${OPENCODE_TOOL_GUIDANCE} matching
+// upstream SessionSystemPrompt.render (packages/core/src/session/system-prompt.ts).
+func RenderSystemPromptTemplate(template string, tools []string) string {
+	hasTool := func(name string) bool {
+		for _, t := range tools {
+			if t == name {
+				return true
+			}
+		}
+		return false
+	}
+	var instructions []string
+	if hasTool("shell") {
+		instructions = append(instructions,
+			"- Prefer dedicated tools over shell commands; fall back to the shell when a tool cannot do what you need.",
+			"- Do not chain shell commands with separators like `echo \"====\";` or `printf '---'`; the output becomes noisy in a way that makes the user's side of the conversation worse.",
+		)
+	}
+	if hasTool("write") {
+		instructions = append(instructions,
+			"- Use the write tool to create files or completely replace their content. Prefer using the edit tool for targeted changes.",
+		)
+	}
+	if hasTool("edit") {
+		instructions = append(instructions,
+			"- Use the edit tool for targeted changes to existing text files. It replaces the exact text in `oldString` with `newString`, and the values must differ. By default, `oldString` must occur exactly once. If it occurs multiple times, include more surrounding context to make it unique or set `replaceAll` to true to replace every occurrence.",
+		)
+	}
+	return strings.Replace(template, "${OPENCODE_TOOL_GUIDANCE}", strings.Join(instructions, "\n"), 1)
+}
+
+// ApplyModelSystemPrompt applies upstream's OptimizePlugin model-family prompt
+// overrides and append addenda (packages/core/src/plugin/optimize.ts).
+func ApplyModelSystemPrompt(base, modelID string, tools []string) string {
+	if tools == nil {
+		tools = defaultOpenCodePromptTools
+	}
+	id := strings.ToLower(strings.TrimSpace(modelID))
+	if idx := strings.Index(id, "/"); idx >= 0 {
+		id = id[idx+1:]
+	}
+	if id == "" {
+		return base
+	}
+	out := base
+	// 1. OpenAIPlugin (override)
+	isGPT62 := false
+	for _, prefix := range gpt62Prefixes {
+		if strings.Contains(id, prefix) {
+			isGPT62 = true
+			break
+		}
+	}
+	if isGPT62 {
+		out = RenderSystemPromptTemplate(strings.TrimRight(promptGPT62, "\n"), tools)
+	} else if strings.Contains(id, "gpt") {
+		if strings.Contains(id, "astra") {
+			out = RenderSystemPromptTemplate(strings.TrimRight(promptGPTAstra, "\n"), tools)
+		} else {
+			out = RenderSystemPromptTemplate(strings.TrimRight(promptGPT, "\n"), tools)
+		}
+	}
+	// 2. AnthropicPlugin (append)
+	if strings.Contains(id, "claude") {
+		out = out + "\n\n" + RenderSystemPromptTemplate(strings.TrimRight(promptAnthropic, "\n"), tools)
+	}
+	// 3. ArceePlugin (override)
+	if strings.Contains(id, "trinity") {
+		out = RenderSystemPromptTemplate(strings.TrimRight(promptTrinity, "\n"), tools)
+	}
+	// 4. MetaPlugin (append)
+	if strings.Contains(id, "muse") {
+		out = out + "\n\n" + RenderSystemPromptTemplate(strings.TrimRight(promptMeta, "\n"), tools)
+	}
+	return out
+}
 
 const openCodeBasePrompt = `You are an AI agent running in OpenCode, a coding agent harness. Help the user accomplish their goals using the tools you have available.
 
@@ -67,15 +175,22 @@ func BuildSystemPrompt(cwd, modelName, agentName string, cfg *OpenCodeConfig) st
 func BuildSystemPromptWithModel(cwd, providerID, modelID, agentName string, leftPlanMode bool, cfg *OpenCodeConfig) string {
 	var b strings.Builder
 
-	// 1. Base prompt (explore built-in, custom agent prompt, or default v2.4.3 base prompt).
+	// 1. Base prompt (explore built-in, custom agent prompt, or default v2.4.3 base prompt
+	//    with upstream OptimizePlugin model-family override/append templates).
 	base := openCodeBasePrompt
+	hasAgentSystem := false
 	if agentName == "explore" {
 		base = exploreBasePrompt
+		hasAgentSystem = true
 	}
 	if cfg != nil {
 		if custom, ok := cfg.CustomAgents[agentName]; ok && strings.TrimSpace(custom.Prompt) != "" {
 			base = custom.Prompt
+			hasAgentSystem = true
 		}
+	}
+	if !hasAgentSystem {
+		base = ApplyModelSystemPrompt(base, modelID, defaultOpenCodePromptTools)
 	}
 	b.WriteString(base)
 	b.WriteString("\n\n")

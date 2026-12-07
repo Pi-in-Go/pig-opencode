@@ -176,7 +176,7 @@ func TestTranscriptAndToolCards(t *testing.T) {
 
 	// Default collapsed state groups consecutive completed tools into a summary row.
 	collapsedPlain := stripANSI(out.String())
-	if !strings.Contains(collapsedPlain, "+ 1 edit, 1 command, 1 read, 2 searches") {
+	if !strings.Contains(collapsedPlain, "+ 1 command, 1 edit, 1 read, 2 tools") {
 		t.Fatalf("expected collapsed tool group summary in transcript output, got:\n%s", collapsedPlain)
 	}
 	if !strings.Contains(collapsedPlain, "Build · claude-sonnet-4") {
@@ -611,7 +611,7 @@ func TestStructuredTranscriptNodesAndFormSubmit(t *testing.T) {
 		"All checks passed.",
 		"1.5s",
 		"tok/s",
-		"+ 1 edit, 2 commands, 1 search, 2 tools",
+		"+ 1 command, 1 edit, 4 tools",
 		"Choose database",
 		"▸ ◉ 1. SQLite",
 	} {
@@ -630,11 +630,11 @@ func TestStructuredTranscriptNodesAndFormSubmit(t *testing.T) {
 	for _, want := range []string{
 		"Checking config",
 		"$ echo hi",
-		"✓ Subagent [explore] Find handlers",
-		"? Question Pick database",
-		"⚡ CodeMode batch lookup",
+		"Explore Subagent — Find handlers",
+		"→ Asked 1 question",
+		"✓ execute",
 		"← Patch",
-		`◈ WebSearch "opencode v2.4.3"`,
+		`◈ Web Search "opencode v2.4.3"`,
 	} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected %q in expanded rendered output, got:\n%s", want, plain)

@@ -21,12 +21,14 @@ func (s *runtimeState) registerV2Commands(ext *sdk.Extension) {
 	})
 	ext.Command("connect", "Connect an integration", s.cmdConnect)
 	ext.Command("auth", "Connect an integration", s.cmdConnect)
+	ext.Command("login", "Connect an integration", s.cmdConnect)
 	ext.Command("editor", "Open editor", s.cmdEditor)
 	ext.Command("highlights", "Show release highlights", func(ctx sdk.Context, _ string) error {
 		return s.cmdHighlights(ctx)
 	})
 	ext.Command("rename", "Rename session", s.cmdRename)
 	ext.Command("speed", "Switch model speed", s.cmdSpeed)
+	ext.Command("fast", "Switch model speed", s.cmdSpeed)
 	ext.Command("stats", "Usage statistics", func(ctx sdk.Context, _ string) error {
 		return s.cmdStats(ctx)
 	})
@@ -38,6 +40,8 @@ func (s *runtimeState) registerV2Commands(ext *sdk.Extension) {
 	})
 	ext.Command("worktrees", "Manage workspaces", s.cmdWorktrees)
 	ext.Command("open", "Open session or project", s.cmdOpen)
+	ext.Command("projects", "Open session or project", s.cmdOpen)
+	ext.Command("project", "Open session or project", s.cmdOpen)
 	ext.Command("plugins", "Plugins", func(ctx sdk.Context, _ string) error {
 		return s.cmdPlugins(ctx)
 	})
@@ -45,6 +49,9 @@ func (s *runtimeState) registerV2Commands(ext *sdk.Extension) {
 		return s.cmdDebug(ctx)
 	})
 	ext.Command("dropin", "Show or toggle native OpenCode drop-in discovery (status | on | off [--project])", s.cmdDropIn)
+	ext.Command("goal", "keep working until an objective is met [pause|resume|clear]", s.cmdGoal)
+	ext.Command("fork", "Fork session from message", s.cmdFork)
+	ext.Command("reload", "Reload configuration", s.cmdReload)
 	ext.Command("background", "Background active tasks", func(ctx sdk.Context, _ string) error {
 		bgShells.mu.Lock()
 		running := 0

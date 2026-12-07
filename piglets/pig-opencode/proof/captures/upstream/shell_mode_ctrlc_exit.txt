@@ -1,0 +1,40 @@
+   notes.txt line c   notes.txt beta r   Replace beta in    Exact FIND_TARGE   TIMELINE_OK repl + New session
+                                                          ┃                                                          ┃
+                                                          ┃  2 plugins failed                        › Open plugins  ┃
+                                                          ┃                                                          ┃
+                                                          ┃  /Users/kinsy/.config/opencode/plugins/axi-chrome-       ┃
+                                                          ┃  devtools-axi.js, /Users/kinsy/.config/opencode/         ┃
+                                                          ┃  plugins/axi-gh-axi.js                                   ┃
+                                                          ┃  Run /plugins to view details.                           ┃
+                                                          ┃                                                          ┃
+
+
+
+
+
+                                                                          ▄
+                                         █▀▀█ █▀▀█ █▀▀█ █▀▀▄ █▀▀▀ █▀▀█ █▀▀█ █▀▀█
+                                         █  █ █  █ █▀▀▀ █  █ █    █  █ █  █ █▀▀▀
+                                         ▀▀▀▀ █▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀ ▀▀▀▀
+
+                                                /update to install v2.4.5
+
+                       ┃
+                       ┃  Ask anything… "Fix a TODO in the codebase"
+                       ┃
+                       ┃  Build · Big Pickle OpenCode
+                       ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+                       /…/p…/tmp/fleet-parity/pig-opencode/work  shift+tab agents  ctrl+p commands
+
+
+
+
+
+
+
+
+
+
+
+  ⊙ 1 MCP /mcps  ⊙ 2 plugins failed /plugins                                                                     2.4.3
+
