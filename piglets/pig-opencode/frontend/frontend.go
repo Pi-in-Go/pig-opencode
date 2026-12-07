@@ -346,8 +346,10 @@ type session struct {
 	queuedDockStartRow   int
 	queuedDockEndRow     int
 	// Failed MCP servers captured from PiG host "MCP servers need attention:" toasts (name -> error).
-	mcpFailed  map[string]string
-	toastTimer *time.Timer
+	mcpFailed map[string]string
+	// Live queued messages from PiG Frame.QueuedMessages (PiG >= 50547432fc).
+	frameQueued []string
+	toastTimer  *time.Timer
 	// Subsystems owned by OcDialogsPort (dialog_*.go, prompt_*.go, tabs_*.go).
 	dialogs *dialogManager
 	prompt  *promptState
@@ -1723,6 +1725,20 @@ func (s *session) Apply(frame fe.Frame) error {
 	}
 	for _, op := range frame.Ops {
 		s.applyOpLocked(op)
+	}
+	if frame.QueuedMessages != nil {
+		var combined []string
+		for _, q := range frame.QueuedMessages.Steering {
+			if t := strings.TrimSpace(q); t != "" {
+				combined = append(combined, t)
+			}
+		}
+		for _, q := range frame.QueuedMessages.FollowUps {
+			if t := strings.TrimSpace(q); t != "" {
+				combined = append(combined, t)
+			}
+		}
+		s.frameQueued = combined
 	}
 	// Check if extension status specifies a theme override (opencode:theme=<name>).
 	// When PiG's host theme changes via `/settings -> Theme`, let that take effect

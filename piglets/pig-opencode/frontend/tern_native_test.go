@@ -706,3 +706,56 @@ func TestTernMidRunFallbackHandsOverToANSI(t *testing.T) {
 		t.Fatalf("unexpected outer Env.Fallback calls: %v", fbs)
 	}
 }
+
+func TestTernNativeOverlayDismissConfirmAndQueuedMessages(t *testing.T) {
+	host := terntest.NewHost(t)
+	host.OpenReady(Frontend(), nil)
+
+	// Frame.QueuedMessages renders the opencode.queued dock header card.
+	host.ApplyFrame(fe.Frame{
+		QueuedMessages: &fe.QueuedMessages{
+			Steering:  []string{"prioritize tests"},
+			FollowUps: []string{"summarize changes"},
+		},
+	})
+	var ops []any
+	for _, f := range host.Frames() {
+		if raw, ok := f.Body["ops"].([]any); ok {
+			ops = append(ops, raw...)
+		}
+	}
+	queued := terntest.NodesByRole(ops, "opencode.queued")
+	if len(queued) != 1 {
+		t.Fatalf("expected 1 opencode.queued card, got %d in %#v", len(queued), ops)
+	}
+
+	// Capturing non-View overlay renders opencode.overlay with Confirm and Close buttons.
+	ops = host.ApplyOps(fe.Op{
+		Kind:   fe.Insert,
+		Region: fe.RegionOverlay,
+		ID:     "overlay.1",
+		Index:  0,
+		Node:   fe.Overlay{Lines: []string{"Review Plan", "Proceed with edits?"}},
+	})
+	ovNodes := terntest.NodesByRole(ops, "opencode.overlay")
+	if len(ovNodes) != 1 {
+		t.Fatalf("expected 1 opencode.overlay card, got %d in %#v", len(ovNodes), ops)
+	}
+	confirmNodes := terntest.NodesByRole(ops, "opencode.overlay.confirm")
+	dismissNodes := terntest.NodesByRole(ops, "opencode.overlay.dismiss")
+	if len(confirmNodes) != 1 || len(dismissNodes) != 1 {
+		t.Fatalf("expected confirm and dismiss buttons, got confirm=%d dismiss=%d", len(confirmNodes), len(dismissNodes))
+	}
+	confirmID, _ := confirmNodes[0]["id"].(string)
+	dismissID, _ := dismissNodes[0]["id"].(string)
+	if confirmID == "" || dismissID == "" {
+		t.Fatalf("empty button ids: confirm=%#v dismiss=%#v", confirmNodes[0], dismissNodes[0])
+	}
+	host.Event(`{"ev":"action","sf":"pig","id":"` + confirmID + `","act":"click"}`)
+	host.Event(`{"ev":"action","sf":"pig","id":"` + dismissID + `","act":"click"}`)
+	host.Sync()
+	acts := host.Actions()
+	if len(acts) < 2 || acts[0].Node != "overlay.1" || acts[0].Kind != fe.Choose || acts[1].Node != "overlay.1" || acts[1].Kind != fe.Dismiss {
+		t.Fatalf("expected overlay.1 Choose + Dismiss actions for ids (%q, %q), got acts=%#v ignored=%#v", confirmID, dismissID, acts, host.IgnoredActions())
+	}
+}

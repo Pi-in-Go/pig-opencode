@@ -125,12 +125,14 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 		bodyLines = append(bodyLines, row(hdr))
 		if aux.sidebarMcpOpen {
 			for _, srv := range mcpServers {
+				srv = s.applyFailedMcpStatusLocked(srv)
 				bodyLines = append(bodyLines, row(renderMcpSidebarRow(s.theme, bg, srv, innerW)))
 			}
 		}
 	} else if len(mcpServers) > 0 {
 		bodyLines = append(bodyLines, heading("MCP"))
 		for _, srv := range mcpServers {
+			srv = s.applyFailedMcpStatusLocked(srv)
 			bodyLines = append(bodyLines, row(renderMcpSidebarRow(s.theme, bg, srv, innerW)))
 		}
 	} else if st.mcp != "" {
@@ -258,6 +260,23 @@ func parseMcpSidebarServers(mcp string) []string {
 		return out
 	}
 	return nil
+}
+
+// applyFailedMcpStatusLocked overlays real failed MCP server status captured from PiG's
+// startup "MCP servers need attention:" toast onto a sidebar server entry so failed servers
+// display "• <name>   Error" instead of defaulting to "Connected".
+func (s *session) applyFailedMcpStatusLocked(srv string) string {
+	if len(s.mcpFailed) == 0 {
+		return srv
+	}
+	name := srv
+	if idx := strings.IndexByte(srv, ':'); idx > 0 {
+		name = strings.TrimSpace(srv[:idx])
+	}
+	if _, failed := s.mcpFailed[name]; failed {
+		return name + ":error"
+	}
+	return srv
 }
 
 func renderMcpSidebarRow(theme ThemePalette, bg, srv string, width int) string {

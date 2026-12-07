@@ -260,13 +260,12 @@ func (s *session) renderPermissionCardLocked(card fe.FormCard, width int) []stri
 	}
 
 	var out []string
-	// Header: `△ Permission required`
+	// Header: `△ Permission required` (upstream permission.tsx:206 hides the action subtitle for shell).
 	out = append(out, row(fgHex(s.theme.Warning)+bgHex(bg)+"△ "+fgHex(s.theme.Text)+ansiBold+"Permission required"+ansiReset))
-	if action != "" {
+	if action != "" && !strings.EqualFold(action, "shell") && !strings.EqualFold(action, "bash") {
 		sub := "  " + fgHex(s.theme.TextMuted) + bgHex(bg) + icon + " " + fgHex(s.theme.Text) + sanitizeSingleRow(action) + ansiReset
 		out = append(out, row(sub))
 	}
-
 	// Body: when focused on "always", show permissionAlwaysLines rule preview;
 	// otherwise show EditBody diff preview (if diff present) or pattern lines.
 	selectedOpt := opts[s.permCard.optionIdx]
@@ -294,7 +293,11 @@ func (s *session) renderPermissionCardLocked(card fe.FormCard, width int) []stri
 		} else {
 			for _, pl := range strings.Split(strings.ReplaceAll(pattern, "\r\n", "\n"), "\n") {
 				if strings.TrimSpace(pl) != "" {
-					out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+"  "+sanitizeSingleRow(pl)+ansiReset))
+					prefix := "  "
+					if strings.EqualFold(action, "shell") || strings.EqualFold(action, "bash") {
+						prefix = "  $ "
+					}
+					out = append(out, row(fgHex(s.theme.Text)+bgHex(bg)+prefix+sanitizeSingleRow(pl)+ansiReset))
 				}
 			}
 		}

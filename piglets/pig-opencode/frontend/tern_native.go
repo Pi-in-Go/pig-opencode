@@ -68,6 +68,10 @@ func newOpencodeNativeFrontend() fe.Frontend {
 				OnChange: st.onFormCardChange,
 				OnEdit:   st.onFormCardEdit,
 			},
+			DockHeader: &ternfe.DockHeader{
+				Nodes: opencodeDockHeaderNodes,
+			},
+			OverlayMapper:       opencodeOverlayMapper,
 			ToastMapper:         opencodeToastMapper,
 			AssistantTurnFooter: opencodeAssistantTurnFooter,
 			WorkingRenderer:     opencodeWorkingRenderer,
@@ -957,6 +961,107 @@ func opencodeSideRegionNodes(ctx ternfe.SideRegionContext) []tern.Element {
 	}
 
 	return els
+}
+
+// opencodeDockHeaderNodes renders OpenCode's queued-prompts summary above the
+// Tern input dock whenever PiG reports pending steering or follow-up messages
+// via Frame.QueuedMessages.
+func opencodeDockHeaderNodes(ctx ternfe.DockHeaderContext) []tern.Element {
+	total := len(ctx.QueuedMessages.Steering) + len(ctx.QueuedMessages.FollowUps)
+	if total == 0 {
+		return nil
+	}
+	var items []ui.Pair
+	for _, msg := range ctx.QueuedMessages.Steering {
+		if t := sanitizeSingleRow(strings.TrimSpace(msg)); t != "" {
+			items = append(items, ui.Pair{K: ui.Spans(ui.Span{T: "Steer", S: "warning"}), V: ui.T(t)})
+		}
+	}
+	for _, msg := range ctx.QueuedMessages.FollowUps {
+		if t := sanitizeSingleRow(strings.TrimSpace(msg)); t != "" {
+			items = append(items, ui.Pair{K: ui.Spans(ui.Span{T: "Queued", S: "accent"}), V: ui.T(t)})
+		}
+	}
+	if len(items) == 0 {
+		return nil
+	}
+	return []tern.Element{
+		ui.Card{
+			Common: ui.Common{Key: "queued", Role: "opencode.queued", Tone: ui.ToneInfo},
+			Head:   ui.T(fmt.Sprintf("Queued (%d)", len(items))),
+			Children: []tern.Element{
+				ui.KV{Common: ui.Common{Key: "items"}, Items: items},
+			},
+		},
+	}
+}
+
+// opencodeOverlayMapper wraps capturing non-View overlays in a native Tern card
+// with real Confirm (Enter) and Close (Escape) buttons backed by
+// OverlayContext.Confirm and OverlayContext.Dismiss.
+func opencodeOverlayMapper(ctx ternfe.OverlayContext) (tern.Element, bool) {
+	if ctx.Overlay.NonCapturing || len(ctx.Overlay.Lines) == 0 {
+		return nil, false
+	}
+	var bodyLines []string
+	title := opencodeBrandName
+	for _, raw := range ctx.Overlay.Lines {
+		clean := strings.TrimSpace(stripANSI(raw))
+		if clean == "" {
+			continue
+		}
+		if title == opencodeBrandName && len(bodyLines) == 0 {
+			title = clean
+			continue
+		}
+		bodyLines = append(bodyLines, clean)
+	}
+	if len(bodyLines) == 0 && title == opencodeBrandName {
+		return nil, false
+	}
+	var actions []tern.Element
+	if ctx.Confirm != nil {
+		confirm := ctx.Confirm
+		actions = append(actions, ui.Button{
+			Common: ui.Common{
+				Key:     "confirm",
+				Role:    "opencode.overlay.confirm",
+				Tone:    ui.ToneAccent,
+				OnClick: func(*tern.Action) { confirm() },
+			},
+			Text: "Confirm",
+		})
+	}
+	if ctx.Dismiss != nil {
+		dismiss := ctx.Dismiss
+		actions = append(actions, ui.Button{
+			Common: ui.Common{
+				Key:     "dismiss",
+				Role:    "opencode.overlay.dismiss",
+				OnClick: func(*tern.Action) { dismiss() },
+			},
+			Text: "Close",
+		})
+	}
+	var kids []tern.Element
+	if len(bodyLines) > 0 {
+		kids = append(kids, ui.Text{
+			Common: ui.Common{Key: "body"},
+			Text:   strings.Join(bodyLines, "\n"),
+		})
+	}
+	if len(actions) > 0 {
+		kids = append(kids, ui.Row{
+			Common:   ui.Common{Key: "actions"},
+			Gap:      ui.GapSM,
+			Children: actions,
+		})
+	}
+	return ui.Card{
+		Common:   ui.Common{Key: ctx.ID, Role: "opencode.overlay"},
+		Head:     ui.T(title),
+		Children: kids,
+	}, true
 }
 
 // opencodeWorkingRenderer draws OpenCode's working row with spinner, elapsed

@@ -14,7 +14,6 @@ type ModelDialogItem struct {
 	ModelID      string
 	Name         string
 	ReleaseDate  string
-	Free         bool
 	Deprecated   bool
 	IsSpeed      bool
 	Favorite     bool
@@ -67,8 +66,6 @@ func OpenModelDialog(
 			footer := ""
 			if isFav {
 				footer = "★"
-			} else if !connected && m.Free {
-				footer = "Free"
 			}
 			prov := m.ProviderName
 			if prov == "" {
@@ -108,7 +105,7 @@ func OpenModelDialog(
 			return append(favs, rest...)
 		}
 
-		var favOpts, recentOpts, providerOpts, freeOpts []DialogSelectOption
+		var favOpts, recentOpts, providerOpts []DialogSelectOption
 		inFavOrRecent := make(map[string]bool)
 		for _, m := range filtered {
 			key := ModelDialogKey(m.ProviderID, m.ModelID)
@@ -133,21 +130,16 @@ func OpenModelDialog(
 			if inFavOrRecent[key] {
 				continue
 			}
-			if m.ProviderID == "opencode" && m.Free {
-				freeOpts = append(freeOpts, makeOpt(m, "Free"))
-			} else {
-				cat := m.ProviderName
-				if cat == "" {
-					cat = m.ProviderID
-				}
-				providerOpts = append(providerOpts, makeOpt(m, cat))
+			cat := m.ProviderName
+			if cat == "" {
+				cat = m.ProviderID
 			}
+			providerOpts = append(providerOpts, makeOpt(m, cat))
 		}
-		out := make([]DialogSelectOption, 0, len(favOpts)+len(recentOpts)+len(providerOpts)+len(freeOpts))
+		out := make([]DialogSelectOption, 0, len(favOpts)+len(recentOpts)+len(providerOpts))
 		out = append(out, favOpts...)
 		out = append(out, recentOpts...)
 		out = append(out, providerOpts...)
-		out = append(out, freeOpts...)
 		return out
 	}
 

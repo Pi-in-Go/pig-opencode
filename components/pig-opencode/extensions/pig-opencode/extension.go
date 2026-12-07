@@ -617,8 +617,24 @@ func (s *runtimeState) markRead(absPath string) {
 	s.mu.Unlock()
 }
 
+func safeGetModelDisplayName(ctx sdk.Context) (name string) {
+	defer func() {
+		if recover() != nil {
+			name = ""
+		}
+	}()
+	info, err := ctx.GetModelInfo()
+	if err != nil || info == nil {
+		return ""
+	}
+	return strings.TrimSpace(info.Name)
+}
+
 func (s *runtimeState) publishStatus(ctx sdk.Context) {
 	s.safeSetStatus(ctx, "opencode:agent", s.getAgent())
+	if name := safeGetModelDisplayName(ctx); name != "" {
+		s.safeSetStatus(ctx, "opencode:model_name", name)
+	}
 	s.safeSetStatus(ctx, "opencode:theme", s.getTheme())
 	s.safeSetStatus(ctx, "opencode:todos", formatTodosStatus(s.getTodos()))
 	s.safeSetStatus(ctx, "opencode:modified", formatModifiedStatus(s.effectiveCwd(ctx), s.getModifiedFiles()))

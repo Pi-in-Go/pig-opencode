@@ -612,7 +612,7 @@ func TestStructuredTranscriptNodesAndFormSubmit(t *testing.T) {
 	collapsedPlain := stripANSI(out.String())
 	for _, want := range []string{
 		"⚠ Rate limit approaching",
-		"Thought (1 line)",
+		"+ 1 thought",
 		"All checks passed.",
 		"1.5s",
 		"tok/s",

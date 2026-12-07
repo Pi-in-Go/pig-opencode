@@ -138,21 +138,20 @@ func TestDialogSelectFuzzySectionsNavDetailActionsMouse(t *testing.T) {
 func TestModelSessionMCPThemeExportIntegrationDialogs(t *testing.T) {
 	dm := newDialogManager()
 
-	// 1. Model dialog: Favorites / Recent / Provider / Free grouping + Ctrl+F toggle.
+	// 1. Model dialog: Favorites / Recent / Provider grouping + Ctrl+F toggle.
 	models := []ModelDialogItem{
 		{ProviderID: "anthropic", ProviderName: "Anthropic", ModelID: "claude-opus", Name: "Claude Opus", Favorite: true},
 		{ProviderID: "openai", ProviderName: "OpenAI", ModelID: "gpt-5", Name: "GPT-5", Recent: true},
-		{ProviderID: "opencode", ProviderName: "OpenCode", ModelID: "big-pickle", Name: "Big Pickle", Free: true},
 		{ProviderID: "google", ProviderName: "Google", ModelID: "gemini-pro", Name: "Gemini Pro"},
 		{ProviderID: "google", ProviderName: "Google", ModelID: "gemini-old", Name: "Gemini Old", Deprecated: true},
 	}
 	md := OpenModelDialog(dm, models, "openai/gpt-5", true, nil, nil, nil)
 	flat := md.Flat()
-	if len(flat) != 4 {
-		t.Fatalf("model dialog count = %d, want 4", len(flat))
+	if len(flat) != 3 {
+		t.Fatalf("model dialog count = %d, want 3", len(flat))
 	}
-	if flat[0].Category != "Favorites" || flat[1].Category != "Recent" || flat[3].Category != "Free" {
-		t.Fatalf("unexpected model categories: %q, %q, %q, %q", flat[0].Category, flat[1].Category, flat[2].Category, flat[3].Category)
+	if flat[0].Category != "Favorites" || flat[1].Category != "Recent" || flat[2].Category != "Google" {
+		t.Fatalf("unexpected model categories: %q, %q, %q", flat[0].Category, flat[1].Category, flat[2].Category)
 	}
 	dm.Clear()
 

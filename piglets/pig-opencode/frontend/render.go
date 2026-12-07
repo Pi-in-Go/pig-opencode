@@ -123,6 +123,7 @@ func renderKnightRiderSpinner(frameIdx int, accent, bg string) string {
 
 type opencodeStatus struct {
 	agent              string // "Build", "Plan", or "Shell"
+	modelName          string
 	theme              string
 	todos              []string
 	modified           []string
@@ -166,6 +167,8 @@ func (s *session) parseStatusesLocked() opencodeStatus {
 			st.agent = "Shell"
 		case strings.HasPrefix(lower, "opencode:theme="):
 			st.theme = strings.TrimSpace(line[len("opencode:theme="):])
+		case strings.HasPrefix(lower, "opencode:model_name="):
+			st.modelName = strings.TrimSpace(line[len("opencode:model_name="):])
 		case strings.HasPrefix(lower, "opencode:todos="):
 			rest := strings.TrimSpace(line[len("opencode:todos="):])
 			st.todos = append(st.todos, parseStatusList(rest)...)
@@ -948,6 +951,36 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 				}
 				transcriptLines = append(transcriptLines, "")
 			}
+			// Upstream routes/session/index.tsx:2278-2306 emits a completion row for finished subagents:
+			// `↳ <Agent> finished · <description>` (or `! <Agent> failed · <description>`).
+			for _, child := range s.mainNodes[i:runEnd] {
+				if tc, ok := child.node.(fe.ToolCard); ok && strings.EqualFold(strings.TrimSpace(tc.Name), "subagent") && (tc.Status == fe.ToolDone || tc.Status == fe.ToolError) {
+					agent := "Subagent"
+					desc := ""
+					if tc.Arguments != nil {
+						if a, ok := tc.Arguments["agent"].(string); ok && strings.TrimSpace(a) != "" {
+							a = strings.TrimSpace(a)
+							agent = strings.ToUpper(a[:1]) + a[1:]
+						}
+						if d, ok := tc.Arguments["description"].(string); ok && strings.TrimSpace(d) != "" {
+							desc = sanitizeSingleRow(strings.TrimSpace(d))
+						}
+					}
+					icon := "↳"
+					statusWord := "finished"
+					col := s.theme.Info
+					if tc.Status == fe.ToolError {
+						icon = "!"
+						statusWord = "failed"
+						col = s.theme.Error
+					}
+					line := styleFg(col, icon+" "+agent+" "+statusWord)
+					if desc != "" {
+						line += styleFg(s.theme.TextMuted, " · "+desc)
+					}
+					transcriptLines = append(transcriptLines, mPad+"   "+clipANSI(line, contentCols-3), "")
+				}
+			}
 			i = runEnd - 1
 			continue
 		}
@@ -1101,16 +1134,10 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 			}
 			transcriptLines = append(transcriptLines, "")
 		case fe.FormCard:
-			if isPermissionFormCard(node) {
-				for _, l := range s.renderPermissionCardLocked(node, contentCols) {
-					transcriptLines = append(transcriptLines, mPad+l)
-				}
-			} else {
-				for _, l := range s.renderFormCardLocked(node, contentCols) {
-					transcriptLines = append(transcriptLines, mPad+l)
-				}
-			}
-			transcriptLines = append(transcriptLines, "")
+			// Active Permission / Question FormCards render in the bottom prompt slot
+			// (matching upstream routes/session/index.tsx:2660-2690) rather than inline
+			// above the prompt box.
+			continue
 		case fe.ToolCard:
 			tStart := len(transcriptLines)
 			for _, l := range s.renderEnhancedToolCardLocked(tn.id, node, contentCols) {
@@ -1165,10 +1192,14 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		s.recomputeFindMatchesLocked(transcriptLines)
 	}
 
-	// Optional QueuedPromptDock card above the prompt box.
+	// Optional QueuedPromptDock card above the prompt box (prefer PiG Frame.QueuedMessages, fallback to opencode:queued).
 	var queuedDockLines []string
-	if len(st.queued) > 0 {
-		for _, ql := range s.renderQueuedPromptDockLocked(st.queued, contentCols) {
+	queuedList := s.frameQueued
+	if len(queuedList) == 0 {
+		queuedList = st.queued
+	}
+	if len(queuedList) > 0 {
+		for _, ql := range s.renderQueuedPromptDockLocked(queuedList, contentCols) {
 			queuedDockLines = append(queuedDockLines, mPad+ql)
 		}
 	}
@@ -1177,11 +1208,19 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	var rawPromptLines []string
 	var curRowOff, curColOff int
 	hideCursor := false
+	activeForm, hasActiveForm := s.findFormCardLocked()
 	if aux.drawerOpen {
 		rawPromptLines = s.renderComposerDrawerLocked(contentCols, st)
 		hideCursor = true
 	} else if s.find.open {
 		rawPromptLines, curRowOff, curColOff = s.renderFindBarWithCursorLocked(contentCols)
+	} else if hasActiveForm {
+		if isPermissionFormCard(activeForm) {
+			rawPromptLines = s.renderPermissionCardLocked(activeForm, contentCols)
+		} else {
+			rawPromptLines = s.renderFormCardLocked(activeForm, contentCols)
+		}
+		hideCursor = true
 	} else {
 		rawPromptLines, curRowOff, curColOff = s.renderPromptBoxWithCursorLocked(contentCols, st, footer, hasFooter)
 	}
@@ -1190,8 +1229,8 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		promptLines[i] = mPad + pl
 	}
 
-	// Layout: [tabBar (1 row)] + [blank (1 row)] + [transcript] + [optional jump row] + [optional queued dock] + [promptLines] + [1-row bottom margin]
-	headerRows := 2 // tab bar + 1-row top breathing room
+	// Layout: [tabBar (1 row)] + [transcript] + [optional jump row] + [optional queued dock] + [promptLines] + [1-row bottom margin]
+	headerRows := 1
 	bottomMargin := 1
 	if rows < headerRows+len(promptLines)+len(queuedDockLines)+2 {
 		bottomMargin = 0
@@ -1269,7 +1308,7 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	}
 
 	mainLines := make([]string, 0, viewRows)
-	mainLines = append(mainLines, tabBar, "")
+	mainLines = append(mainLines, tabBar)
 	mainLines = append(mainLines, visibleTranscript...)
 	for len(mainLines) < headerRows+effectiveBudget {
 		mainLines = append(mainLines, "")
@@ -1399,9 +1438,9 @@ func (s *session) renderSessionTabBarLocked(width int, footer fe.Footer, hasFoot
 	} else {
 		tabText = "   " + ansiBold + fgHex(s.theme.Text) + bgHex(tabBg) + title + ansiReset
 	}
-	tabW := visibleWidth(tabText) + 9
-	if tabW < 24 {
-		tabW = 24
+	tabW := visibleWidth(tabText) + 11
+	if tabW < 26 {
+		tabW = 26
 	}
 	if tabW > width-4 {
 		tabW = width - 4
@@ -1514,6 +1553,9 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 	var modelName, providerName, variantName string
 	if hasFooter {
 		modelName = footer.Model
+		if st.modelName != "" {
+			modelName = st.modelName
+		}
 		providerName = s.resolveProviderDisplayNameLocked(footer.Provider)
 		if footer.ThinkingLevel != "" && footer.ThinkingLevel != "off" && footer.ThinkingLevel != "default" {
 			variantName = footer.ThinkingLevel
@@ -2680,9 +2722,24 @@ func (s *session) renderThinkingNodeLocked(node fe.Thinking, width int) []string
 }
 func (s *session) renderAssistantTurnLocked(turn fe.AssistantTurn, width int, st opencodeStatus, footer fe.Footer, hasFooter bool) []string {
 	var out []string
+	effectiveVerbosity := s.verbosity
+	if s.detailsExpanded {
+		effectiveVerbosity = verbosityHigh
+	} else if effectiveVerbosity == "" {
+		effectiveVerbosity = verbosityLow
+	}
 	for _, part := range turn.Parts {
 		if part.Thinking != nil {
-			out = append(out, s.renderThinkingNodeLocked(*part.Thinking, width)...)
+			if effectiveVerbosity == verbosityLow {
+				if !part.Thinking.Streaming && strings.TrimSpace(strings.ReplaceAll(part.Thinking.Text, "[REDACTED]", "")) != "" {
+					out = append(out, clipANSI(styleFg(s.theme.TextMuted, "+ 1 thought"), width), "")
+				} else if part.Thinking.Streaming {
+					spin := blockSpinnerFrames[s.spinFrame%len(blockSpinnerFrames)]
+					out = append(out, clipANSI(styleFg(s.theme.TextMuted, spin+" Thinking…"), width), "")
+				}
+			} else {
+				out = append(out, s.renderThinkingNodeLocked(*part.Thinking, width)...)
+			}
 		}
 		if part.Markdown != nil {
 			out = append(out, s.renderMarkdownBodyLocked(part.Markdown.Text, width)...)

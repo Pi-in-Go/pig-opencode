@@ -511,7 +511,11 @@ func (s *session) renderAssistantFooterResponsiveLocked(turn fe.AssistantTurn, w
 		var meta strings.Builder
 		if width >= 28 && hasFooter && footer.Model != "" {
 			meta.WriteString(" · ")
-			meta.WriteString(footer.Model)
+			if st.modelName != "" {
+				meta.WriteString(st.modelName)
+			} else {
+				meta.WriteString(footer.Model)
+			}
 		}
 		if turn.TurnUsage != nil && turn.TurnUsage.Duration > 0 && (width < 28 || width >= 36) {
 			meta.WriteString(" · ")
