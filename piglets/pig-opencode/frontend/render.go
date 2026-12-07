@@ -121,6 +121,18 @@ func renderKnightRiderSpinner(frameIdx int, accent, bg string) string {
 	return b.String()
 }
 
+type opencodeRevertFile struct {
+	File      string `json:"file"`
+	Status    string `json:"status"`
+	Additions int    `json:"additions,omitempty"`
+	Deletions int    `json:"deletions,omitempty"`
+}
+
+type opencodeRevertState struct {
+	Count int                  `json:"count"`
+	Files []opencodeRevertFile `json:"files,omitempty"`
+}
+
 type opencodeStatus struct {
 	agent              string // "Build", "Plan", or "Shell"
 	modelName          string
@@ -140,6 +152,7 @@ type opencodeStatus struct {
 	sessionFind        bool     // true when experimental["session-find"] is enabled
 	subagents          []composerSubagentItem
 	shells             []composerShellItem
+	revert             *opencodeRevertState
 }
 
 func (s *session) parseStatusesLocked() opencodeStatus {
@@ -223,6 +236,12 @@ func (s *session) parseStatusesLocked() opencodeStatus {
 			var shells []composerShellItem
 			if json.Unmarshal([]byte(rest), &shells) == nil {
 				st.shells = shells
+			}
+		case strings.HasPrefix(lower, "opencode:revert="):
+			rest := strings.TrimSpace(line[len("opencode:revert="):])
+			var rev opencodeRevertState
+			if json.Unmarshal([]byte(rest), &rev) == nil && rev.Count > 0 {
+				st.revert = &rev
 			}
 		}
 	}
@@ -391,6 +410,9 @@ func (s *session) isPiGStartupNoiseToast(toast fe.Toast) bool {
 	if strings.HasPrefix(text, "No models available. Use /login") {
 		return true
 	}
+	if text == "Navigated to selected point" {
+		return true
+	}
 	return false
 }
 
@@ -430,6 +452,9 @@ func (s *session) hasConversationLocked() bool {
 		case fe.MarkdownText, fe.Thinking, fe.ToolCard, fe.AssistantTurn, fe.FormCard:
 			return true
 		}
+	}
+	if st := s.parseStatusesLocked(); st.revert != nil && st.revert.Count > 0 {
+		return true
 	}
 	return false
 }
@@ -1182,6 +1207,12 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		if line := s.renderSwitchNoticeLocked(sw, contentCols); line != "" {
 			transcriptLines = append(transcriptLines, mPad+line, "")
 		}
+	}
+	if st.revert != nil && st.revert.Count > 0 {
+		for _, rl := range s.renderRevertMessageCardLocked(st.revert, contentCols) {
+			transcriptLines = append(transcriptLines, mPad+rl)
+		}
+		transcriptLines = append(transcriptLines, "")
 	}
 
 	// Render WorkingRetry or WorkingCompaction live transcript banners when active.

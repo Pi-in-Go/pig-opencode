@@ -2,6 +2,7 @@ package pigopencode
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -862,6 +863,53 @@ func (s *runtimeState) cmdThinking(ctx sdk.Context, args string) error {
 	return nil
 }
 
+// publishRevertStatus emits `opencode:revert=<json>` when redoStack is non-empty
+// so the frontend stays in the session view and renders OpenCode's RevertMessage card
+// (`<N> message(s) reverted` + `ctrl+x r or /redo to restore`, routes/session/index.tsx:2432-2513).
+func (s *runtimeState) publishRevertStatus(ctx sdk.Context) {
+	s.mu.RLock()
+	count := len(s.redoStack)
+	var files []map[string]any
+	if count > 0 {
+		seen := make(map[string]bool)
+		cwd := s.effectiveCwd(ctx)
+		for _, frame := range s.redoStack {
+			for absPath, snap := range frame.Files {
+				if seen[absPath] {
+					continue
+				}
+				seen[absPath] = true
+				rel := absPath
+				if cwd != "" {
+					if r, err := filepath.Rel(cwd, absPath); err == nil && !strings.HasPrefix(r, "..") {
+						rel = filepath.ToSlash(r)
+					}
+				}
+				status := "modified"
+				if !snap.Existed {
+					status = "deleted"
+				}
+				files = append(files, map[string]any{
+					"file":   rel,
+					"status": status,
+				})
+			}
+		}
+	}
+	s.mu.RUnlock()
+	if count == 0 {
+		s.safeSetStatus(ctx, "opencode:revert", "")
+		return
+	}
+	payload := map[string]any{"count": count}
+	if len(files) > 0 {
+		payload["files"] = files
+	}
+	if b, err := json.Marshal(payload); err == nil {
+		s.safeSetStatus(ctx, "opencode:revert", string(b))
+	}
+}
+
 func (s *runtimeState) cmdUndo(ctx sdk.Context) error {
 	// Flush any uncommitted snapshots from the current turn first.
 	s.commitCurrentTurnSnapshots(ctx)
@@ -869,9 +917,12 @@ func (s *runtimeState) cmdUndo(ctx sdk.Context) error {
 	branch, branchErr := safeGetBranch(ctx)
 	var currentLeafID string
 	var targetParentID string
+	var restoredPrompt string
 	if branchErr == nil && len(branch) > 0 {
 		currentLeafID = branch[len(branch)-1].ID
-		// Find the last user message in the branch and navigate to the entry right before it.
+		// Find the last user message in the branch and navigate to the entry right before it
+		// (or to the user message itself if it is the root, which PiG's NavigateTree restores
+		// into the editor and clears the turn).
 		lastUserIdx := -1
 		for i := len(branch) - 1; i >= 0; i-- {
 			if branch[i].Type == "message" && branch[i].Role == "user" {
@@ -879,8 +930,13 @@ func (s *runtimeState) cmdUndo(ctx sdk.Context) error {
 				break
 			}
 		}
-		if lastUserIdx > 0 {
-			targetParentID = branch[lastUserIdx-1].ID
+		if lastUserIdx >= 0 {
+			restoredPrompt = strings.TrimSpace(branch[lastUserIdx].Content)
+			if lastUserIdx > 0 {
+				targetParentID = branch[lastUserIdx-1].ID
+			} else {
+				targetParentID = branch[lastUserIdx].ID
+			}
 		}
 	}
 
@@ -894,26 +950,26 @@ func (s *runtimeState) cmdUndo(ctx sdk.Context) error {
 	s.mu.Unlock()
 
 	if !hasFileFrame && targetParentID == "" {
-		ctx.Notify("Nothing to undo.", "info")
+		ctx.Notify("Nothing to undo", "error")
 		return nil
 	}
 
 	// Capture pre-undo file states for /redo before reverting files.
 	redoFiles := make(map[string]fileSnapshot, len(frame.Files))
-	revertedCount := 0
 	for absPath, snap := range frame.Files {
 		redoFiles[absPath] = captureCurrentFileSnapshot(absPath)
-		if err := applyFileSnapshot(snap); err == nil {
-			revertedCount++
-		}
+		_ = applyFileSnapshot(snap)
 	}
 
 	// Navigate conversation tree back to before the last user turn if possible.
-	treeNavigated := false
 	if targetParentID != "" {
-		if res, err := ctx.NavigateTree(targetParentID, nil); err == nil && !res.Cancelled {
-			treeNavigated = true
-		}
+		_, _ = ctx.NavigateTree(targetParentID, nil)
+	}
+
+	// Restore the reverted user message into the composer draft (matching OpenCode
+	// packages/tui/src/routes/session/index.tsx:1269-1273).
+	if restoredPrompt != "" {
+		ctx.SetEditorText(restoredPrompt)
 	}
 
 	// Push redo frame so /redo can restore both files and tree leaf.
@@ -923,23 +979,13 @@ func (s *runtimeState) cmdUndo(ctx sdk.Context) error {
 	}
 	s.mu.Lock()
 	s.redoStack = append(s.redoStack, undoFrame{
-		Files:  redoFiles,
-		LeafID: redoLeaf,
+		Files:      redoFiles,
+		LeafID:     redoLeaf,
+		PromptText: restoredPrompt,
 	})
 	s.mu.Unlock()
 
-	var parts []string
-	if revertedCount > 0 {
-		parts = append(parts, fmt.Sprintf("reverted %d file(s)", revertedCount))
-	}
-	if treeNavigated {
-		parts = append(parts, "reverted conversation turn")
-	}
-	if len(parts) == 0 {
-		ctx.Notify("Undo complete.", "info")
-	} else {
-		ctx.Notify("Undo: "+strings.Join(parts, ", ")+".", "info")
-	}
+	s.publishRevertStatus(ctx)
 	return nil
 }
 
@@ -955,40 +1001,24 @@ func (s *runtimeState) cmdRedo(ctx sdk.Context) error {
 	s.mu.Unlock()
 
 	undoFiles := make(map[string]fileSnapshot, len(frame.Files))
-	restoredCount := 0
 	for absPath, snap := range frame.Files {
 		undoFiles[absPath] = captureCurrentFileSnapshot(absPath)
-		if err := applyFileSnapshot(snap); err == nil {
-			restoredCount++
-		}
+		_ = applyFileSnapshot(snap)
 	}
 
-	treeRestored := false
 	if frame.LeafID != "" {
-		if res, err := ctx.NavigateTree(frame.LeafID, nil); err == nil && !res.Cancelled {
-			treeRestored = true
-		}
+		_, _ = ctx.NavigateTree(frame.LeafID, nil)
 	}
 
 	s.mu.Lock()
 	s.undoStack = append(s.undoStack, undoFrame{
-		Files:  undoFiles,
-		LeafID: frame.LeafID,
+		Files:      undoFiles,
+		LeafID:     frame.LeafID,
+		PromptText: frame.PromptText,
 	})
 	s.mu.Unlock()
 
-	var parts []string
-	if restoredCount > 0 {
-		parts = append(parts, fmt.Sprintf("restored %d file(s)", restoredCount))
-	}
-	if treeRestored {
-		parts = append(parts, "restored conversation turn")
-	}
-	if len(parts) == 0 {
-		ctx.Notify("Redo complete.", "info")
-	} else {
-		ctx.Notify("Redo: "+strings.Join(parts, ", ")+".", "info")
-	}
+	s.publishRevertStatus(ctx)
 	return nil
 }
 

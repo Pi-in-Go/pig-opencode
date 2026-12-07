@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
 UI Scenarios: **99 / 121** identical
-Stub-Provider Turn Scenarios: **21 / 44** identical
-Combined Total: **120 / 165** identical
+Stub-Provider Turn Scenarios: **28 / 59** identical
+Combined Total: **127 / 180** identical
 
 ## UI & Dialog Scenarios
 
@@ -176,5 +176,20 @@ Combined Total: **120 / 165** identical
 | `be_session_rename_122x40` | backend session /rename <title> updates title | 122x40 | 2 | no |
 | `be_session_timeline_122x40` | backend tui-routes:dialog:timeline Ctrl+X g | 122x40 | 0 | yes |
 | `be_session_export_dialog_122x40` | backend tui.ui:dialog-export-options /export | 122x40 | 0 | yes |
-| `be_session_undo_122x40` | backend session /undo reverts turn | 122x40 | 51 | no |
+| `be_session_undo_122x40` | backend session /undo reverts turn | 122x40 | 8 | no |
 | `be_session_new_clear_122x40` | backend session /new returns to home | 122x40 | 2 | no |
+| `r5_perm_ask_open_122x40` | perm prompt ask open on shell tool | 122x40 | 14 | no |
+| `r5_perm_allow_once_122x40` | perm prompt allow once runs shell tool | 122x40 | 0 | yes |
+| `r5_perm_allow_always_122x40` | perm prompt allow always skips second ask | 122x40 | 0 | yes |
+| `r5_perm_reject_122x40` | perm prompt reject declines shell tool | 122x40 | 4 | no |
+| `r5_perm_compound_deny_122x40` | perm compound line with denied rm subcommand | 122x40 | 0 | yes |
+| `r5_session_redo_122x40` | session /undo then /redo restores turn | 122x40 | 0 | yes |
+| `r5_btw_no_session_122x40` | inv btw:no-session-guard /btw on home screen | 122x40 | 20 | no |
+| `r5_slash_goal_122x40` | inv slash:/goal sets session goal | 122x40 | 30 | no |
+| `r5_slash_cd_dir_122x40` | inv tui-prompt:cmd:session.cd /cd sub | 122x40 | 2 | no |
+| `r5_slash_worktrees_122x40` | inv tui-prompt:cmd:session.move /worktrees | 122x40 | 31 | no |
+| `r5_slash_open_122x40` | inv slash:/open opens session/project picker | 122x40 | 2 | no |
+| `r5_slash_variants_122x40` | inv slash:/variants opens variant picker | 122x40 | 10 | no |
+| `r5_slash_speed_122x40` | inv slash:/speed opens speed picker | 122x40 | 0 | yes |
+| `r5_slash_plugins_122x40` | inv slash:/plugins opens plugins dialog | 122x40 | 0 | yes |
+| `r5_shell_mode_hint_122x40` | inv prompt-footer:shell-mode-hint ! enters shell mode | 122x40 | 0 | yes |

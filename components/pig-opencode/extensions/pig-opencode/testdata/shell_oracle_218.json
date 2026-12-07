@@ -1,0 +1,2615 @@
+[
+  {
+    "cmd": "echo 'hello && rm -rf x'",
+    "resources": [
+      "echo 'hello && rm -rf x'"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo \"hello && rm -rf x\"",
+    "resources": [
+      "echo \"hello && rm -rf x\""
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $'hello\\nworld'",
+    "resources": [
+      "echo $'hello\\nworld'"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $'rm\\x20-rf'",
+    "resources": [
+      "echo $'rm\\x20-rf'"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $\"localized string\"",
+    "resources": [
+      "echo $\"localized string\""
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo hello\\ world\\;rm -rf x",
+    "resources": [
+      "echo hello\\ world\\;rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo 'a'\"b\"$'c'd",
+    "resources": [
+      "echo 'a'\"b\"$'c'd"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "''rm -rf x",
+    "resources": [
+      "''rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "r\"\"m -rf x",
+    "resources": [
+      "r\"\"m -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "$'r'm -rf x",
+    "resources": [
+      "$'r'm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo 'unterminated",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "unterminated-quote",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo \"unterminated",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "unterminated-quote",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $'unterminated",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "unterminated-quote",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo trailing\\",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "unterminated-escape",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $'\\cA'",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "unsupported-escape",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $'\\x00'",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "unsupported-escape",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $'\\u0041'",
+    "resources": [
+      "echo $'\\u0041'"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $'\\U00000041'",
+    "resources": [
+      "echo $'\\U00000041'"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $'\\101'",
+    "resources": [
+      "echo $'\\101'"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo \"escaped \\\"quote\\\" and \\$(rm -rf x)\"",
+    "resources": [
+      "echo \"escaped \\\"quote\\\" and \\$(rm -rf x)\""
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $(echo $(rm -rf x))",
+    "resources": [
+      "echo $(echo $(rm -rf x))",
+      "echo $(rm -rf x)",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo \"$(git status && echo $(ls -la))\"",
+    "resources": [
+      "echo \"$(git status && echo $(ls -la))\"",
+      "git status",
+      "echo $(ls -la)",
+      "ls -la"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo `git status`",
+    "resources": [
+      "echo `git status`",
+      "git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo `echo \\`rm -rf x\\``",
+    "resources": [
+      "echo `echo \\`rm -rf x\\``",
+      "echo `rm -rf x`",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo \"`rm -rf x`\"",
+    "resources": [
+      "echo \"`rm -rf x`\"",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $(git status # comment\n)",
+    "resources": [
+      "echo $(git status # comment\n)",
+      "git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $( (rm -rf x) )",
+    "resources": [
+      "echo $( (rm -rf x) )",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $(if true; then rm -rf x; fi)",
+    "resources": [
+      "echo $(if true; then rm -rf x; fi)",
+      "true",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo ${ git status; }",
+    "resources": [
+      "echo ${ git status; }",
+      "git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo ${| rm -rf x; }",
+    "resources": [
+      "echo ${| rm -rf x; }",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $(unterminated",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "command-substitution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo `unterminated",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "command-substitution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "git status $(echo a) && echo $(ls)",
+    "resources": [
+      "git status $(echo a)",
+      "echo a",
+      "echo $(ls)",
+      "ls"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $(cd /tmp && ls)",
+    "resources": [
+      "echo $(cd /tmp && ls)",
+      "ls"
+    ],
+    "dirs": [
+      "/tmp"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $(echo 'a)b')",
+    "resources": [
+      "echo $(echo 'a)b')",
+      "echo 'a)b'"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $(case a in a) rm -rf x;; esac)",
+    "resources": [
+      "echo $(case a in a) rm -rf x;; esac)",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $(( $(rm -rf x) + 1 ))",
+    "resources": [
+      "echo $(( $(rm -rf x) + 1 ))",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $(echo \"$(ls -la)\")",
+    "resources": [
+      "echo $(echo \"$(ls -la)\")",
+      "echo \"$(ls -la)\"",
+      "ls -la"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "diff <(git status) <(git diff)",
+    "resources": [
+      "diff <(git status) <(git diff)",
+      "git status",
+      "git diff"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <(rm -rf x)",
+    "resources": [
+      "cat <(rm -rf x)",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "tee >(rm -rf x) > /dev/null",
+    "resources": [
+      "tee >(rm -rf x) > /dev/null",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "paste <(ls -la) <(echo ok) >(cat)",
+    "resources": [
+      "paste <(ls -la) <(echo ok) >(cat)",
+      "ls -la",
+      "echo ok",
+      "cat"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "diff <(git status && ls) <(rm -rf x)",
+    "resources": [
+      "diff <(git status && ls) <(rm -rf x)",
+      "git status",
+      "ls",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo =(rm -rf x)",
+    "resources": [
+      "echo =(rm -rf x)",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <(unterminated",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "command-substitution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<EOF\nhello world\nEOF",
+    "resources": [
+      "cat <<EOF\nhello world\nEOF"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<'EOF'\n$(rm -rf x)\nEOF",
+    "resources": [
+      "cat <<'EOF'\n$(rm -rf x)\nEOF"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<\"EOF\"\n$(rm -rf x)\nEOF",
+    "resources": [
+      "cat <<\"EOF\"\n$(rm -rf x)\nEOF"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<\\EOF\n$(rm -rf x)\nEOF",
+    "resources": [
+      "cat <<\\EOF\n$(rm -rf x)\nEOF"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<-EOF\n\t$(rm -rf x)\n\tEOF",
+    "resources": [
+      "cat <<-EOF\n\t$(rm -rf x)\n\tEOF",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<EOF\n`rm -rf x`\nEOF",
+    "resources": [
+      "cat <<EOF\n`rm -rf x`\nEOF",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<EOF && rm -rf x\nhello\nEOF",
+    "resources": [
+      "cat <<EOF",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<EOF\nhello\n",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "heredoc",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<A <<B\n$(ls)\nA\n$(rm -rf x)\nB",
+    "resources": [
+      "cat <<A <<B\n$(ls)\nA\n$(rm -rf x)\nB",
+      "ls",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<< 'rm -rf x'",
+    "resources": [
+      "cat <<< 'rm -rf x'"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<< \"$(rm -rf x)\"",
+    "resources": [
+      "cat <<< \"$(rm -rf x)\"",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<< $(ls -la)",
+    "resources": [
+      "cat <<< $(ls -la)",
+      "ls -la"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "git status \"$(cat <<EOF\n$(rm -rf x)\nEOF\n)\"",
+    "resources": [
+      "git status \"$(cat <<EOF\n$(rm -rf x)\nEOF\n)\"",
+      "cat <<EOF\n$(rm -rf x)\nEOF",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<$'EOF'\nrm -rf x\nEOF",
+    "resources": [
+      "cat <<$'EOF'\nrm -rf x\nEOF"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <<$\"EOF\"\nhello\nEOF",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-redirect",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $((1 + 2 * 3))",
+    "resources": [
+      "echo $((1 + 2 * 3))"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $((a + b))",
+    "resources": [
+      "echo $((a + b))"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "(( x = 1 + 2 ))",
+    "resources": [
+      "x = 1 + 2"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "(( x++ )) && git status",
+    "resources": [
+      "x++",
+      "git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "(( $(rm -rf x) ))",
+    "resources": [
+      "rm -rf x",
+      "$(rm -rf x)"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $[1+2]",
+    "resources": [
+      "echo $[1+2]"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $(( (1+2) * (3+4) ))",
+    "resources": [
+      "echo $(( (1+2) * (3+4) ))"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "(( x = 1; y = 2 ))",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-structure",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "let 'x = 1 + 1'",
+    "resources": [
+      "let 'x = 1 + 1'"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "let 'a[$(rm -rf x)]=1'",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo $((a[0] + 1))",
+    "resources": [
+      "echo $((a[0] + 1))"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $((a[$(rm -rf x)]))",
+    "resources": [
+      "echo $((a[$(rm -rf x)]))",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "(( 16#ff ))",
+    "resources": [
+      "16#ff"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "(( 1 + 2 # comment\n))",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-structure",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "for ((i=0; i<3; i++)); do echo $i; done",
+    "resources": [
+      "echo $i"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "for ((i=0; i<3; i++)); do rm -rf \"$i\"; done",
+    "resources": [
+      "rm -rf \"$i\""
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo {a,b,c}",
+    "resources": [
+      "echo {a,b,c}"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo {1..10}",
+    "resources": [
+      "echo {1..10}"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "ls -la *.go",
+    "resources": [
+      "ls -la *.go"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "ls -la [a-z]*.txt",
+    "resources": [
+      "ls -la [a-z]*.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo ${FOO:-default}",
+    "resources": [
+      "echo ${FOO:-default}"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo ${FOO:=$(rm -rf x)}",
+    "resources": [
+      "echo ${FOO:=$(rm -rf x)}",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo ${FOO:+$(ls)}",
+    "resources": [
+      "echo ${FOO:+$(ls)}",
+      "ls"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo ${FOO:?$(rm -rf x)}",
+    "resources": [
+      "echo ${FOO:?$(rm -rf x)}",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo ${#FOO}",
+    "resources": [
+      "echo ${#FOO}"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo ${FOO:0:3}",
+    "resources": [
+      "echo ${FOO:0:3}"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo ${FOO:0:$(rm -rf x)}",
+    "resources": [
+      "echo ${FOO:0:$(rm -rf x)}",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo ${FOO/a/b}",
+    "resources": [
+      "echo ${FOO/a/b}"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo ${FOO//$(rm -rf x)/y}",
+    "resources": [
+      "echo ${FOO//$(rm -rf x)/y}",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo ${!REF}",
+    "resources": [
+      "echo ${!REF}"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo ${FOO@P}",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo ${FOO@E}",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo ${FOO@Q}",
+    "resources": [
+      "echo ${FOO@Q}"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo ${arr[0]}",
+    "resources": [
+      "echo ${arr[0]}"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo ${arr[$(rm -rf x)]}",
+    "resources": [
+      "echo ${arr[$(rm -rf x)]}",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo ${(e)FOO}",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo ${(P)FOO}",
+    "resources": [
+      "echo ${(P)FOO}"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo $FOO[1]",
+    "resources": [
+      "echo $FOO[1]"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo hi > out.txt",
+    "resources": [
+      "echo hi > out.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo hi >> out.txt",
+    "resources": [
+      "echo hi >> out.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo hi >| out.txt",
+    "resources": [
+      "echo hi >| out.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo hi 2> err.txt",
+    "resources": [
+      "echo hi 2> err.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo hi 2>&1",
+    "resources": [
+      "echo hi 2>&1"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo hi >&2",
+    "resources": [
+      "echo hi >&2"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo hi &> all.txt",
+    "resources": [
+      "echo hi &> all.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo hi &>> all.txt",
+    "resources": [
+      "echo hi &>> all.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "cat < in.txt",
+    "resources": [
+      "cat < in.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "exec 3<> rw.txt",
+    "resources": [
+      "exec 3<> rw.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat <&0",
+    "resources": [
+      "cat <&0"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo hi 3>&-",
+    "resources": [
+      "echo hi 3>&-"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "> empty.txt",
+    "resources": [
+      "> empty.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "< /etc/passwd",
+    "resources": [
+      "< /etc/passwd"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo hi > $(rm -rf x)",
+    "resources": [
+      "echo hi > $(rm -rf x)",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo hi >",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-redirect",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "2>&1 echo hi",
+    "resources": [
+      "2>&1 echo hi"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "> out.txt echo hi",
+    "resources": [
+      "> out.txt echo hi"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "git status > out.txt 2>&1",
+    "resources": [
+      "git status > out.txt 2>&1"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo hi &> out.txt extra",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-redirect",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "exec {fd}> out.txt",
+    "resources": [
+      "exec {fd}> out.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cat < in.txt > out.txt",
+    "resources": [
+      "cat < in.txt > out.txt"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "A=1 B=2 git status",
+    "resources": [
+      "A=1 B=2 git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "A=1 B=2",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "A=$(rm -rf x)",
+    "resources": [
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "A=$(rm -rf x) git status",
+    "resources": [
+      "A=$(rm -rf x) git status",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "export FOO=bar",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "export FOO=$(rm -rf x)",
+    "resources": [
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "local x=1",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "readonly Y=2",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "declare -i n=1+1",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "declare -a arr=(a b c)",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "declare -a arr=(a $(rm -rf x))",
+    "resources": [
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "arr=(1 2 3)",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "arr[0]=val",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "arr[$(rm -rf x)]=val",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-structure",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "unset FOO",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "unset 'a[$(rm -rf x)]'",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "A+=foo git status",
+    "resources": [
+      "A+=foo git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "PS4='$(rm -rf x)' git status",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "env git status",
+    "resources": [
+      "env git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "env -i PATH=/usr/bin rm -rf x",
+    "resources": [
+      "env -i PATH=/usr/bin rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "command -p git status",
+    "resources": [
+      "command -p git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "command -v rm",
+    "resources": [
+      "command -v rm"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "command cd /tmp && ls",
+    "resources": [
+      "command cd /tmp",
+      "ls"
+    ],
+    "dirs": [
+      "/tmp"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "builtin cd /tmp && ls",
+    "resources": [
+      "builtin cd /tmp",
+      "ls"
+    ],
+    "dirs": [
+      "/tmp"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "sudo -u root rm -rf x",
+    "resources": [
+      "sudo -u root rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "nohup git status > out.log 2>&1 &",
+    "resources": [
+      "nohup git status > out.log 2>&1"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "time git status",
+    "resources": [
+      "time git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "time -p git status",
+    "resources": [
+      "time -p git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "time { git status; rm -rf x; }",
+    "resources": [
+      "git status",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "time if true; then rm -rf x; fi",
+    "resources": [
+      "true",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "ls | xargs -0 rm -f",
+    "resources": [
+      "ls",
+      "xargs -0 rm -f"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "exec rm -rf x",
+    "resources": [
+      "exec rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "exec -a fake ls -la",
+    "resources": [
+      "exec -a fake ls -la"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "builtin echo hi",
+    "resources": [
+      "builtin echo hi"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "foo() { git status; }; foo",
+    "resources": [
+      "git status",
+      "foo"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "function foo { rm -rf x; }",
+    "resources": [
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "function foo() { git status; rm -rf x; }",
+    "resources": [
+      "git status",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "case $x in a) git status;; b|c) rm -rf x;; *) echo ok;; esac",
+    "resources": [
+      "git status",
+      "rm -rf x",
+      "echo ok"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "case $x in (a) echo a;; (b) rm -rf x;& esac",
+    "resources": [
+      "echo a",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "case $x in a) echo a;;& *) ls;; esac",
+    "resources": [
+      "echo a",
+      "ls"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "case $x in esac",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "select x in a b; do rm -rf \"$x\"; done",
+    "resources": [
+      "rm -rf \"$x\""
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "coproc git status",
+    "resources": [
+      "coproc git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "coproc MYPROC { git status; rm -rf x; }",
+    "resources": [
+      "git status",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "coproc { rm -rf x; }",
+    "resources": [
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "( (git status) && (rm -rf x) )",
+    "resources": [
+      "git status",
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "{ { git status; }; { echo ok; }; }",
+    "resources": [
+      "git status",
+      "echo ok"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "{ }",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-structure",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "()",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-structure",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "[[ -f foo && -d bar ]]",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "[[ $a -eq $b ]]",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "[[ $a =~ ^(foo|bar)$ ]]",
+    "resources": [],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "[[ -v a[$(rm -rf x)] ]]",
+    "resources": [
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "[[ $(rm -rf x) == foo ]]",
+    "resources": [
+      "rm -rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "if git status; then echo ok; elif ls; then rm -rf x; else echo no; fi",
+    "resources": [
+      "git status",
+      "echo ok",
+      "ls",
+      "rm -rf x",
+      "echo no"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "until false; do git status; done",
+    "resources": [
+      "false",
+      "git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "for f; do echo \"$f\"; done",
+    "resources": [
+      "echo \"$f\""
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "for f in *.txt; do ls -la \"$f\"; done",
+    "resources": [
+      "ls -la \"$f\""
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "git \\\nstatus",
+    "resources": [
+      "git \\\nstatus"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "git status \\\n| grep foo",
+    "resources": [
+      "git status",
+      "grep foo"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "rm \\\n-rf x",
+    "resources": [
+      "rm \\\n-rf x"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "git status # comment\necho ok",
+    "resources": [
+      "git status",
+      "echo ok"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "# full line comment\ngit status",
+    "resources": [
+      "git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo foo#bar",
+    "resources": [
+      "echo foo#bar"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "echo foo # rm -rf x\nrm -rf y",
+    "resources": [
+      "echo foo",
+      "rm -rf y"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "git &\n& rm -rf x",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-structure",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "git &\\\n& rm -rf x",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-structure",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cd /tmp",
+    "resources": [],
+    "dirs": [
+      "/tmp"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "cd -- -weird",
+    "resources": [],
+    "dirs": [
+      "-weird"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "cd -L /tmp && git status",
+    "resources": [
+      "git status"
+    ],
+    "dirs": [
+      "/tmp"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "cd - && git status",
+    "resources": [
+      "cd -",
+      "git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cd && git status",
+    "resources": [
+      "cd",
+      "git status"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cd ~/sub && ls",
+    "resources": [
+      "ls"
+    ],
+    "dirs": [
+      "$HOME/sub"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "cd '~' && ls",
+    "resources": [
+      "ls"
+    ],
+    "dirs": [
+      "$HOME"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "cd ~+ && ls",
+    "resources": [
+      "ls"
+    ],
+    "dirs": [
+      "/project"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "cd $DIR && ls",
+    "resources": [
+      "cd $DIR",
+      "ls"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cd $(pwd) && ls",
+    "resources": [
+      "cd $(pwd)",
+      "pwd",
+      "ls"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cd a* && ls",
+    "resources": [
+      "ls"
+    ],
+    "dirs": [
+      "a*"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "cd .a* && ls",
+    "resources": [
+      "cd .a*",
+      "ls"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "cd {a,b} && ls",
+    "resources": [
+      "cd {a,b}",
+      "ls"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "popd && ls",
+    "resources": [
+      "popd",
+      "ls"
+    ],
+    "dirs": [],
+    "opaque": false,
+    "reason": "",
+    "v1": "ask",
+    "v2": "allow",
+    "v3": "ask"
+  },
+  {
+    "cmd": "pushd /var/tmp && git status",
+    "resources": [
+      "git status"
+    ],
+    "dirs": [
+      "/var/tmp"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "chdir /tmp && ls",
+    "resources": [
+      "ls"
+    ],
+    "dirs": [
+      "/tmp"
+    ],
+    "opaque": false,
+    "reason": "",
+    "v1": "allow",
+    "v2": "allow",
+    "v3": "allow"
+  },
+  {
+    "cmd": "alias rm='echo safe'; rm -rf x",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "set -k; echo ok",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "compgen -C 'rm -rf x'",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "git status &&",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-structure",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "&& git status",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-structure",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "git status || || ls",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-structure",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "if true; then echo ok",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "compound-command",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo hi; fi",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "compound-command",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo hi )",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "compound-command",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo hi }",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "invalid-structure",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "echo foo(bar)",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "a='$(rm -rf x)'; echo $((a))",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "a='x[$(rm -rf x)]'; printf -v \"$a\" 1",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "emulate sh",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  },
+  {
+    "cmd": "setopt globsubst",
+    "resources": [],
+    "dirs": [],
+    "opaque": true,
+    "reason": "dynamic-execution",
+    "v1": "deny",
+    "v2": "deny",
+    "v3": "ask"
+  }
+]

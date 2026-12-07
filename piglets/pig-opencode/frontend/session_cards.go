@@ -648,3 +648,66 @@ func (s *session) renderFindBarWithCursorLocked(width int) ([]string, int, int) 
 	}
 	return lines, 1, curCol
 }
+
+// renderRevertMessageCardLocked renders OpenCode v2.4.3's RevertMessage card
+// (packages/tui/src/routes/session/index.tsx:2432-2513):
+//
+//	┃
+//	┃  1 message reverted
+//	┃  ctrl+x r or /redo to restore
+//	┃
+func (s *session) renderRevertMessageCardLocked(rev *opencodeRevertState, width int) []string {
+	if rev == nil || rev.Count <= 0 || width < 10 {
+		return nil
+	}
+	bg := s.theme.BackgroundPanel
+	bd := s.theme.BackgroundPanel
+	innerW := width - 5
+	if innerW < 4 {
+		innerW = 4
+	}
+	boxRow := func(content string) string {
+		clipped := clipANSI(content, innerW)
+		vis := visibleWidth(clipped)
+		pad := innerW - vis
+		if pad < 0 {
+			pad = 0
+		}
+		return fgHex(bd) + bgHex(bg) + "┃" + ansiReset +
+			bgHex(bg) + "  " + clipped + bgHex(bg) + strings.Repeat(" ", pad+2) + ansiReset
+	}
+
+	noun := "messages"
+	if rev.Count == 1 {
+		noun = "message"
+	}
+	header := fgHex(s.theme.TextMuted) + bgHex(bg) + fmt.Sprintf("%d %s reverted", rev.Count, noun) + ansiReset
+	hint := fgHex(s.theme.Text) + bgHex(bg) + "ctrl+x r" + ansiReset +
+		fgHex(s.theme.TextMuted) + bgHex(bg) + " or /redo to restore" + ansiReset
+
+	lines := []string{
+		boxRow(""),
+		boxRow(header),
+	}
+	if len(rev.Files) > 0 {
+		lines = append(lines, boxRow(""))
+		for _, f := range rev.Files {
+			stLabel := f.Status
+			if stLabel == "" {
+				stLabel = "modified"
+			}
+			row := fgHex(s.theme.TextMuted) + bgHex(bg) + stLabel + " " + ansiReset +
+				fgHex(s.theme.Text) + bgHex(bg) + sanitizeSingleRow(f.File) + ansiReset
+			if f.Additions > 0 {
+				row += fgHex(s.theme.DiffAdded) + bgHex(bg) + fmt.Sprintf(" +%d", f.Additions) + ansiReset
+			}
+			if f.Deletions > 0 {
+				row += fgHex(s.theme.DiffRemoved) + bgHex(bg) + fmt.Sprintf(" -%d", f.Deletions) + ansiReset
+			}
+			lines = append(lines, boxRow(row))
+		}
+		lines = append(lines, boxRow(""))
+	}
+	lines = append(lines, boxRow(hint), boxRow(""))
+	return lines
+}

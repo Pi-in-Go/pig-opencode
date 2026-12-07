@@ -32,6 +32,8 @@ type undoFrame struct {
 	Files map[string]fileSnapshot
 	// LeafID is the leaf entry ID at the end of this turn (used to restore on /redo).
 	LeafID string
+	// PromptText is the user message text reverted by /undo (restored into the composer).
+	PromptText string
 }
 
 type runtimeState struct {
@@ -192,13 +194,15 @@ func Extension() *sdk.Extension {
 		}
 		leftPlan := state.leftPlanMode
 		state.leftPlanMode = false
-		// Start fresh snapshot tracking for this turn.
+		// Start fresh snapshot tracking for this turn; committing any staged revert clears redoStack.
 		if len(state.currentTurnFiles) > 0 {
 			state.undoStack = append(state.undoStack, undoFrame{Files: state.currentTurnFiles})
 			state.currentTurnFiles = make(map[string]fileSnapshot)
 		}
+		state.redoStack = nil
 		state.runStepCount = 0
 		state.mu.Unlock()
+		state.publishRevertStatus(ctx)
 		state.checkLocationMissing(ctx)
 		providerID := safeModelProvider(ctx)
 		modelID := safeModelID(ctx)
@@ -574,6 +578,7 @@ func (s *runtimeState) resetSessionState(ctx sdk.Context) {
 	s.redoStack = nil
 	s.leftPlanMode = false
 	s.mu.Unlock()
+	s.publishRevertStatus(ctx)
 	s.publishStatus(ctx)
 }
 

@@ -766,10 +766,16 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 		}
 	}
 	if normPerm == "shell" {
-		scan := ScanShellCommand(pattern)
+		scan := ScanShellCommandForShell(pattern, defaultRuntimeShell(), "")
 		if scan.Opaque {
+			// Upstream core/src/shell/permissions.ts:32-41:
+			// If any shell deny rule exists, fail closed with UnverifiableError;
+			// otherwise request external_directory: * and shell on raw command with save: undefined.
 			if pe.ReachableEffects("shell")[ActionDeny] {
-				return fmt.Errorf("permission denied: unverifiable shell command %q (%s)", truncateSingleLine(pattern, 80), scan.Reason)
+				return &ShellUnverifiableError{Reason: scan.Reason}
+			}
+			if err := pe.Check(ctx, "external_directory", "*", agentName); err != nil {
+				return err
 			}
 		} else if len(scan.Commands) > 0 {
 			// Evaluate each scanned subcommand under the deny > ask > allow lattice
@@ -787,9 +793,13 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 
 	action, reason := pe.EvaluateWithReason(normPerm, pattern)
 	if normPerm == "shell" {
-		// For compound shell commands, EvaluateAll above already checked every subcommand;
-		// if it didn't return Allow or Deny, the combined lattice verdict is Ask.
-		if scan := ScanShellCommand(pattern); !scan.Opaque && len(scan.Commands) > 1 {
+		scan := ScanShellCommandForShell(pattern, defaultRuntimeShell(), "")
+		if scan.Opaque {
+			// Opaque without deny rule: evaluate raw command (never auto-allow if rule asks).
+			action, reason = pe.EvaluateWithReason("shell", pattern)
+		} else if len(scan.Commands) == 0 {
+			action = ActionAllow
+		} else {
 			action = pe.EvaluateAll("shell", scan.Commands)
 		}
 	}
@@ -902,27 +912,7 @@ func computeSavePatterns(normPerm, pattern string) []string {
 		return []string{"*"}
 	}
 	if normPerm == "shell" || normPerm == "bash" {
-		// Upstream core/src/shell/parse.ts:648-654 splits compound shell commands on &&, ||, ;, |
-		// and saves `<cmd> *` per subcommand.
-		parts := splitShellSubcommands(pattern)
-		if len(parts) > 0 {
-			seen := make(map[string]struct{}, len(parts))
-			out := make([]string, 0, len(parts))
-			for _, p := range parts {
-				toks := strings.Fields(p)
-				if len(toks) == 0 {
-					continue
-				}
-				pat := toks[0] + " *"
-				if _, dup := seen[pat]; !dup {
-					seen[pat] = struct{}{}
-					out = append(out, pat)
-				}
-			}
-			if len(out) > 0 {
-				return out
-			}
-		}
+		return ComputeShellSavePatterns(pattern, defaultRuntimeShell(), "")
 	}
 	return []string{pattern}
 }

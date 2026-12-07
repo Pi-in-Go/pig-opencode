@@ -747,10 +747,13 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 			return nil, sdk.NewToolError(err.Error())
 		}
 	}
-	for _, dir := range ScanShellCommand(command).Directories {
-		if extRes, isExt := CheckExternalDirectory(workdir, dir, true); isExt {
-			if err := s.checkPermission(ctx, "external_directory", extRes); err != nil {
-				return nil, sdk.NewToolError(err.Error())
+	scan := ScanShellCommandForShell(command, defaultRuntimeShell(), workdir)
+	if !scan.Opaque {
+		for _, dir := range scan.Directories {
+			if extRes, isExt := CheckExternalDirectory(workdir, dir, true); isExt {
+				if err := s.checkPermission(ctx, "external_directory", extRes); err != nil {
+					return nil, sdk.NewToolError(err.Error())
+				}
 			}
 		}
 	}
@@ -889,7 +892,11 @@ func buildShellCmd(ctx context.Context, command, workdir, sessionID string) *exe
 	}
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(ctx, "cmd.exe", "/C", command)
+		psExe := "powershell.exe"
+		if p, err := exec.LookPath("pwsh.exe"); err == nil && p != "" {
+			psExe = p
+		}
+		cmd = exec.CommandContext(ctx, psExe, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command)
 	} else {
 		shell := os.Getenv("SHELL")
 		if shell == "" {
