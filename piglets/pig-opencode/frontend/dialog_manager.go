@@ -38,12 +38,13 @@ type DialogEntry struct {
 	OnClose func()
 }
 
-// DialogAlertState models upstream DialogAlert (title, muted message, Enter/ok confirm).
 type DialogAlertState struct {
-	Title   string
-	Message string
-	OKLabel string
-	OnOK    func(dm *dialogManager) DialogActionResult
+	Title       string
+	Description string
+	Message     string
+	OKLabel     string
+	Size        DialogSize
+	OnOK        func(dm *dialogManager) DialogActionResult
 }
 
 // DialogConfirmState models upstream DialogConfirm (Cancel/Confirm toggled via Left/Right/Tab/Shift+Tab).
@@ -996,7 +997,8 @@ func (s *session) renderDialogAlertLocked(a *DialogAlertState, cols int) []strin
 	if a == nil {
 		return nil
 	}
-	w := 60
+	maxW := dialogSizeWidth(a.Size)
+	w := maxW
 	if cols-4 < w {
 		w = cols - 4
 	}
@@ -1013,6 +1015,9 @@ func (s *session) renderDialogAlertLocked(a *DialogAlertState, cols int) []strin
 	var out []string
 	out = append(out, s.dialogRow("", inset, innerW))
 	out = append(out, s.dialogHeaderRow(a.Title, inset, innerW))
+	if a.Description != "" {
+		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+sanitizeSingleRow(a.Description)+ansiReset, inset, innerW))
+	}
 	out = append(out, s.dialogRow("", inset, innerW))
 	for _, rawLine := range strings.Split(a.Message, "\n") {
 		if strings.HasPrefix(rawLine, "• ") {

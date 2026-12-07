@@ -1,6 +1,10 @@
 # pig-opencode Parity Scoreboard
 
-Total: **69 / 90** identical
+UI Scenarios: **69 / 90** identical
+Stub-Provider Turn Scenarios: **0 / 13** identical
+Combined Total: **69 / 103** identical
+
+## UI & Dialog Scenarios
 
 | Scenario | Keys | Size | Diff Lines | Identical |
 |---|---|---|---|---|
@@ -80,9 +84,9 @@ Total: **69 / 90** identical
 | `dialog_themes_filter` | `/themes Enter n o r` | 122x40 | 0 | yes |
 | `dialog_settings_filt` | `/settings Enter s i d` | 122x40 | 6 | no |
 | `palette_filter_the` | `C-p t h e` | 122x40 | 7 | no |
-| `slash_open_dialog` | `/open Enter` | 122x40 | 24 | no |
+| `slash_open_dialog` | `/open Enter` | 122x40 | 22 | no |
 | `slash_open_esc` | `/open Enter Escape` | 122x40 | 0 | yes |
-| `slash_debug_dialog` | `/debug Enter` | 122x40 | 20 | no |
+| `slash_debug_dialog` | `/debug Enter` | 122x40 | 14 | no |
 | `slash_debug_esc` | `/debug Enter Escape` | 122x40 | 0 | yes |
 | `slash_clear_home` | `/clear Enter` | 122x40 | 0 | yes |
 | `slash_new_home` | `/new Enter` | 122x40 | 0 | yes |
@@ -94,3 +98,21 @@ Total: **69 / 90** identical
 | `palette_100x30_nav` | `C-p Down Down Down` | 100x30 | 10 | no |
 | `palette_80x24_esc` | `C-p Escape` | 80x24 | 0 | yes |
 | `themes_80x24_esc` | `/themes Enter Escape` | 80x24 | 0 | yes |
+
+## Stub-Provider Turn & Connected-Model Scenarios
+
+| Scenario | Description | Size | Diff Lines | Identical |
+|---|---|---|---|---|
+| `turn_rich_122x40` | rich turn (read+grep, edit, shell, todo, subagent, md) | 122x40 | 52 | no |
+| `turn_rich_100x30` | rich turn at 100x30 | 100x30 | 14 | no |
+| `turn_rich_80x24` | rich turn at 80x24 | 80x24 | 4 | no |
+| `turn_question_open_122x40` | question prompt open | 122x40 | 36 | no |
+| `turn_question_answered_122x40` | question prompt answered | 122x40 | 26 | no |
+| `turn_perm_open_122x40` | permission prompt open | 122x40 | 26 | no |
+| `turn_perm_moved_always_122x40` | permission prompt moved to Always allow | 122x40 | 38 | no |
+| `turn_fail_and_turn2_122x40` | failing shell command + second turn | 122x40 | 22 | no |
+| `turn_interrupt_122x40` | two-press Escape interrupt mid-stream | 122x40 | 28 | no |
+| `turn_long_output_122x40` | 120-line shell output | 122x40 | 20 | no |
+| `turn_multi_edit_122x40` | multi-file edit (notes.txt + extra.txt) | 122x40 | 26 | no |
+| `turn_queue_followup_122x40` | follow-up queued while streaming | 122x40 | 30 | no |
+| `models_connected_122x40` | /models with connected stub provider | 122x40 | 34 | no |

@@ -67,7 +67,9 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 	}
 	bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("%s tokens", formatTokens(toks))+ansiReset))
 	bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("%.0f%% used", pct)+ansiReset))
-	bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("$%.2f spent", cost)+ansiReset))
+	if cost >= 0.005 {
+		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+fmt.Sprintf("$%.2f spent", cost)+ansiReset))
+	}
 	bodyLines = append(bodyLines, row(""))
 
 	// Todo section (collapsible when > 2 items, hidden when empty per OpenCode sidebar/todo.tsx).
@@ -97,17 +99,14 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 		}
 		bodyLines = append(bodyLines, row(""))
 	}
-	// Modified Files
-	bodyLines = append(bodyLines, heading("Modified Files"))
-	if len(st.modified) == 0 {
-		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+"None"+ansiReset))
-	} else {
+	// Modified Files (hidden when empty, matching upstream sidebar/files.tsx).
+	if len(st.modified) > 0 {
+		bodyLines = append(bodyLines, heading("Modified Files"))
 		for _, mf := range st.modified {
 			bodyLines = append(bodyLines, row(fgHex(s.theme.Text)+bgHex(bg)+clipPlainToWidth(sanitizeSingleRow(mf), innerW)+ansiReset))
 		}
+		bodyLines = append(bodyLines, row(""))
 	}
-	bodyLines = append(bodyLines, row(""))
-
 	// MCP section (collapsible when > 2 servers, per-server status rows matching OpenCode sidebar/mcp.tsx).
 	mcpServers := parseMcpSidebarServers(st.mcp)
 	if len(mcpServers) > 2 {
@@ -138,9 +137,9 @@ func (s *session) renderSidebarEnhancedLocked(width, height int, st opencodeStat
 		bodyLines = append(bodyLines, heading("MCP"))
 		bodyLines = append(bodyLines, row(fgHex(s.theme.TextMuted)+bgHex(bg)+clipPlainToWidth(st.mcp, innerW)+ansiReset))
 	}
-	// Footer section (`sidebar.footer`: onboarding card if no provider & height >= 22, cwd:branch, version).
+	// Footer section (`sidebar.footer`: onboarding card if no model/provider & height >= 22, cwd:branch, version).
 	var footerLines []string
-	if hasFooter && footer.Provider == "" && !aux.onboardingDism && height >= 22 {
+	if hasFooter && footer.Provider == "" && strings.TrimSpace(footer.Model) == "" && !aux.onboardingDism && height >= 22 {
 		footerLines = append(footerLines,
 			row(fgHex(s.theme.Info)+bgHex(bg)+"⬖ "+ansiBold+fgHex(s.theme.Text)+"Getting started"+ansiReset),
 			row(fgHex(s.theme.TextMuted)+bgHex(bg)+"Connect provider "+fgHex(s.theme.Text)+"/connect"+ansiReset),

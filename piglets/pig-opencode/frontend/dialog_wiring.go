@@ -1138,10 +1138,10 @@ func (s *session) openDebugDialogLocked() {
 		term = "unknown"
 	}
 	lines := []string{
-		fmt.Sprintf("%-10s %s", "Version", "pig-opencode v0.2.0 (v2.4.4)"),
+		fmt.Sprintf("%-10s %s", "Version", appDisplayVersion),
 		fmt.Sprintf("%-10s %s", "Date", time.Now().UTC().Format(time.RFC3339)),
 		fmt.Sprintf("%-10s %s", "Terminal", term),
-		fmt.Sprintf("%-10s %s", "Session", sessName),
+		fmt.Sprintf("%-10s %s", "Session ID", sessName),
 		fmt.Sprintf("%-10s %s", "Model", model),
 	}
 	dm.Push(&DialogEntry{
@@ -1149,9 +1149,11 @@ func (s *session) openDebugDialogLocked() {
 		Kind: DialogKindAlert,
 		Size: DialogSizeLarge,
 		Alert: &DialogAlertState{
-			Title:   "Debug",
-			Message: strings.Join(lines, "\n"),
-			OKLabel: "ok",
+			Title:       "Debug",
+			Description: "Share this when reporting an issue",
+			Message:     strings.Join(lines, "\n"),
+			OKLabel:     "copy c",
+			Size:        DialogSizeLarge,
 		},
 	})
 }
@@ -1607,7 +1609,7 @@ func (s *session) openOpenDialogLocked() {
 		opts = append(opts, DialogSelectOption{
 			Value:    "session:" + sess.ID,
 			Title:    title,
-			Category: "Recent sessions",
+			Category: "Sessions",
 			Footer:   sess.Project,
 			OnSelect: func(_ *dialogManager) DialogActionResult {
 				return DialogActionResult{Handled: true, Close: true, SendCmd: "/resume " + idCopy}

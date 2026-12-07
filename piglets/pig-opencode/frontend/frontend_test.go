@@ -490,7 +490,7 @@ func TestLeaderChordSidebarToggleAndShellMode(t *testing.T) {
 	if !strings.Contains(plain, "┃  Shell") || !strings.Contains(plain, "esc exit shell mode") {
 		t.Fatalf("expected Shell indicator and exit shell mode hint when editor starts with !, got:\n%s", plain)
 	}
-	if !strings.Contains(plain, "Modified Files") {
+	if !strings.Contains(plain, "Context") {
 		t.Fatalf("expected sidebar visible initially on wide terminal")
 	}
 
