@@ -851,10 +851,12 @@ func globalConfigDir() string {
 }
 
 // LoadOpenCodeConfig loads OpenCode configuration and discovers agents, commands,
-// skills, and instruction files strictly read-only. Project-scoped files are only
-// loaded when cwd is trusted under PiG's project trust store (IsProjectTrustedForDir).
+// skills, and instruction files strictly read-only. Without an explicit host trust
+// decision it fails closed (project-scoped files are NOT loaded); callers that have
+// verified sdk.ProjectTrustStateTrusted via ctx.ProjectTrustState() use
+// LoadOpenCodeConfigWithTrust(cwd, true).
 func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
-	return LoadOpenCodeConfigWithTrust(cwd, IsProjectTrustedForDir(cwd, pigAgentDir()))
+	return LoadOpenCodeConfigWithTrust(cwd, false)
 }
 
 // LoadOpenCodeConfigWithTrust loads OpenCode configuration with an explicit

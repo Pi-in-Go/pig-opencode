@@ -197,8 +197,8 @@ func (h *fakePiGHost) pumpUntilResponse(reqID string) map[string]any {
 					h.provs[name] = cfg
 				}
 				result = map[string]any{"ok": true}
-			case "isProjectTrusted":
-				result = map[string]any{"trusted": true}
+			case "projectTrustState":
+				result = map[string]any{"state": "trusted"}
 			case "getRegisteredProviderIDs", "listProviders":
 				result = []string{}
 			case "notify", "ui.notify":
@@ -404,10 +404,8 @@ func setDropInTestEnv(t *testing.T, home, xdgConfig, xdgData string) {
 func TestDropInDefaultOnBridgesToPiG(t *testing.T) {
 	home, xdgConfig, xdgData, project := setupOpenCodeDropInFixture(t)
 	setDropInTestEnv(t, home, xdgConfig, xdgData)
-	trustTempProject(t, project)
-
 	// 1. Verify config discovery directly.
-	cfg := LoadOpenCodeConfig(project)
+	cfg := LoadOpenCodeConfigWithTrust(project, true)
 	if cfg.Model != "anthropic/claude-sonnet-4-5" {
 		t.Fatalf("expected global model, got %q", cfg.Model)
 	}
@@ -488,7 +486,7 @@ func TestDisableProjectConfigKeepsGlobal(t *testing.T) {
 	setDropInTestEnv(t, home, xdgConfig, xdgData)
 	t.Setenv("OPENCODE_DISABLE_PROJECT_CONFIG", "1")
 
-	cfg := LoadOpenCodeConfig(project)
+	cfg := LoadOpenCodeConfigWithTrust(project, true)
 	// Global config stays active.
 	if cfg.Model != "anthropic/claude-sonnet-4-5" {
 		t.Fatalf("expected global model to remain loaded, got %q", cfg.Model)
@@ -542,7 +540,7 @@ func TestPurePiGOptOutSuppressesAllNativeDropInDiscovery(t *testing.T) {
 			setDropInTestEnv(t, home, xdgConfig, xdgData)
 			t.Setenv(tc.envKey, tc.envVal)
 
-			cfg := LoadOpenCodeConfig(project)
+			cfg := LoadOpenCodeConfigWithTrust(project, true)
 			if len(cfg.LoadedFiles) != 0 {
 				t.Fatalf("expected no native config files loaded, got %v", cfg.LoadedFiles)
 			}
@@ -663,7 +661,7 @@ func TestHarnessDiscoverySettingsPrecedenceAndKeyPreservation(t *testing.T) {
 	if disabled, src := isHarnessDropInDisabledFor(project, agentDir); !disabled || src != globalSettings {
 		t.Fatalf("expected global disabled from %s, got disabled=%v src=%q", globalSettings, disabled, src)
 	}
-	if cfg := LoadOpenCodeConfig(project); len(cfg.LoadedFiles) != 0 {
+	if cfg := LoadOpenCodeConfigWithTrust(project, true); len(cfg.LoadedFiles) != 0 {
 		t.Fatalf("expected LoadOpenCodeConfig to skip discovery when global harnessDiscovery=false, got %v", cfg.LoadedFiles)
 	}
 
@@ -685,7 +683,7 @@ func TestHarnessDiscoverySettingsPrecedenceAndKeyPreservation(t *testing.T) {
 	if disabled, src := isHarnessDropInDisabledFor(project, agentDir); disabled || src != projectSettings {
 		t.Fatalf("expected project enabled from %s, got disabled=%v src=%q", projectSettings, disabled, src)
 	}
-	if cfg := LoadOpenCodeConfig(project); len(cfg.LoadedFiles) == 0 {
+	if cfg := LoadOpenCodeConfigWithTrust(project, true); len(cfg.LoadedFiles) == 0 {
 		t.Fatalf("expected LoadOpenCodeConfig to discover files when project overrides global to true")
 	}
 

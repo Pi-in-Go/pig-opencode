@@ -102,25 +102,24 @@ func TestConfigThemeReadsTuiAndCliJSONAndIgnoresLegacyOpencodeJSON(t *testing.T)
 	t.Setenv("OPENCODE_CONFIG", "")
 	t.Setenv("OPENCODE_CONFIG_CONTENT", "")
 	t.Setenv("OPENCODE_DISABLE_PROJECT_CONFIG", "")
-	trustTempProject(t, project)
 
 	// Legacy opencode.json theme must be ignored (defaults to "opencode").
 	_ = os.WriteFile(filepath.Join(project, "opencode.json"), []byte(`{"theme":"nord"}`), 0o644)
-	cfg := LoadOpenCodeConfig(project)
+	cfg := LoadOpenCodeConfigWithTrust(project, true)
 	if cfg.Theme != "opencode" {
 		t.Fatalf("expected legacy opencode.json theme to be ignored, got %q", cfg.Theme)
 	}
 
 	// tui.json theme.name is honored.
 	_ = os.WriteFile(filepath.Join(xdg, "opencode", "tui.json"), []byte(`{"theme":{"name":"dracula"}}`), 0o644)
-	cfg = LoadOpenCodeConfig(project)
+	cfg = LoadOpenCodeConfigWithTrust(project, true)
 	if cfg.Theme != "dracula" {
 		t.Fatalf("expected tui.json theme.name dracula, got %q", cfg.Theme)
 	}
 
 	// cli.json overrides tui.json.
 	_ = os.WriteFile(filepath.Join(xdg, "opencode", "cli.json"), []byte(`{"theme":{"name":"nord","mode":"dark"}}`), 0o644)
-	cfg = LoadOpenCodeConfig(project)
+	cfg = LoadOpenCodeConfigWithTrust(project, true)
 	if cfg.Theme != "nord" {
 		t.Fatalf("expected cli.json theme.name nord, got %q", cfg.Theme)
 	}

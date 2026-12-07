@@ -160,8 +160,8 @@ func TestProviderHooksVerbosityAndOverlays(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(tmp, "opencode.json"), []byte(cfgJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	trustTempProject(t, tmp)
 	st := newRuntimeState(tmp)
+	st.reloadForCwdWithTrust(tmp, true)
 	ctx := newTestSDKContext(t, "")
 
 	// Test before_provider_request with GPT-6 model: verbosity default + provider/model/variant/agent overlays.
@@ -272,8 +272,8 @@ func TestHomeMemoryAndMCPCodeModePromptWiring(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(tmp, "opencode.json"), []byte(cfgJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	trustTempProject(t, tmp)
 	st := newRuntimeState(tmp)
+	st.reloadForCwdWithTrust(tmp, true)
 	cfg := st.getConfig()
 
 	// 1. ReferenceRepoCloneURL wired into BuildSystemPromptWithModel.

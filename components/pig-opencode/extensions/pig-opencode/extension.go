@@ -112,13 +112,15 @@ func Extension() *sdk.Extension {
 
 	ext.OnSessionStart(func(ctx sdk.Context, _ map[string]any) (any, error) {
 		cwd := ctx.Cwd()
-		trusted := isProjectTrustedWithCtx(ctx, cwd)
+		trustState, trusted := projectTrustState(ctx)
 		state.reloadForCwdWithTrust(cwd, trusted)
 		state.applyStartupFlags(ctx)
 		cfg := state.getConfig()
 		if !trusted && !envTruthy("OPENCODE_DISABLE_PROJECT_CONFIG") {
-			if ignored := DetectUntrustedProjectResources(cwd); len(ignored) > 0 {
-				safeNotify(ctx, fmt.Sprintf("Ignored untrusted project config (%s). Run /trust and restart to load it.", strings.Join(ignored, ", ")), "warning")
+			if trustState == sdk.ProjectTrustStateRefused || !ctx.HasUI() {
+				if ignored := DetectUntrustedProjectResources(cwd); len(ignored) > 0 {
+					safeNotify(ctx, fmt.Sprintf("Project config (%s) was not loaded because this project is not trusted. Run /trust to enable it.", strings.Join(ignored, ", ")), "warning")
+				}
 			}
 		}
 		state.mu.Lock()
@@ -414,8 +416,8 @@ func safeModelQualified(ctx sdk.Context) string {
 	return ctx.ModelQualified()
 }
 
-func (s *runtimeState) reloadForCwd(cwd string) {
-	s.reloadForCwdWithTrust(cwd, IsProjectTrustedForDir(cwd, pigAgentDir()))
+func (s *runtimeState) reloadForCwd(ctx sdk.Context, cwd string) {
+	s.reloadForCwdWithTrust(cwd, isProjectTrusted(ctx))
 }
 
 func (s *runtimeState) reloadForCwdWithTrust(cwd string, projectTrusted bool) {
@@ -1555,7 +1557,7 @@ func (s *runtimeState) setCwd(ctx sdk.Context, rawDir string) (string, error) {
 		return "", fmt.Errorf("%q is not a directory", abs)
 	}
 	prevCwd := s.effectiveCwd(ctx)
-	s.reloadForCwd(abs)
+	s.reloadForCwd(ctx, abs)
 	s.publishStatus(ctx)
 	if prevCwd != "" && prevCwd != abs {
 		s.publishSwitch(ctx, "location", prevCwd, abs)

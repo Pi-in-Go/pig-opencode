@@ -223,7 +223,7 @@ func (s *runtimeState) cmdPair(ctx sdk.Context, _ string) error {
 // MCP servers, providers, and active tools (and invokes ctx.Reload() when available).
 func (s *runtimeState) cmdRestart(ctx sdk.Context, _ string) error {
 	cwd := s.effectiveCwd(ctx)
-	s.reloadForCwd(cwd)
+	s.reloadForCwd(ctx, cwd)
 	cfg := s.getConfig()
 	s.registerConfiguredMCPServers(ctx, cfg)
 	s.registerConfiguredProviders(ctx, cfg)
@@ -273,7 +273,7 @@ func (s *runtimeState) cmdShell(ctx sdk.Context, args string) error {
 		safeNotify(ctx, fmt.Sprintf("Failed to update global shell config: %v", err), "warning")
 		return nil
 	}
-	s.reloadForCwd(s.effectiveCwd(ctx))
+	s.reloadForCwd(ctx, s.effectiveCwd(ctx))
 	s.publishStatus(ctx)
 	if next == nil {
 		safeNotify(ctx, "Reset global shell configuration to default.", "info")

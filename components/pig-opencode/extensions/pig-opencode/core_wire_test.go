@@ -60,6 +60,12 @@ type wireCall struct {
 
 type wireCallResult struct {
 	Result json.RawMessage `json:"result,omitempty"`
+	Error  *wireErrorObj   `json:"error,omitempty"`
+}
+
+type wireErrorObj struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 type wireShutdown struct {
@@ -219,7 +225,6 @@ func TestAgentStepsAppendsMaxStepsPromptInContext(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(tmp, "opencode.json"), []byte(cfgJSON), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	trustTempProject(t, tmp)
 
 	h := startExtensionTestHost(t, tmp)
 	var seenMaxTurnsCalls int
@@ -232,8 +237,8 @@ func TestAgentStepsAppendsMaxStepsPromptInContext(t *testing.T) {
 			if msg, ok := args["message"].(string); ok {
 				notifications = append(notifications, msg)
 			}
-		case "isProjectTrusted":
-			return json.RawMessage(`{"trusted":true}`)
+		case "projectTrustState":
+			return json.RawMessage(`{"state":"trusted"}`)
 		case "hasPendingMessages":
 			return json.RawMessage(`{"pending":false}`)
 		case "getSteeringMessages", "getFollowUpMessages":

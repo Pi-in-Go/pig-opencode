@@ -95,8 +95,7 @@ func TestStripJSONCAndConfigLoading(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	trustTempProject(t, project)
-	cfg := LoadOpenCodeConfig(project)
+	cfg := LoadOpenCodeConfigWithTrust(project, true)
 	if cfg.Model != "anthropic/claude-sonnet-4-5" {
 		t.Fatalf("expected global model, got %q", cfg.Model)
 	}
@@ -139,8 +138,7 @@ func TestMalformedConfigNonFatal(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "empty-xdg"))
 	t.Setenv("OPENCODE_CONFIG_CONTENT", "{also bad")
 
-	trustTempProject(t, tmp)
-	cfg := LoadOpenCodeConfig(tmp)
+	cfg := LoadOpenCodeConfigWithTrust(tmp, true)
 	if len(cfg.Warnings) < 2 {
 		t.Fatalf("expected at least 2 warnings for malformed configs, got %v", cfg.Warnings)
 	}
@@ -626,8 +624,7 @@ func TestV243ConfigFieldsPromptFormatterWebsearchSnapshots(t *testing.T) {
 	t.Setenv("OPENCODE_PERMISSION", "")
 	t.Setenv("OPENCODE_DISABLE_PROJECT_CONFIG", "")
 
-	trustTempProject(t, tmp)
-	cfg := LoadOpenCodeConfig(tmp)
+	cfg := LoadOpenCodeConfigWithTrust(tmp, true)
 	if len(cfg.Warnings) != 0 {
 		t.Fatalf("expected 0 config warnings, got %v", cfg.Warnings)
 	}
@@ -666,6 +663,7 @@ func TestV243ConfigFieldsPromptFormatterWebsearchSnapshots(t *testing.T) {
 
 	// Snapshots=false skips snapshot capture; formatter runs post-write.
 	st := newRuntimeState(tmp)
+	st.reloadForCwdWithTrust(tmp, true)
 	notePath := filepath.Join(tmp, "note.txt")
 	if _, err := st.handleWrite(testCtx, map[string]any{"path": notePath, "content": "hello\n"}); err != nil {
 		t.Fatalf("write failed: %v", err)
@@ -728,9 +726,8 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 	}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	trustTempProject(t, tmp)
-
 	st := newRuntimeState(tmp)
+	st.reloadForCwdWithTrust(tmp, true)
 
 	// Test slash commands execute cleanly in hostless context.
 	if err := st.cmdSpeed(testCtx, "fast"); err != nil {
@@ -792,6 +789,7 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 	if _, err := st.setCwd(testCtx, tmp); err != nil {
 		t.Fatalf("setCwd back failed: %v", err)
 	}
+	st.reloadForCwdWithTrust(tmp, true)
 
 	// Verify direct Go-backed Code Mode handlers.
 	modelsRes, err := st.dispatchCodeModeCall(testCtx, "opencode.models", map[string]any{

@@ -111,7 +111,7 @@ func safeSessionName(ctx sdk.Context) string {
 
 func (s *runtimeState) cmdReload(ctx sdk.Context, _ string) error {
 	cwd := s.effectiveCwd(ctx)
-	s.reloadForCwd(cwd)
+	s.reloadForCwd(ctx, cwd)
 	cfg := s.getConfig()
 	s.registerConfiguredMCPServers(ctx, cfg)
 	s.registerConfiguredProviders(ctx, cfg)

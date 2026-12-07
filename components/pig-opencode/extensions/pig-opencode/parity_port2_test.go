@@ -162,8 +162,7 @@ func TestConfigV2ModelsAgentsCompactionLSPMCPProviders(t *testing.T) {
 	t.Setenv("OPENCODE_FLAGS", "-sqlite_fts,media_blob")
 	t.Setenv("OPENCODE_REPO_CLONE_GITHUB_BASE_URL", "https://git.internal.example")
 
-	trustTempProject(t, dir)
-	cfg := LoadOpenCodeConfig(subDir)
+	cfg := LoadOpenCodeConfigWithTrust(subDir, true)
 	if cfg.Model != "anthropic/claude-sonnet-4-6#high" || cfg.ModelSel.ProviderID != "anthropic" || cfg.ModelSel.Model != "claude-sonnet-4-6" || cfg.ModelSel.Variant != "high" {
 		t.Fatalf("unexpected model selection: %q %+v", cfg.Model, cfg.ModelSel)
 	}
