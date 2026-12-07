@@ -467,11 +467,14 @@ func (s *runtimeState) handleRead(ctx sdk.Context, params map[string]any) (any, 
 	}
 	cwd := s.effectiveCwd(ctx)
 	absPath := resolveToolPath(cwd, rawPath)
-
+	if extRes, isExt := CheckExternalDirectory(cwd, absPath, false); isExt {
+		if err := s.checkPermission(ctx, "external_directory", extRes); err != nil {
+			return nil, sdk.NewToolError(err.Error())
+		}
+	}
 	if err := s.checkPermission(ctx, "read", absPath); err != nil {
 		return nil, sdk.NewToolError(err.Error())
 	}
-
 	info, err := os.Stat(absPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -684,10 +687,14 @@ func (s *runtimeState) handleWrite(ctx sdk.Context, params map[string]any) (any,
 	if r, err := filepath.Rel(cwd, absPath); err == nil && !strings.HasPrefix(r, "..") {
 		relPath = r
 	}
+	if extRes, isExt := CheckExternalDirectory(cwd, absPath, false); isExt {
+		if err := s.checkPermission(ctx, "external_directory", extRes); err != nil {
+			return nil, sdk.NewToolError(err.Error())
+		}
+	}
 	if err := s.checkPermission(ctx, "edit", relPath); err != nil {
 		return nil, sdk.NewToolError(err.Error())
 	}
-
 	oldContent := ""
 	if existing, err := os.ReadFile(absPath); err == nil {
 		oldContent = string(existing)
@@ -735,11 +742,21 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 	} else {
 		workdir = cwd
 	}
-
+	if extRes, isExt := CheckExternalDirectory(cwd, workdir, true); isExt {
+		if err := s.checkPermission(ctx, "external_directory", extRes); err != nil {
+			return nil, sdk.NewToolError(err.Error())
+		}
+	}
+	for _, dir := range ScanShellCommand(command).Directories {
+		if extRes, isExt := CheckExternalDirectory(workdir, dir, true); isExt {
+			if err := s.checkPermission(ctx, "external_directory", extRes); err != nil {
+				return nil, sdk.NewToolError(err.Error())
+			}
+		}
+	}
 	if err := s.checkPermission(ctx, "shell", command); err != nil {
 		return nil, sdk.NewToolError(err.Error())
 	}
-
 	timeoutMs := paramInt(params, "timeout", defaultShellTimeoutMs)
 	if timeoutMs <= 0 {
 		timeoutMs = defaultShellTimeoutMs

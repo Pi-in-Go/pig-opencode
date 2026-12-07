@@ -79,9 +79,12 @@ func isActivityGroupNode(n fe.Node) bool {
 	case fe.Thinking:
 		return true
 	case fe.ToolCard:
-		if node.Expanded || node.Status == fe.ToolError {
+		if node.Expanded {
 			return false
 		}
+		// Upstream routes/session/grouping/session.ts collapses completed/errored tools
+		// in low verbosity into the ActivityGroup summary (`+ 1 command`), keeping only
+		// explicitly expanded cards outside.
 		return true
 	default:
 		return false

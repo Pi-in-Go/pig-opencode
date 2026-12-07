@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
 UI Scenarios: **99 / 121** identical
-Stub-Provider Turn Scenarios: **19 / 44** identical
-Combined Total: **118 / 165** identical
+Stub-Provider Turn Scenarios: **21 / 44** identical
+Combined Total: **120 / 165** identical
 
 ## UI & Dialog Scenarios
 
@@ -172,9 +172,9 @@ Combined Total: **118 / 165** identical
 | `be_cfg_custom_skill_122x40` | backend cfg.disc workspace skill in /skills | 122x40 | 0 | yes |
 | `be_cfg_theme_nord_122x40` | backend config theme=nord selected in /themes | 122x40 | 14 | no |
 | `be_cfg_env_sub_122x40` | backend cfg.disc:var-env {env:USER} substitution | 122x40 | 1 | no |
-| `be_perm_deny_shell_122x40` | backend perm.match shell=deny blocks tool call | 122x40 | 14 | no |
-| `be_session_rename_122x40` | backend session /rename <title> updates title | 122x40 | 10 | no |
+| `be_perm_deny_shell_122x40` | backend perm.match shell=deny blocks tool call | 122x40 | 0 | yes |
+| `be_session_rename_122x40` | backend session /rename <title> updates title | 122x40 | 2 | no |
 | `be_session_timeline_122x40` | backend tui-routes:dialog:timeline Ctrl+X g | 122x40 | 0 | yes |
-| `be_session_export_dialog_122x40` | backend tui.ui:dialog-export-options /export | 122x40 | 54 | no |
+| `be_session_export_dialog_122x40` | backend tui.ui:dialog-export-options /export | 122x40 | 0 | yes |
 | `be_session_undo_122x40` | backend session /undo reverts turn | 122x40 | 51 | no |
 | `be_session_new_clear_122x40` | backend session /new returns to home | 122x40 | 2 | no |

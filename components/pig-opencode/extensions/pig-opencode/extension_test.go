@@ -239,10 +239,9 @@ func TestReadToolFileDirOffsetAndAgentsMD(t *testing.T) {
 }
 
 func TestEditWriteBashGlobGrepTodoSkillWebFetch(t *testing.T) {
-	testCtx := newTestSDKContext(t, "")
 	tmp := t.TempDir()
+	testCtx := newTestSDKContext(t, tmp)
 	st := newRuntimeState(tmp)
-
 	// 1. write
 	target := filepath.Join(tmp, "src", "app.ts")
 	wRes, err := st.handleWrite(testCtx, map[string]any{

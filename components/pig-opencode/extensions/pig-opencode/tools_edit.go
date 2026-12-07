@@ -34,11 +34,14 @@ func (s *runtimeState) handleEdit(ctx sdk.Context, params map[string]any) (any, 
 	if r, err := filepath.Rel(cwd, absPath); err == nil && !strings.HasPrefix(r, "..") {
 		relPath = r
 	}
-
+	if extRes, isExt := CheckExternalDirectory(cwd, absPath, false); isExt {
+		if err := s.checkPermission(ctx, "external_directory", extRes); err != nil {
+			return nil, sdk.NewToolError(err.Error())
+		}
+	}
 	if err := s.checkPermission(ctx, "edit", relPath); err != nil {
 		return nil, sdk.NewToolError(err.Error())
 	}
-
 	rawBytes, err := os.ReadFile(absPath)
 	if err != nil {
 		return nil, sdk.NewToolError(fmt.Sprintf("failed to read %s: %v", absPath, err))

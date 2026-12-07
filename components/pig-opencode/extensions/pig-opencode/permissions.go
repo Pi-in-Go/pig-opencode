@@ -765,8 +765,34 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 			return fmt.Errorf("permission denied: execute requires shell and edit permissions (agent: %s)", agentName)
 		}
 	}
+	if normPerm == "shell" {
+		scan := ScanShellCommand(pattern)
+		if scan.Opaque {
+			if pe.ReachableEffects("shell")[ActionDeny] {
+				return fmt.Errorf("permission denied: unverifiable shell command %q (%s)", truncateSingleLine(pattern, 80), scan.Reason)
+			}
+		} else if len(scan.Commands) > 0 {
+			// Evaluate each scanned subcommand under the deny > ask > allow lattice
+			// (matching OpenCode packages/core/src/shell/permissions.ts:16-60).
+			eff := pe.EvaluateAll("shell", scan.Commands)
+			if eff == ActionDeny {
+				return fmt.Errorf("permission denied: %s on %q (agent: %s)", permission, truncateSingleLine(pattern, 80), agentName)
+			}
+			if eff == ActionAllow {
+				return nil
+			}
+			// eff == ActionAsk falls through to the interactive prompt below.
+		}
+	}
 
 	action, reason := pe.EvaluateWithReason(normPerm, pattern)
+	if normPerm == "shell" {
+		// For compound shell commands, EvaluateAll above already checked every subcommand;
+		// if it didn't return Allow or Deny, the combined lattice verdict is Ask.
+		if scan := ScanShellCommand(pattern); !scan.Opaque && len(scan.Commands) > 1 {
+			action = pe.EvaluateAll("shell", scan.Commands)
+		}
+	}
 	switch action {
 	case ActionAllow:
 		return nil

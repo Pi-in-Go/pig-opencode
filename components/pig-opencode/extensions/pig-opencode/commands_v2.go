@@ -309,7 +309,7 @@ func (s *runtimeState) cmdRename(ctx sdk.Context, args string) error {
 		safeNotify(ctx, fmt.Sprintf("Failed to rename session: %v", err), "warning")
 		return nil
 	}
-	safeNotify(ctx, fmt.Sprintf("Session renamed to %q", title), "info")
+	// Upstream routes/session/index.tsx:1178-1186 updates session title silently on success.
 	return nil
 }
 
