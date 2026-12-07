@@ -91,6 +91,21 @@ func (s *session) maybeInterceptSlashCommandLocked(rawText string) (handled bool
 	case "/stash":
 		s.handleStashCommandLocked(arg)
 		return true, ""
+	case "/settings":
+		if arg == "" {
+			s.openSettingsDialogLocked()
+			return true, ""
+		}
+	case "/skills":
+		if arg == "" {
+			s.openSkillsDialogLocked()
+			return true, ""
+		}
+	case "/open", "/projects", "/project":
+		if arg == "" {
+			s.openOpenDialogLocked()
+			return true, ""
+		}
 	}
 	return false, ""
 }
@@ -624,6 +639,10 @@ func (s *session) discoverMCPServersLocked() []MCPServerItem {
 			}
 		}
 	}
+	// 3. Apply live failed MCP server errors captured from host startup attention toasts.
+	for name, errMsg := range s.mcpFailed {
+		byName[name] = MCPServerItem{Name: name, Status: "failed", Error: errMsg}
+	}
 	names := make([]string, 0, len(byName))
 	for n := range byName {
 		names = append(names, n)
@@ -1086,7 +1105,7 @@ func (s *session) openAgentDialogLocked() {
 		{
 			Value:       "build",
 			Title:       "build",
-			Description: "Default agent with full tool access",
+			Description: "The default agent. Executes tools based on configured permissions.",
 			OnSelect: func(_ *dialogManager) DialogActionResult {
 				return DialogActionResult{Handled: true, Close: true, SendCmd: "/build"}
 			},
@@ -1094,7 +1113,7 @@ func (s *session) openAgentDialogLocked() {
 		{
 			Value:       "plan",
 			Title:       "plan",
-			Description: "Read-only planning and analysis agent",
+			Description: "Read-only agent for exploring the codebase and planning work before implementation.",
 			OnSelect: func(_ *dialogManager) DialogActionResult {
 				return DialogActionResult{Handled: true, Close: true, SendCmd: "/plan"}
 			},
@@ -1160,34 +1179,50 @@ func (s *session) openDebugDialogLocked() {
 func (s *session) openStatusDialogLocked() {
 	dm := s.ensureDialogsLocked()
 	servers := s.discoverMCPServersLocked()
+	noun := "servers"
+	if len(servers) == 1 {
+		noun = "server"
+	}
 	opts := make([]DialogSelectOption, 0, len(servers))
 	for _, srv := range servers {
 		color := s.theme.TextMuted
+		desc := srv.Status
 		switch srv.Status {
 		case "connected":
 			color = s.theme.Success
+			desc = "Connected"
 		case "failed":
 			color = s.theme.Error
+			if srv.Error != "" {
+				desc = srv.Error
+			} else {
+				desc = "Failed"
+			}
 		case "needs_auth":
 			color = s.theme.Warning
+			if srv.Error != "" {
+				desc = "Needs authentication: " + srv.Error
+			} else {
+				desc = "Needs authentication"
+			}
+		case "disabled":
+			desc = "Disabled in configuration"
 		}
 		opts = append(opts, DialogSelectOption{
 			Value:       srv.Name,
 			Title:       srv.Name,
-			Gutter:      "●",
+			Description: desc,
+			Gutter:      "•",
 			GutterColor: color,
-			Footer:      srv.Status,
-			FooterColor: color,
-			Detail:      srv.Error,
 		})
 	}
 	dm.PushSelect(DialogSelectConfig{
 		ID:           "dialog-status",
 		Title:        "Status",
-		Description:  fmt.Sprintf("%d MCP Servers", len(servers)),
+		Description:  fmt.Sprintf("%d MCP %s", len(servers), noun),
 		Size:         DialogSizeMedium,
 		RenderFilter: new(false),
-		EmptyMessage: "No MCP servers configured",
+		EmptyMessage: "No MCP servers",
 		Options:      opts,
 	})
 }
@@ -1319,16 +1354,17 @@ func (s *session) openPluginsDialogLocked() {
 	opts := make([]DialogSelectOption, 0, len(st.pluginsFailedPaths)+1)
 	for _, p := range st.pluginsFailedPaths {
 		pCopy := p
+		dispPath := abbreviateHomePath(pCopy)
 		opts = append(opts, DialogSelectOption{
 			Value:       pCopy,
-			Title:       pCopy,
-			Gutter:      "●",
+			Title:       dispPath,
+			Category:    "Server",
+			Gutter:      "x",
 			GutterColor: s.theme.Error,
 			Footer:      "failed, local",
 			FooterColor: s.theme.Error,
-			Detail:      "Script plugin requires JS/TS runtime; not loadable in Go piglet",
 			OnSelect: func(_ *dialogManager) DialogActionResult {
-				s.showAlertDialogLocked("Server plugin error", "Source: "+pCopy+"\nStatus: failed\nRuntime: server\nError: Script plugin requires JS/TS runtime; not loadable in Go piglet")
+				s.showAlertDialogLocked("Server plugin error", "Source: "+dispPath+"\nStatus: failed\nRuntime: server\nError: Script plugin requires JS/TS runtime; not loadable in Go piglet")
 				return DialogActionResult{Handled: true}
 			},
 		})
@@ -1336,6 +1372,7 @@ func (s *session) openPluginsDialogLocked() {
 	dm.PushSelect(DialogSelectConfig{
 		ID:           "dialog-plugins",
 		Title:        "Plugins",
+		Placeholder:  "Search",
 		Size:         DialogSizeLarge,
 		EmptyMessage: "No user plugins installed",
 		Options:      opts,
@@ -1343,5 +1380,338 @@ func (s *session) openPluginsDialogLocked() {
 			{Title: "view error", Label: "enter", Group: "primary"},
 			{Title: "show internal", Label: "ctrl+a", Group: "secondary"},
 		},
+	})
+}
+
+// captureMCPAttentionToastLocked parses PiG's startup "MCP servers need attention:" toast
+// into s.mcpFailed so home footer, DialogStatus, and DialogMcp reflect real failed servers
+// and emit an upstream-style floating MCP error toast.
+func (s *session) captureMCPAttentionToastLocked(toast fe.Toast) {
+	text := strings.TrimSpace(toast.Text)
+	if text == "" && len(toast.Lines) > 0 {
+		text = strings.TrimSpace(stripANSI(strings.Join(toast.Lines, "\n")))
+	}
+	if !strings.HasPrefix(text, "MCP servers need attention:") {
+		return
+	}
+	if s.mcpFailed == nil {
+		s.mcpFailed = make(map[string]string)
+	}
+	for _, rawLine := range strings.Split(text, "\n")[1:] {
+		line := strings.TrimSpace(rawLine)
+		if line == "" || strings.HasPrefix(line, "Run /mcp") {
+			continue
+		}
+		colon := strings.IndexByte(line, ':')
+		if colon <= 0 {
+			continue
+		}
+		name := strings.TrimSpace(line[:colon])
+		rest := strings.TrimSpace(line[colon+1:])
+		rest = strings.TrimPrefix(rest, "failed:")
+		rest = strings.TrimSpace(rest)
+		if name == "" {
+			continue
+		}
+		s.mcpFailed[name] = rest
+		s.ensureDialogsLocked().PushToast(ToastItem{
+			Title:       "MCP server failed: " + name,
+			Message:     "Run /mcps to view details.",
+			Variant:     ToastError,
+			Duration:    5 * time.Second,
+			ActionLabel: "Open MCP servers",
+			ActionCmd:   "/mcps",
+		})
+		s.scheduleToastTimerLocked()
+	}
+}
+
+// scheduleToastTimerLocked arms a one-shot timer for the current toast's expiry so
+// the screen repaints automatically once the toast auto-dismisses (upstream toast.tsx:150).
+func (s *session) scheduleToastTimerLocked() {
+	if s.toastTimer != nil {
+		s.toastTimer.Stop()
+		s.toastTimer = nil
+	}
+	if s.dialogs == nil || s.closed {
+		return
+	}
+	item, _ := s.dialogs.toasts.Current(time.Now())
+	if item == nil || item.Hovered || item.ExpiresAt.IsZero() {
+		return
+	}
+	delay := time.Until(item.ExpiresAt)
+	if delay < 20*time.Millisecond {
+		delay = 20 * time.Millisecond
+	}
+	s.toastTimer = time.AfterFunc(delay, func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.closed || s.suspended {
+			return
+		}
+		if s.dialogs != nil {
+			s.dialogs.toasts.Prune(time.Now())
+		}
+		_ = s.paintLocked()
+		s.scheduleToastTimerLocked()
+	})
+}
+
+// openSettingsDialogLocked opens upstream DialogConfig ("Search settings") matching
+// packages/tui/src/component/dialog-config.tsx.
+func (s *session) openSettingsDialogLocked() {
+	dm := s.ensureDialogsLocked()
+	modeLabel := "system"
+	if s.theme.Mode == ThemeModeLight {
+		modeLabel = "light"
+	}
+	sidebarLabel := "auto"
+	if s.sidebarHidden {
+		sidebarLabel = "hide"
+	}
+	scrollbarLabel := "off"
+	if s.showScrollbar {
+		scrollbarLabel = "on"
+	}
+	verbLabel := "low"
+	if s.verbosity != "" {
+		verbLabel = string(s.verbosity)
+	}
+	diffLabel := "auto"
+	if s.diffViewMode != "" {
+		diffLabel = s.diffViewMode
+	}
+	themeName := s.theme.Name
+	if themeName == "" {
+		themeName = "opencode"
+	}
+	opts := []DialogSelectOption{
+		{Value: "theme.name", Title: "Theme", Category: "Appearance", Footer: themeName + " ↵", Detail: "Color theme used across the interface", OnSelect: func(dm *dialogManager) DialogActionResult {
+			s.OpenThemeListDialog(dm, nil)
+			return DialogActionResult{Handled: true}
+		}},
+		{Value: "theme.mode", Title: "Color mode", Category: "Appearance", Footer: modeLabel, Detail: "Dark or light variant, or follow the system"},
+		{Value: "animations", Title: "Animations", Category: "Appearance", Footer: "off", Detail: "Whether spinners and transitions animate"},
+		{Value: "session.sidebar", Title: "Sidebar", Category: "Session", Footer: sidebarLabel, Detail: "Whether the sidebar shows when there is room", OnSelect: func(_ *dialogManager) DialogActionResult {
+			s.sidebarHidden = !s.sidebarHidden
+			return DialogActionResult{Handled: true, Close: true}
+		}},
+		{Value: "session.scrollbar", Title: "Scrollbar", Category: "Session", Footer: scrollbarLabel, Detail: "Whether a scrollbar is shown next to the chat", OnSelect: func(_ *dialogManager) DialogActionResult {
+			s.showScrollbar = !s.showScrollbar
+			return DialogActionResult{Handled: true, Close: true}
+		}},
+		{Value: "session.submit_scroll", Title: "Scroll on send", Category: "Session", Footer: "jump to latest", Detail: "Whether sending a prompt jumps to the latest message"},
+		{Value: "session.thinking", Title: "Thinking", Category: "Session", Footer: "hide", Detail: "Whether model thinking is shown in the chat"},
+		{Value: "session.markdown", Title: "Markdown", Category: "Session", Footer: "rendered", Detail: "Whether chat markdown is rendered or shown as source"},
+		{Value: "session.grouping", Title: "Tool grouping", Category: "Session", Footer: "auto", Detail: "Whether consecutive reads and searches are grouped"},
+		{Value: "session.verbosity", Title: "Verbosity", Category: "Session", Footer: verbLabel, Detail: "How much tool activity is shown in the chat"},
+		{Value: "session.image_preview", Title: "Transcript images", Category: "Session", Footer: "off", Detail: "Whether images are shown in the chat"},
+		{Value: "session.tps", Title: "TPS", Category: "Session", Footer: "on", Detail: "Whether tokens per second are shown for responses"},
+		{Value: "session.new_location", Title: "New session location", Category: "Session", Footer: "launch directory", Detail: "Directory new sessions start in"},
+		{Value: "session.permissions", Title: "Permissions", Category: "Session", Footer: "prompt", Detail: "Whether permission requests ask you or auto accept"},
+		{Value: "tabs.mode", Title: "Mode", Category: "Tabs", Footer: "auto", Detail: "Whether sessions open in tabs"},
+		{Value: "tabs.scope", Title: "Scope", Category: "Tabs", Footer: "current directory", Detail: "Whether tabs are per directory or shared everywhere"},
+		{Value: "tabs.layout", Title: "Layout", Category: "Tabs", Footer: "horizontal", Detail: "Whether tabs run along the top or down the side"},
+		{Value: "tabs.indicators", Title: "Indicators", Category: "Tabs", Footer: "status icons", Detail: "Whether tabs show status icons or always numbers"},
+		{Value: "diffs.view", Title: "Layout", Category: "Diffs", Footer: diffLabel, Detail: "Whether diffs are side by side or in one column"},
+		{Value: "diffs.wrap", Title: "Wrapping", Category: "Diffs", Footer: "word", Detail: "Whether long lines in diffs wrap"},
+		{Value: "diffs.tree", Title: "File tree", Category: "Diffs", Footer: "on", Detail: "Whether a file tree is shown next to diffs"},
+		{Value: "terminal.title", Title: "Window title", Category: "Terminal", Footer: "on", Detail: "Whether the window title shows the current session"},
+		{Value: "terminal.copy", Title: "Copy behavior", Category: "Terminal", Footer: "select", Detail: "Whether selecting text copies it"},
+		{Value: "debug.devtools", Title: "Developer tools", Category: "Debug", Footer: "off", Detail: "Whether the developer tools bar is shown"},
+	}
+	dm.PushSelect(DialogSelectConfig{
+		ID:                "dialog-config",
+		Title:             "Settings",
+		Size:              DialogSizeMedium,
+		SearchInTitle:     true,
+		TitlePlaceholder:  "Search settings",
+		PreserveSelection: true,
+		FilterThreshold:   0.7,
+		Options:           opts,
+	})
+}
+
+// openSkillsDialogLocked opens upstream DialogSkill ("Skills") matching
+// packages/tui/src/component/dialog-skill.tsx.
+func (s *session) openSkillsDialogLocked() {
+	dm := s.ensureDialogsLocked()
+	skills := s.discoverSkillsLocked()
+	maxW := 0
+	for _, sk := range skills {
+		if len(sk.name) > maxW {
+			maxW = len(sk.name)
+		}
+	}
+	opts := make([]DialogSelectOption, 0, len(skills))
+	for _, sk := range skills {
+		skCopy := sk
+		title := skCopy.name
+		if len(title) < maxW {
+			title += strings.Repeat(" ", maxW-len(title))
+		}
+		opts = append(opts, DialogSelectOption{
+			Value:       skCopy.id,
+			Title:       title,
+			Description: skCopy.description,
+			OnSelect: func(_ *dialogManager) DialogActionResult {
+				return DialogActionResult{Handled: true, Close: true, SendCmd: "/skill:" + skCopy.id}
+			},
+		})
+	}
+	dm.PushSelect(DialogSelectConfig{
+		ID:           "dialog-skill",
+		Title:        "Skills",
+		Placeholder:  "Search",
+		Size:         DialogSizeLarge,
+		EmptyMessage: "No skills available",
+		Options:      opts,
+	})
+}
+
+type discoveredSkill struct {
+	id          string
+	name        string
+	description string
+}
+
+func (s *session) discoverSkillsLocked() []discoveredSkill {
+	seen := make(map[string]bool)
+	var out []discoveredSkill
+	// Built-in skills matching upstream packages/core/src/skill.ts
+	builtins := []discoveredSkill{
+		{id: "opencode", name: "OpenCode", description: "Use this skill for any question about OpenCode itself, how it works, or how to configure it."},
+		{id: "report", name: "Report", description: "Use when the user wants to report an opencode issue or bug."},
+	}
+	for _, b := range builtins {
+		seen[strings.ToLower(b.id)] = true
+		out = append(out, b)
+	}
+	var roots []string
+	if cwd := s.effectiveCwdLocked(); cwd != "" {
+		roots = append(roots,
+			filepath.Join(cwd, ".opencode", "skills"),
+			filepath.Join(cwd, ".agents", "skills"),
+			filepath.Join(cwd, ".claude", "skills"),
+		)
+	}
+	home := ""
+	if s.env.Getenv != nil {
+		home = strings.TrimSpace(s.env.Getenv("HOME"))
+	}
+	if home == "" {
+		home, _ = os.UserHomeDir()
+	}
+	if home != "" {
+		roots = append(roots,
+			filepath.Join(home, ".config", "opencode", "skills"),
+			filepath.Join(home, ".agents", "skills"),
+			filepath.Join(home, ".claude", "skills"),
+			filepath.Join(home, ".pig", "agent", "skills"),
+		)
+	}
+	var userSkills []discoveredSkill
+	for _, root := range roots {
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, ent := range entries {
+			if !ent.IsDir() {
+				continue
+			}
+			skillFile := filepath.Join(root, ent.Name(), "SKILL.md")
+			raw, err := os.ReadFile(skillFile)
+			if err != nil {
+				continue
+			}
+			name, desc := parseSkillFrontmatter(string(raw), ent.Name())
+			key := strings.ToLower(name)
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			userSkills = append(userSkills, discoveredSkill{id: ent.Name(), name: name, description: desc})
+		}
+	}
+	sort.Slice(userSkills, func(i, j int) bool {
+		return strings.ToLower(userSkills[i].name) < strings.ToLower(userSkills[j].name)
+	})
+	return append(out, userSkills...)
+}
+
+func parseSkillFrontmatter(raw, fallbackName string) (name, desc string) {
+	name = fallbackName
+	if !strings.HasPrefix(raw, "---") {
+		return name, ""
+	}
+	end := strings.Index(raw[3:], "\n---")
+	if end < 0 {
+		return name, ""
+	}
+	fm := raw[3 : 3+end]
+	for _, line := range strings.Split(fm, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "name:") {
+			v := strings.Trim(strings.TrimSpace(strings.TrimPrefix(trimmed, "name:")), `"'`)
+			if v != "" {
+				name = v
+			}
+		} else if strings.HasPrefix(trimmed, "description:") {
+			v := strings.Trim(strings.TrimSpace(strings.TrimPrefix(trimmed, "description:")), `"'`)
+			if v != "" {
+				desc = v
+			}
+		}
+	}
+	return name, desc
+}
+
+// openOpenDialogLocked opens upstream DialogOpen ("Open") combining recent sessions and
+// current project/worktrees (packages/tui/src/component/dialog-open.tsx).
+func (s *session) openOpenDialogLocked() {
+	dm := s.ensureDialogsLocked()
+	cwd := s.effectiveCwdLocked()
+	proj := filepath.Base(cwd)
+	sessions := s.discoverLocalSessionsLocked(cwd, proj)
+	var opts []DialogSelectOption
+	limit := min(len(sessions), 8)
+	for i := range limit {
+		sess := sessions[i]
+		idCopy := sess.ID
+		title := sess.Title
+		if strings.TrimSpace(title) == "" {
+			title = "Untitled session"
+		}
+		opts = append(opts, DialogSelectOption{
+			Value:    "session:" + sess.ID,
+			Title:    title,
+			Category: "Recent sessions",
+			Footer:   sess.Project,
+			OnSelect: func(_ *dialogManager) DialogActionResult {
+				return DialogActionResult{Handled: true, Close: true, SendCmd: "/resume " + idCopy}
+			},
+		})
+	}
+	if cwd != "" {
+		opts = append(opts, DialogSelectOption{
+			Value:       "project:" + cwd,
+			Title:       proj,
+			Category:    "Projects",
+			Description: abbreviateHomePath(cwd),
+			OnSelect: func(_ *dialogManager) DialogActionResult {
+				return DialogActionResult{Handled: true, Close: true, SendCmd: "/cd " + cwd}
+			},
+		})
+	}
+	dm.PushSelect(DialogSelectConfig{
+		ID:               "dialog-open",
+		Title:            "Open",
+		Size:             DialogSizeLarge,
+		SearchInTitle:    true,
+		TitlePlaceholder: "Search sessions and projects",
+		EmptyMessage:     "No sessions or projects found",
+		Options:          opts,
 	})
 }

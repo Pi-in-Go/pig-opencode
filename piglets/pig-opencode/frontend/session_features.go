@@ -347,8 +347,9 @@ func (s *session) applyScrollbarToTranscriptLocked(lines []string, cols, startId
 		thumbTop = startIdx * (h - thumbH) / maxStart
 	}
 	out := make([]string, len(lines))
-	trackCh := styleFg(s.theme.BorderSubtle, "│")
-	thumbCh := styleFg(s.theme.TextMuted, "┃")
+	v2 := s.theme.ExpandV2Tokens()
+	trackCh := styleFg(v2.ScrollbarBase, "│")
+	thumbCh := styleFg(v2.TextFaint, "┃")
 	for i, l := range lines {
 		base := padRightANSI(clipANSI(l, cols-1), cols-1)
 		if i >= thumbTop && i < thumbTop+thumbH {

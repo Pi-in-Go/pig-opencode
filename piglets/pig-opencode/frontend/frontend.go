@@ -344,6 +344,9 @@ type session struct {
 	jumpRow              int
 	queuedDockStartRow   int
 	queuedDockEndRow     int
+	// Failed MCP servers captured from PiG host "MCP servers need attention:" toasts (name -> error).
+	mcpFailed  map[string]string
+	toastTimer *time.Timer
 	// Subsystems owned by OcDialogsPort (dialog_*.go, prompt_*.go, tabs_*.go).
 	dialogs *dialogManager
 	prompt  *promptState
@@ -1756,10 +1759,11 @@ func (s *session) Apply(frame fe.Frame) error {
 				Title:       title,
 				Message:     msg,
 				Variant:     ToastError,
-				Duration:    15 * time.Second,
+				Duration:    5 * time.Second,
 				ActionLabel: "Open plugins",
 				ActionCmd:   "/plugins",
 			})
+			s.scheduleToastTimerLocked()
 		}
 	}
 	// Sync Knight Rider sliding-bar spinner ticker with Working node presence
@@ -1769,6 +1773,7 @@ func (s *session) Apply(frame fe.Frame) error {
 	} else {
 		s.stopSpinnerLocked()
 	}
+	s.scheduleToastTimerLocked()
 
 	if s.suspended {
 		return nil
@@ -1884,6 +1889,7 @@ func (s *session) applyOpLocked(op fe.Op) {
 				s.scrollOffset = 0
 			}
 			if toast, ok := op.Node.(fe.Toast); ok {
+				s.captureMCPAttentionToastLocked(toast)
 				s.enqueueHostToastLocked(toast)
 			}
 		}

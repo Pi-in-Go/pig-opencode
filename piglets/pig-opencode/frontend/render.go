@@ -368,6 +368,9 @@ func (s *session) isPiGStartupNoiseToast(toast fe.Toast) bool {
 	if strings.Contains(text, "MCP tools are only reachable from the codemode or tool_search tool") {
 		return true
 	}
+	if strings.HasPrefix(text, "MCP servers need attention:") {
+		return true
+	}
 	return false
 }
 
@@ -403,13 +406,9 @@ func (s *session) isPiGStartupBannerLines(lines []string) bool {
 
 func (s *session) hasConversationLocked() bool {
 	for _, n := range s.mainNodes {
-		switch node := n.node.(type) {
+		switch n.node.(type) {
 		case fe.MarkdownText, fe.Thinking, fe.ToolCard, fe.AssistantTurn, fe.FormCard:
 			return true
-		case fe.Toast:
-			if !s.isPiGStartupNoiseToast(node) {
-				return true
-			}
 		}
 	}
 	return false
@@ -642,8 +641,11 @@ func (s *session) renderSplashLocked(cols, rows int, st opencodeStatus, footer f
 	leftBudget := availCols - visibleWidth(rightStr) - 2
 	var leftParts []string
 	if showHomeFooter {
-		if st.mcp != "" {
+		if st.mcp != "" || len(s.mcpFailed) > 0 {
 			mcpLabel := formatHomeMCPStatus(st.mcp)
+			if len(s.mcpFailed) > 0 {
+				mcpLabel = fmt.Sprintf("%d MCP failed", len(s.mcpFailed))
+			}
 			mcpDotColor := s.theme.Success
 			if strings.Contains(strings.ToLower(mcpLabel), "failed") || strings.Contains(strings.ToLower(mcpLabel), "error") {
 				mcpDotColor = s.theme.Error
@@ -1353,12 +1355,23 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 // renderSessionTabBarLocked draws OpenCode v2.4.3's compact top session tab strip
 // (`⋮ Session Title   +` on BackgroundPanel).
 func (s *session) renderSessionTabBarLocked(width int, footer fe.Footer, hasFooter bool) string {
-	if s.tabs != nil && len(s.tabs.Tabs) > 0 {
-		return s.renderTabsStripLocked(width, footer, hasFooter)
-	}
 	title := "New session"
 	if hasFooter && strings.TrimSpace(footer.SessionName) != "" {
 		title = strings.TrimSpace(footer.SessionName)
+	}
+	_, working := s.findWorkingLocked()
+	tb := s.ensureTabsLocked()
+	activeID := tb.ActiveID
+	if activeID == "" {
+		activeID = "session-current"
+	}
+	tb.UpsertTab(SessionTabItem{
+		SessionID: activeID,
+		Title:     title,
+		Busy:      working,
+	}, true)
+	if len(tb.Tabs) > 1 {
+		return s.renderTabsStripLocked(width, footer, hasFooter)
 	}
 	if len([]rune(title)) > 36 {
 		title = string([]rune(title)[:35]) + "…"
@@ -3242,7 +3255,13 @@ func (s *session) renderCommandPaletteModalLocked(cols int) []string {
 	out = append(out, s.dialogRow(left+bgHex(bg)+strings.Repeat(" ", gap)+ansiReset+right, inset, innerW))
 	out = append(out, s.dialogRow("", inset, innerW))
 
-	maxRows := 14
+	maxRows := s.rows/2 - 6
+	if maxRows < 5 {
+		maxRows = 5
+	}
+	if maxRows > 14 {
+		maxRows = 14
+	}
 	if len(items) == 0 {
 		out = append(out, s.dialogRow(fgHex(s.theme.TextMuted)+bgHex(bg)+"No matching commands"+ansiReset, inset, innerW))
 	} else {

@@ -954,7 +954,21 @@ func (d *DialogSelectState) Render(s *session, cols, rows int) []string {
 			return 1 + len(e.Option.Details)
 		}
 		start := 0
-		// Advance start until selEntryIdx fits within `limit` rendered rows.
+		// Center the initially focused current item when it lies beyond the first viewport
+		// (matches upstream DialogSelect scrollTo centering for /themes).
+		if selEntryIdx >= limit {
+			start = selEntryIdx - limit/2
+			if start < 0 {
+				start = 0
+			}
+			if start+limit > len(entries) {
+				start = len(entries) - limit
+				if start < 0 {
+					start = 0
+				}
+			}
+		}
+		// Ensure selEntryIdx fits within `limit` rendered rows.
 		for start < selEntryIdx {
 			h := 0
 			for j := start; j <= selEntryIdx; j++ {

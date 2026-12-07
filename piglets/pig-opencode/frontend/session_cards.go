@@ -428,12 +428,10 @@ func (s *session) applyFindHighlightToLineLocked(line string, lineIdx int) strin
 		return line
 	}
 
-	matchBg := bgHex(s.theme.SelectionBg)
-	if s.theme.SelectionBg == "" {
-		matchBg = bgHex(tint(s.theme.BackgroundElement, s.theme.Warning, 0.35))
-	}
-	curBg := bgHex(s.theme.Warning)
-	curFg := fgHex("#080808")
+	v2 := s.theme.ExpandV2Tokens()
+	matchBg := bgHex(v2.FindBgMatch)
+	curBg := bgHex(v2.FindBgCurrent)
+	curFg := fgHex(v2.FindTextCurrent)
 
 	// Walk raw ANSI string tracking byte index into plain text.
 	var b strings.Builder

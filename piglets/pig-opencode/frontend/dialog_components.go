@@ -506,15 +506,15 @@ func OpenMCPDialog(
 				footer = "Connected ✓"
 				footerColor = "#7fd88f"
 			case "failed":
-				footer = "Failed"
+				footer = "Failed !"
 				footerColor = "#e06c75"
 			case "needs_auth":
-				footer = "Sign-in required"
+				footer = "Sign in required →"
 				footerColor = "#f5a742"
 			case "disabled":
-				footer = "Disabled"
+				footer = "Disabled ○"
 			case "connecting":
-				footer = "Connecting…"
+				footer = "Connecting …"
 			}
 			out = append(out, DialogSelectOption{
 				Value:       srv.Name,
@@ -560,8 +560,17 @@ func OpenMCPDialog(
 				MatchKey:   "space",
 				RequireSel: true,
 				TitleFn: func(opt *DialogSelectOption) string {
-					if opt != nil && strings.HasPrefix(opt.Footer, "Connected") {
+					if opt == nil {
+						return "connect"
+					}
+					if strings.HasPrefix(opt.Footer, "Connected") {
 						return "disconnect"
+					}
+					if strings.HasPrefix(opt.Footer, "Failed") {
+						return "retry"
+					}
+					if strings.HasPrefix(opt.Footer, "Sign in") {
+						return "sign in"
 					}
 					return "connect"
 				},

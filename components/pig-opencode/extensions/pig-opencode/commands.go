@@ -142,7 +142,6 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 			return nil
 		}
 		s.setAgent(ctx, "build")
-		ctx.Notify("Switched to build mode", "info")
 		return nil
 	})
 
@@ -152,7 +151,6 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 			return nil
 		}
 		s.setAgent(ctx, "plan")
-		ctx.Notify("Switched to plan mode (read-only)", "info")
 		return nil
 	})
 

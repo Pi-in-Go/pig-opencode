@@ -136,6 +136,12 @@ func (q *ToastQueue) Push(item ToastItem) {
 	}
 	item.ExpiresAt = item.CreatedAt.Add(item.Duration)
 	cp := item
+	// Upstream toast.tsx:169-174: if a toast is showing and NOT paused and queue is empty,
+	// replace the active toast rather than queueing behind it.
+	if len(q.Items) == 1 && !q.Items[0].Hovered {
+		q.Items[0] = &cp
+		return
+	}
 	q.Items = append(q.Items, &cp)
 }
 

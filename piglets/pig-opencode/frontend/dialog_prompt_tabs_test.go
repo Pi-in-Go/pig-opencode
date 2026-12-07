@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -216,21 +217,23 @@ func TestModelSessionMCPThemeExportIntegrationDialogs(t *testing.T) {
 	}
 	dm.Clear()
 
-	// 5. Toast queue: FIFO +N more + hover pause.
+	// 5. Toast queue: unpaused push replaces active toast (upstream toast.tsx:169-174);
+	// hovered push queues with +N more and advances after unhover expiry.
 	t0 := time.Now()
+	dm.PushToast(ToastItem{Title: "Zero", Message: "replaced", Variant: ToastInfo, Duration: 5 * time.Second, CreatedAt: t0})
 	dm.PushToast(ToastItem{Title: "First", Message: "hello", Variant: ToastSuccess, Duration: 5 * time.Second, CreatedAt: t0})
+	dm.toasts.SetHovered(true, t0.Add(1*time.Second))
 	dm.PushToast(ToastItem{Title: "Second", Message: "world", Variant: ToastInfo, Duration: 5 * time.Second, CreatedAt: t0})
 	cur, more := dm.toasts.Current(t0.Add(2 * time.Second))
 	if cur == nil || cur.Title != "First" || more != 1 {
 		t.Fatalf("toast queue mismatch: cur=%v more=%d", cur, more)
 	}
-	dm.toasts.SetHovered(true, t0.Add(3*time.Second))
 	cur, _ = dm.toasts.Current(t0.Add(10 * time.Second))
 	if cur == nil || cur.Title != "First" {
 		t.Fatalf("hovered toast should not expire")
 	}
 	dm.toasts.SetHovered(false, t0.Add(10*time.Second))
-	cur, more = dm.toasts.Current(t0.Add(13 * time.Second))
+	cur, more = dm.toasts.Current(t0.Add(15 * time.Second))
 	if cur == nil || cur.Title != "Second" || more != 0 {
 		t.Fatalf("after unhover expiry should advance to Second, got cur=%v more=%d", cur, more)
 	}
@@ -565,5 +568,123 @@ func TestPromptHistoryDirectoryCompletionAndV2ThemeTokens(t *testing.T) {
 	}
 	if got := sc.Resolve(StateFlags{}); got != sc.Base {
 		t.Fatalf("empty flags should return base: got %q, want %q", got, sc.Base)
+	}
+}
+
+func TestClimbParityDialogsAndTabDrafts(t *testing.T) {
+	out := &syncBuffer{}
+	var edits []fe.Edit
+	rawSess, err := Frontend().Open(fe.Env{
+		Out:     out,
+		Columns: 122,
+		Edit: func(e fe.Edit) {
+			edits = append(edits, e)
+		},
+		Getenv: func(k string) string {
+			if k == "HOME" {
+				return "/tmp/test-home"
+			}
+			return ""
+		},
+	})
+	if err != nil {
+		t.Fatalf("Open failed: %v", err)
+	}
+	defer func() { _ = rawSess.Close() }()
+	s := rawSess.(*session)
+	s.cols = 122
+	s.rows = 40
+	s.inAltScr = true
+
+	// 1. MCP attention toast does not flip splash -> session view, records failed server,
+	// and populates home footer + /status + /mcps.
+	_ = s.Apply(fe.Frame{Ops: []fe.Op{
+		{Kind: fe.Insert, Region: fe.RegionDock, ID: "footer", Index: 0, Node: fe.Footer{
+			Cwd:               "/tmp/proj",
+			Model:             "test-model",
+			Provider:          "opencode",
+			ExtensionStatuses: []string{"opencode:mcp=1 configured"},
+		}},
+		{Kind: fe.Insert, Region: fe.RegionMain, ID: "mcp-warn", Index: 0, Node: fe.Toast{
+			Level: fe.ToastWarning,
+			Text:  "MCP servers need attention:\n  aws-mcp: failed: token expired\nRun /mcp to fix.",
+		}},
+	}})
+	s.mu.Lock()
+	if s.hasConversationLocked() {
+		s.mu.Unlock()
+		t.Fatalf("MCP startup warning toast must not leave home splash")
+	}
+	if got := s.mcpFailed["aws-mcp"]; got != "token expired" {
+		s.mu.Unlock()
+		t.Fatalf("mcpFailed[aws-mcp] = %q, want 'token expired'", got)
+	}
+	frame := strings.Join(s.composeFrameLocked(122, 40), "\n")
+	if !strings.Contains(stripANSI(frame), "1 MCP failed") {
+		s.mu.Unlock()
+		t.Fatalf("expected '1 MCP failed' in home footer")
+	}
+
+	// 2. /status, /mcps, /agents, /settings, /skills, /open all open native dialogs.
+	for _, tc := range []struct {
+		cmd  string
+		want string
+	}{
+		{"/status", "1 MCP server"},
+		{"/mcps", "Failed !"},
+		{"/agents", "The default agent. Executes tools"},
+		{"/settings", "Search settings"},
+		{"/skills", "OpenCode"},
+		{"/open", "Search sessions and projects"},
+	} {
+		s.dialogs.Clear()
+		handled, _ := s.maybeInterceptSlashCommandLocked(tc.cmd)
+		if !handled || s.dialogs.Active() == nil {
+			s.mu.Unlock()
+			t.Fatalf("%s did not open dialog", tc.cmd)
+		}
+		rendered := stripANSI(strings.Join(s.renderActiveDialogLocked(122, 40), "\n"))
+		if !strings.Contains(rendered, tc.want) {
+			s.mu.Unlock()
+			t.Fatalf("%s dialog missing %q; got:\n%s", tc.cmd, tc.want, rendered)
+		}
+	}
+
+	// 3. Per-tab draft stash saves on tab click and restores when switching back.
+	s.dialogs.Clear()
+	s.dockNodes = append(s.dockNodes, treeNode{id: "ed", node: fe.Editor{Text: "draft for tab 1", Cursor: 15}})
+	tb := s.ensureTabsLocked()
+	tb.UpsertTab(SessionTabItem{SessionID: "s1", Title: "One"}, true)
+	tb.UpsertTab(SessionTabItem{SessionID: "s2", Title: "Two"}, false)
+	_ = s.renderTabsStripLocked(100, fe.Footer{}, false)
+	// Find s2 hit range and click it.
+	s2Col := -1
+	for _, hr := range tb.HitRanges {
+		if hr.SessionID == "s2" {
+			s2Col = hr.StartCol + 1
+			break
+		}
+	}
+	if s2Col < 0 {
+		s.mu.Unlock()
+		t.Fatalf("missing hit range for s2")
+	}
+	// SGR mouse release on row 1 (1-based) col s2Col+1.
+	clickS2 := fmt.Sprintf("\x1b[<0;%d;1m", s2Col+1)
+	if handled, _ := s.handleTabMouseLocked(clickS2); !handled {
+		s.mu.Unlock()
+		t.Fatalf("expected tab click to be handled")
+	}
+	if _, ok := s.ensurePromptLocked().Drafts["s1"]; !ok {
+		s.mu.Unlock()
+		t.Fatalf("expected draft for s1 to be saved on tab switch")
+	}
+	// Click back to s1 -> restores draft via env.Edit.
+	s1Col := tb.HitRanges[0].StartCol + 1
+	clickS1 := fmt.Sprintf("\x1b[<0;%d;1m", s1Col+1)
+	_, _ = s.handleTabMouseLocked(clickS1)
+	s.mu.Unlock()
+	if len(edits) == 0 || edits[len(edits)-1].Text != "draft for tab 1" {
+		t.Fatalf("expected restored draft edit, got %+v", edits)
 	}
 }

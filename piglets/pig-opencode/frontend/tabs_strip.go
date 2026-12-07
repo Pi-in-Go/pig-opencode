@@ -444,9 +444,14 @@ func (s *session) handleTabMouseLocked(data string) (handled bool, sendCmd strin
 	switch btn {
 	case 0: // left click
 		if hitID == "__add__" {
+			s.saveActiveTabDraftLocked()
 			return true, "/new"
 		}
-		tb.ActiveID = hitID
+		if hitID != tb.ActiveID {
+			s.saveActiveTabDraftLocked()
+			tb.ActiveID = hitID
+			s.restoreTabDraftLocked(hitID)
+		}
 		for i := range tb.Tabs {
 			if tb.Tabs[i].SessionID == hitID {
 				tb.Tabs[i].Unread = ""
@@ -474,4 +479,43 @@ func (s *session) handleTabMouseLocked(data string) (handled bool, sendCmd strin
 		return true, ""
 	}
 	return false, ""
+}
+
+// saveActiveTabDraftLocked stashes the current editor text under the active tab ID
+// (tui-prompt:draft-stash:tab-persistence).
+func (s *session) saveActiveTabDraftLocked() {
+	tb := s.tabs
+	if tb == nil || tb.ActiveID == "" {
+		return
+	}
+	ed, hasEd := s.findEditorLocked()
+	if !hasEd {
+		return
+	}
+	ps := s.ensurePromptLocked()
+	mode := "normal"
+	text := ed.Text
+	if strings.HasPrefix(text, "!") {
+		mode = "shell"
+	}
+	ps.SaveDraft(tb.ActiveID, DraftEntry{
+		Text:   text,
+		Cursor: ed.Cursor,
+		Mode:   mode,
+		Chips:  append([]PromptChip(nil), ps.Chips...),
+	})
+}
+
+// restoreTabDraftLocked restores any stashed draft for tabID into the editor.
+func (s *session) restoreTabDraftLocked(tabID string) {
+	ps := s.ensurePromptLocked()
+	draft, ok := ps.TakeDraft(tabID)
+	if !ok {
+		return
+	}
+	ps.Chips = append([]PromptChip(nil), draft.Chips...)
+	if ed, hasEd := s.findEditorLocked(); hasEd && s.env.Edit != nil {
+		edLen := utf16Len(ed.Text)
+		s.env.Edit(fe.Edit{From: 0, To: edLen, Text: draft.Text, Cursor: draft.Cursor, Len: edLen})
+	}
 }
