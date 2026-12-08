@@ -55,10 +55,14 @@ func (a *AgentConfig) UnmarshalJSON(data []byte) error {
 	var aux struct {
 		*alias
 		RawModel json.RawMessage `json:"model,omitempty"`
+		Disable  bool            `json:"disable,omitempty"`
 	}
 	aux.alias = (*alias)(a)
 	if err := json.Unmarshal(data, &aux); err != nil {
 		return err
+	}
+	if aux.Disable {
+		a.Disabled = true
 	}
 	if len(aux.RawModel) > 0 {
 		if ms, err := ParseModelSelection(aux.RawModel); err == nil {

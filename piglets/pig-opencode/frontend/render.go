@@ -139,8 +139,16 @@ type opencodeRevertState struct {
 	Files []opencodeRevertFile `json:"files,omitempty"`
 }
 
+type opencodeAgentEntry struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+}
+
 type opencodeStatus struct {
 	agent              string // "Build", "Plan", or "Shell"
+	agents             []opencodeAgentEntry
+	customCommands     []string
+	cwd                string
 	modelName          string
 	theme              string
 	todos              []string
@@ -177,6 +185,20 @@ func (s *session) parseStatusesLocked() opencodeStatus {
 		case strings.HasPrefix(lower, "opencode:agent="):
 			v := strings.TrimSpace(line[len("opencode:agent="):])
 			st.agent = normalizeAgentName(v)
+		case strings.HasPrefix(lower, "opencode:agents="):
+			rest := strings.TrimSpace(line[len("opencode:agents="):])
+			var entries []opencodeAgentEntry
+			if json.Unmarshal([]byte(rest), &entries) == nil {
+				st.agents = entries
+			}
+		case strings.HasPrefix(lower, "opencode:custom_commands="):
+			rest := strings.TrimSpace(line[len("opencode:custom_commands="):])
+			var cmds []string
+			if json.Unmarshal([]byte(rest), &cmds) == nil {
+				st.customCommands = cmds
+			}
+		case strings.HasPrefix(lower, "opencode:cwd="):
+			st.cwd = strings.TrimSpace(line[len("opencode:cwd="):])
 		case strings.HasPrefix(lower, "agent:"):
 			v := strings.TrimSpace(line[len("agent:"):])
 			st.agent = normalizeAgentName(v)
@@ -777,6 +799,11 @@ func (s *session) renderSplashLocked(cols, rows int, st opencodeStatus, footer f
 	for range bottomMargin {
 		lines = append(lines, "")
 	}
+	// Upstream app.tsx:1482-1484 + session-tabs.tsx: when /new navigates to home while
+	// keeping existing session tab(s) open, row 0 shows the session tab bar with `+ New session`.
+	if tb := s.tabs; tb != nil && len(tb.Tabs) > 0 && len(lines) > 0 {
+		lines[0] = s.renderHomeTabsBarLocked(cols)
+	}
 
 	promptStartRow := topPad + promptOffsetInCenter
 	s.hwCursorRow = promptStartRow + curRowOff
@@ -1140,7 +1167,17 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 			if isEmptyToolTurnNode(node) && i+1 < len(s.mainNodes) && isActivityGroupNode(s.mainNodes[i+1].node) {
 				continue
 			}
-			for _, l := range s.renderAssistantTurnLocked(node, contentCols-3, st, footer, hasFooter) {
+			turnSt := st
+			if aux.turnAgents == nil {
+				aux.turnAgents = make(map[string]string)
+			}
+			if a, ok := aux.turnAgents[tn.id]; ok && a != "" {
+				turnSt.agent = a
+			} else if st.agent != "" {
+				aux.turnAgents[tn.id] = st.agent
+				turnSt.agent = st.agent
+			}
+			for _, l := range s.renderAssistantTurnLocked(node, contentCols-3, turnSt, footer, hasFooter) {
 				transcriptLines = append(transcriptLines, mPad+"   "+l)
 			}
 			if tokLines := s.renderTurnTokenUsageLocked(tn.id, node, contentCols-3); len(tokLines) > 0 {
@@ -1378,10 +1415,22 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 	}
 	s.lastTranscriptStart = startIdx
 	if s.showScrollbar {
-		for len(visibleTranscript) < effectiveBudget {
+		// Upstream routes/session/index.tsx:1728: 1-row footer spacer box sits between
+		// the scrollbox and the prompt composer, so the scrollbar stops 1 row above the prompt.
+		scrollH := effectiveBudget - 1
+		if scrollH < 1 {
+			scrollH = effectiveBudget
+		}
+		if len(visibleTranscript) > scrollH {
+			visibleTranscript = visibleTranscript[:scrollH]
+		}
+		for len(visibleTranscript) < scrollH {
 			visibleTranscript = append(visibleTranscript, "")
 		}
 		visibleTranscript = s.applyScrollbarToTranscriptLocked(visibleTranscript, mainCols, startIdx, len(transcriptLines))
+		if scrollH < effectiveBudget {
+			visibleTranscript = append(visibleTranscript, "")
+		}
 	}
 
 	mainLines := make([]string, 0, viewRows)
@@ -1539,6 +1588,37 @@ func (s *session) renderSessionTabBarLocked(width int, footer fe.Footer, hasFoot
 	tab := padRightBg(tabText, tabBg, tabW)
 	plus := fgHex(s.theme.TextMuted) + bgHex(barBg) + " + " + ansiReset
 	return clipANSI(tab+plus, width)
+}
+
+// renderHomeTabsBarLocked renders the top tab strip on the Home screen when /new keeps
+// existing session tab(s) open alongside the active "+ New session" tab
+// (upstream app.tsx:1482-1484, session-tabs-model.ts:8).
+func (s *session) renderHomeTabsBarLocked(width int) string {
+	tb := s.tabs
+	if tb == nil || len(tb.Tabs) == 0 {
+		return ""
+	}
+	barBg := s.theme.Background
+	inactiveBg := s.theme.BackgroundPanel
+	activeBg := s.theme.BackgroundElement
+	tabW := 32
+	if tabW > width-16 {
+		tabW = width - 16
+	}
+	if tabW < 8 {
+		return padRightBg("", barBg, width)
+	}
+	title := tb.Tabs[0].Title
+	if strings.TrimSpace(title) == "" {
+		title = "New session"
+	}
+	if len([]rune(title)) > tabW-4 {
+		title = string([]rune(title)[:tabW-5]) + "…"
+	}
+	tabText := "   " + fgHex(s.theme.TextMuted) + bgHex(inactiveBg) + title + ansiReset
+	tab := padRightBg(tabText, inactiveBg, tabW)
+	newTab := fgHex(s.theme.Text) + bgHex(activeBg) + ansiBold + " + New session " + ansiReset
+	return clipANSI(tab+newTab, width)
 }
 
 // renderPromptBoxLocked draws OpenCode v2.4.3's prompt box:
@@ -1702,9 +1782,9 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 	} else if working {
 		barSpinner := renderKnightRiderSpinner(s.spinFrame, accent, s.theme.Background)
 		leftHint = " " + barSpinner + "  " + styleFg(s.theme.Text, "esc") + " " + styleFg(s.theme.TextMuted, "interrupt")
-	} else if hasFooter && footer.Cwd != "" {
-		cwd := abbreviateHomePath(footer.Cwd)
-		if footer.GitBranch != "" {
+	} else if effCwd := s.effectiveCwdLocked(); effCwd != "" {
+		cwd := abbreviateHomePath(effCwd)
+		if hasFooter && footer.GitBranch != "" && (st.cwd == "" || st.cwd == footer.Cwd) {
 			cwd += ":" + footer.GitBranch
 		}
 		leftHint = styleFg(s.theme.TextMuted, cwd)
@@ -1770,12 +1850,16 @@ func (s *session) renderPromptBoxWithCursorLocked(width int, st opencodeStatus, 
 		leftBudget = 0
 	}
 	if visibleWidth(leftHint) > leftBudget {
-		if !working && !s.leaderPending && !aux.loadingHistory && aux.btwPendingQ == "" && hasFooter && footer.Cwd != "" {
-			cwd := abbreviateHomePath(footer.Cwd)
-			if footer.GitBranch != "" {
-				cwd += ":" + footer.GitBranch
+		if !working && !s.leaderPending && !aux.loadingHistory && aux.btwPendingQ == "" {
+			if effCwd := s.effectiveCwdLocked(); effCwd != "" {
+				cwd := abbreviateHomePath(effCwd)
+				if hasFooter && footer.GitBranch != "" && (st.cwd == "" || st.cwd == footer.Cwd) {
+					cwd += ":" + footer.GitBranch
+				}
+				leftHint = styleFg(s.theme.TextMuted, truncateFilePath(cwd, leftBudget))
+			} else {
+				leftHint = clipANSI(leftHint, leftBudget)
 			}
-			leftHint = styleFg(s.theme.TextMuted, truncateFilePath(cwd, leftBudget))
 		} else {
 			leftHint = clipANSI(leftHint, leftBudget)
 		}
@@ -2044,7 +2128,7 @@ func (s *session) renderStructuredAutocompleteLocked(ac *fe.Autocomplete, width 
 		}
 		desc, tag := extractMentionTag(item.Description)
 		desc = stripProvenanceTag(strings.TrimSpace(desc))
-		if !ac.IsSlash && desc == name {
+		if !ac.IsSlash && (desc == name || (strings.Contains(name, "#") && desc == strings.SplitN(name, "#", 2)[0])) {
 			desc = ""
 		}
 		rows = append(rows, acRow{

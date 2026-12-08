@@ -1042,7 +1042,7 @@ func (s *session) HandleInput(data string) bool {
 					s.mu.Unlock()
 					return true
 				}
-				if !isServerSlashCommand(slashHead) {
+				if !s.isServerOrCustomSlashCommandLocked(slashHead) {
 					// Case 3 & 4 with a connected model: send literal `/word` text as a plain user
 					// prompt rather than letting PiG's SlashRegistry execute it as a command.
 					rawPrompt := ed.Text
@@ -2051,6 +2051,22 @@ func isServerSlashCommand(cmd string) bool {
 	default:
 		return false
 	}
+}
+
+func (s *session) isServerOrCustomSlashCommandLocked(cmd string) bool {
+	if isServerSlashCommand(cmd) {
+		return true
+	}
+	name := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(cmd)), "/")
+	if name == "" {
+		return false
+	}
+	for _, c := range s.parseStatusesLocked().customCommands {
+		if strings.EqualFold(strings.TrimSpace(c), name) {
+			return true
+		}
+	}
+	return false
 }
 
 // handleToastMouseLocked handles mouse hover and click activation on the floating top-right toast

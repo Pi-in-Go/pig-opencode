@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
-UI Scenarios: **103 / 121** identical
-Stub-Provider Turn Scenarios: **39 / 60** identical
-Combined Total: **142 / 181** identical
+UI Scenarios: **107 / 121** identical
+Stub-Provider Turn Scenarios: **52 / 60** identical
+Combined Total: **159 / 181** identical
 
 ## UI & Dialog Scenarios
 
@@ -16,7 +16,7 @@ Combined Total: **142 / 181** identical
 | `home_user_80x24` | `(none)` | 80x24 | 0 | yes |
 | `slash_menu` | `/` | 122x40 | 0 | yes |
 | `slash_menu_scroll` | `/ Down Down Down Down` | 122x40 | 0 | yes |
-| `slash_filter_th` | `/ t h` | 122x40 | 2 | no |
+| `slash_filter_th` | `/ t h` | 122x40 | 0 | yes |
 | `mention_file` | `@ n o` | 122x40 | 4 | no |
 | `shell_mode` | `!` | 122x40 | 0 | yes |
 | `agent_cycle_tab` | `BTab` | 122x40 | 0 | yes |
@@ -84,9 +84,9 @@ Combined Total: **142 / 181** identical
 | `dialog_themes_filter` | `/themes Enter n o r` | 122x40 | 0 | yes |
 | `dialog_settings_filt` | `/settings Enter s i d` | 122x40 | 0 | yes |
 | `palette_filter_the` | `C-p t h e` | 122x40 | 0 | yes |
-| `slash_open_dialog` | `/open Enter` | 122x40 | 2 | no |
+| `slash_open_dialog` | `/open Enter` | 122x40 | 0 | yes |
 | `slash_open_esc` | `/open Enter Escape` | 122x40 | 0 | yes |
-| `slash_debug_dialog` | `/debug Enter` | 122x40 | 2 | no |
+| `slash_debug_dialog` | `/debug Enter` | 122x40 | 0 | yes |
 | `slash_debug_esc` | `/debug Enter Escape` | 122x40 | 0 | yes |
 | `slash_clear_home` | `/clear Enter` | 122x40 | 0 | yes |
 | `slash_new_home` | `/new Enter` | 122x40 | 0 | yes |
@@ -115,7 +115,7 @@ Combined Total: **142 / 181** identical
 | `inv_settings_tabs` | `/settings Enter t a b` | 122x40 | 0 | yes |
 | `slash_help_esc_enter` | `/help Escape Enter` | 122x40 | 0 | yes |
 | `slash_nosuch_esc_enter` | `/nosuch Escape Enter` | 122x40 | 0 | yes |
-| `inv_mention_range` | `@ n o t e s . t x t # 1 - 2` | 122x40 | 2 | no |
+| `inv_mention_range` | `@ n o t e s . t x t # 1 - 2` | 122x40 | 0 | yes |
 | `inv_home_shell_ph` | `!` | 122x40 | 0 | yes |
 | `inv_settings_img` | `/settings Enter i m a g e` | 122x40 | 0 | yes |
 | `inv_settings_theme` | `/settings Enter c o l o r` | 122x40 | 0 | yes |
@@ -135,7 +135,7 @@ Combined Total: **142 / 181** identical
 | Scenario | Description | Size | Diff Lines | Identical |
 |---|---|---|---|---|
 | `turn_rich_122x40` | rich turn (read+grep, edit, shell, todo, subagent, md) | 122x40 | 20 | no |
-| `turn_rich_100x30` | rich turn at 100x30 | 100x30 | 4 | no |
+| `turn_rich_100x30` | rich turn at 100x30 | 100x30 | 2 | no |
 | `turn_rich_80x24` | rich turn at 80x24 | 80x24 | 0 | yes |
 | `turn_question_open_122x40` | question prompt open | 122x40 | 10 | no |
 | `turn_question_answered_122x40` | question prompt answered | 122x40 | 0 | yes |
@@ -154,30 +154,30 @@ Combined Total: **142 / 181** identical
 | `slash_case4_unknown_122x40` | connected /nosuch Esc Enter -> plain prompt | 122x40 | 0 | yes |
 | `inv_shell_tool_122x40` | inv tui-routes:tool:shell high-verbosity shell output | 122x40 | 0 | yes |
 | `inv_drawer_tabs_122x40` | inv tui-routes:composer:scripts-tab drawer tabs | 122x40 | 0 | yes |
-| `inv_scrollbar_toggle_122x40` | inv token.v2:text.selection/scrollbar settings toggle | 122x40 | 4 | no |
+| `inv_scrollbar_toggle_122x40` | inv token.v2:text.selection/scrollbar settings toggle | 122x40 | 0 | yes |
 | `inv_sidebar_footer_122x40` | inv sidebar-footer:plugin wide session sidebar footer | 122x40 | 0 | yes |
 | `inv2_session_images_toggle_122x40` | inv tui-routes:entry:session-images toggle in settings | 122x40 | 0 | yes |
 | `inv2_session_history_home_122x40` | inv tui-routes:session:loading-history-indicator Home scroll | 122x40 | 0 | yes |
 | `inv2_composer_drawer_esc_122x40` | inv tui-routes:composer:scripts-tab drawer close | 122x40 | 0 | yes |
-| `inv2_sidebar_narrow_hide_100x30` | inv sidebar-footer:plugin hidden at 100x30 | 100x30 | 2 | no |
-| `inv2_agent_steps_session_122x40` | inv cfg.agents.steps session agent switch | 122x40 | 4 | no |
+| `inv2_sidebar_narrow_hide_100x30` | inv sidebar-footer:plugin hidden at 100x30 | 100x30 | 0 | yes |
+| `inv2_agent_steps_session_122x40` | inv cfg.agents.steps session agent switch | 122x40 | 0 | yes |
 | `inv2_compaction_slash_122x40` | inv cfg.compaction.background /compact in session | 122x40 | 4 | no |
-| `inv2_init_server_cmd_122x40` | inv server command /init Esc Enter connected | 122x40 | 8 | no |
-| `be_cfg_custom_agent_dialog_122x40` | backend cfg.agents custom primary agent in /agents | 122x40 | 1 | no |
-| `be_cfg_disabled_agent_122x40` | backend cfg.agents.disabled hides plan agent | 122x40 | 1 | no |
+| `inv2_init_server_cmd_122x40` | inv server command /init Esc Enter connected | 122x40 | 0 | yes |
+| `be_cfg_custom_agent_dialog_122x40` | backend cfg.agents custom primary agent in /agents | 122x40 | 0 | yes |
+| `be_cfg_disabled_agent_122x40` | backend cfg.agents.disabled hides plan agent | 122x40 | 0 | yes |
 | `be_cfg_custom_cmd_slash_122x40` | backend cfg.commands custom slash command popup | 122x40 | 0 | yes |
-| `be_cfg_custom_cmd_run_122x40` | backend cfg.commands custom command execution | 122x40 | 2 | no |
-| `be_cfg_markdown_agent_122x40` | backend cfg.disc:markdown-frontmatter .opencode/agents | 122x40 | 1 | no |
+| `be_cfg_custom_cmd_run_122x40` | backend cfg.commands custom command execution | 122x40 | 0 | yes |
+| `be_cfg_markdown_agent_122x40` | backend cfg.disc:markdown-frontmatter .opencode/agents | 122x40 | 0 | yes |
 | `be_cfg_markdown_cmd_122x40` | backend cfg.disc:markdown-frontmatter .opencode/commands | 122x40 | 0 | yes |
 | `be_cfg_custom_skill_122x40` | backend cfg.disc workspace skill in /skills | 122x40 | 0 | yes |
-| `be_cfg_theme_nord_122x40` | backend config theme=nord selected in /themes | 122x40 | 2 | no |
+| `be_cfg_theme_nord_122x40` | backend config theme=nord selected in /themes | 122x40 | 0 | yes |
 | `be_cfg_env_sub_122x40` | backend cfg.disc:var-env {env:USER} substitution | 122x40 | 0 | yes |
 | `be_perm_deny_shell_122x40` | backend perm.match shell=deny blocks tool call | 122x40 | 0 | yes |
 | `be_session_rename_122x40` | backend session /rename <title> updates title | 122x40 | 0 | yes |
 | `be_session_timeline_122x40` | backend tui-routes:dialog:timeline Ctrl+X g | 122x40 | 0 | yes |
 | `be_session_export_dialog_122x40` | backend tui.ui:dialog-export-options /export | 122x40 | 0 | yes |
 | `be_session_undo_122x40` | backend session /undo reverts turn | 122x40 | 0 | yes |
-| `be_session_new_clear_122x40` | backend session /new returns to home | 122x40 | 2 | no |
+| `be_session_new_clear_122x40` | backend session /new returns to home | 122x40 | 0 | yes |
 | `r5_perm_ask_open_122x40` | perm prompt ask open on shell tool | 122x40 | 14 | no |
 | `r5_perm_allow_once_122x40` | perm prompt allow once runs shell tool | 122x40 | 0 | yes |
 | `r5_perm_allow_always_122x40` | perm prompt allow always skips second ask | 122x40 | 0 | yes |
@@ -185,10 +185,10 @@ Combined Total: **142 / 181** identical
 | `r5_perm_compound_deny_122x40` | perm compound line with denied rm subcommand | 122x40 | 0 | yes |
 | `r5_session_redo_122x40` | session /undo then /redo restores turn | 122x40 | 0 | yes |
 | `r5_btw_no_session_122x40` | inv btw:no-session-guard /btw on home screen | 122x40 | 0 | yes |
-| `r5_slash_goal_122x40` | inv slash:/goal sets session goal | 122x40 | 2 | no |
-| `r5_slash_cd_dir_122x40` | inv tui-prompt:cmd:session.cd /cd sub | 122x40 | 2 | no |
+| `r5_slash_goal_122x40` | inv slash:/goal sets session goal | 122x40 | 0 | yes |
+| `r5_slash_cd_dir_122x40` | inv tui-prompt:cmd:session.cd /cd sub | 122x40 | 0 | yes |
 | `r5_slash_worktrees_122x40` | inv tui-prompt:cmd:session.move /worktrees | 122x40 | 0 | yes |
-| `r5_slash_open_122x40` | inv slash:/open opens session/project picker | 122x40 | 2 | no |
+| `r5_slash_open_122x40` | inv slash:/open opens session/project picker | 122x40 | 0 | yes |
 | `r5_slash_variants_122x40` | inv slash:/variants opens variant picker | 122x40 | 0 | yes |
 | `r5_slash_speed_122x40` | inv slash:/speed opens speed picker | 122x40 | 0 | yes |
 | `r5_slash_plugins_122x40` | inv slash:/plugins opens plugins dialog | 122x40 | 0 | yes |

@@ -18,6 +18,7 @@ type sessionAuxState struct {
 	lastSwitchSeq   string
 	switchNotices   []sessionSwitchNotice
 	turnTokenExpand map[string]bool
+	turnAgents      map[string]string
 	showTurnTokens  bool
 	instrExpanded   bool
 	btwLastRaw      string

@@ -261,6 +261,9 @@ func (s *session) maybeUpgradeHostSelectorLocked(selID string, sel fe.Selector) 
 	return true
 }
 func (s *session) effectiveCwdLocked() string {
+	if st := s.parseStatusesLocked(); strings.TrimSpace(st.cwd) != "" {
+		return strings.TrimSpace(st.cwd)
+	}
 	if footer, ok := s.findFooterLocked(); ok && strings.TrimSpace(footer.Cwd) != "" {
 		return strings.TrimSpace(footer.Cwd)
 	}
@@ -1288,27 +1291,52 @@ func (s *session) enqueueHostToastLocked(toast fe.Toast) {
 // current agent marker, and descriptions.
 func (s *session) openAgentDialogLocked() {
 	dm := s.ensureDialogsLocked()
-	cur := strings.ToLower(strings.TrimSpace(s.parseStatusesLocked().agent))
+	st := s.parseStatusesLocked()
+	cur := strings.ToLower(strings.TrimSpace(st.agent))
 	if cur == "" {
 		cur = "build"
 	}
-	opts := []DialogSelectOption{
-		{
-			Value:       "build",
-			Title:       "build",
-			Description: "The default agent. Executes tools based on configured permissions.",
-			OnSelect: func(_ *dialogManager) DialogActionResult {
-				return DialogActionResult{Handled: true, Close: true, SendCmd: "/build"}
+	var opts []DialogSelectOption
+	if len(st.agents) > 0 {
+		for _, ag := range st.agents {
+			name := strings.TrimSpace(ag.Name)
+			if name == "" {
+				continue
+			}
+			sendCmd := "/agents " + name
+			if name == "build" || name == "plan" {
+				sendCmd = "/" + name
+			}
+			cmd := sendCmd
+			opts = append(opts, DialogSelectOption{
+				Value:       name,
+				Title:       name,
+				Description: ag.Description,
+				OnSelect: func(_ *dialogManager) DialogActionResult {
+					return DialogActionResult{Handled: true, Close: true, SendCmd: cmd}
+				},
+			})
+		}
+	}
+	if len(opts) == 0 {
+		opts = []DialogSelectOption{
+			{
+				Value:       "build",
+				Title:       "build",
+				Description: "The default agent. Executes tools based on configured permissions.",
+				OnSelect: func(_ *dialogManager) DialogActionResult {
+					return DialogActionResult{Handled: true, Close: true, SendCmd: "/build"}
+				},
 			},
-		},
-		{
-			Value:       "plan",
-			Title:       "plan",
-			Description: "Read-only agent for exploring the codebase and planning work before implementation.",
-			OnSelect: func(_ *dialogManager) DialogActionResult {
-				return DialogActionResult{Handled: true, Close: true, SendCmd: "/plan"}
+			{
+				Value:       "plan",
+				Title:       "plan",
+				Description: "Read-only agent for exploring the codebase and planning work before implementation.",
+				OnSelect: func(_ *dialogManager) DialogActionResult {
+					return DialogActionResult{Handled: true, Close: true, SendCmd: "/plan"}
+				},
 			},
-		},
+		}
 	}
 	dm.PushSelect(DialogSelectConfig{
 		ID:               "dialog-agent",

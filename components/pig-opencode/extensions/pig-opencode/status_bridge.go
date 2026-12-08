@@ -195,6 +195,64 @@ func (s *runtimeState) publishInstructionsStatus(ctx sdk.Context) {
 	s.safeSetStatus(ctx, "opencode:instructions", strings.Join(seen, "|"))
 }
 
+type statusAgentEntry struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+}
+
+// publishAgentsStatus publishes the active primary agents (respecting opencode.json
+// custom/disabled agents and .opencode/agents markdown files, gated by project trust)
+// so the frontend's /agents dialog displays the exact upstream agent list.
+func (s *runtimeState) publishAgentsStatus(ctx sdk.Context) {
+	cfg := s.getConfig()
+	builtins := BuiltinAgents()
+	primaries := s.primaryAgentNames()
+	entries := make([]statusAgentEntry, 0, len(primaries))
+	for _, name := range primaries {
+		desc := ""
+		if cfg != nil {
+			if ac, ok := cfg.CustomAgents[name]; ok && strings.TrimSpace(ac.Description) != "" {
+				desc = strings.TrimSpace(ac.Description)
+			}
+		}
+		if desc == "" {
+			if bi, ok := builtins[name]; ok {
+				desc = strings.TrimSpace(bi.Description)
+			}
+		}
+		entries = append(entries, statusAgentEntry{Name: name, Description: desc})
+	}
+	if len(entries) == 0 {
+		s.safeSetStatus(ctx, "opencode:agents", "")
+		return
+	}
+	raw, err := json.Marshal(entries)
+	if err != nil {
+		return
+	}
+	s.safeSetStatus(ctx, "opencode:agents", string(raw))
+}
+
+// publishCustomCommandsStatus publishes custom slash command names from opencode.json /
+// .opencode/commands so the frontend dispatches them as server commands on Enter.
+func (s *runtimeState) publishCustomCommandsStatus(ctx sdk.Context) {
+	cfg := s.getConfig()
+	if cfg == nil || len(cfg.CustomCommands) == 0 {
+		s.safeSetStatus(ctx, "opencode:custom_commands", "")
+		return
+	}
+	names := make([]string, 0, len(cfg.CustomCommands))
+	for name := range cfg.CustomCommands {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	raw, err := json.Marshal(names)
+	if err != nil {
+		return
+	}
+	s.safeSetStatus(ctx, "opencode:custom_commands", string(raw))
+}
+
 func (s *runtimeState) cmdQueue(ctx sdk.Context, args string) error {
 	fields := strings.Fields(strings.TrimSpace(args))
 	items, hostBacked := s.syncLocalQueueFromHost(ctx)

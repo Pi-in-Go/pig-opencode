@@ -483,9 +483,6 @@ func (s *runtimeState) setAgent(ctx sdk.Context, agent string) {
 	}
 	s.mu.Unlock()
 	s.safeSetStatus(ctx, "opencode:agent", agent)
-	if prev != "" && prev != agent {
-		s.publishSwitch(ctx, "agent", prev, agent)
-	}
 }
 
 func (s *runtimeState) cycleAgent(ctx sdk.Context) string {
@@ -671,6 +668,11 @@ func safeGetModelDisplayName(ctx sdk.Context) string {
 
 func (s *runtimeState) publishStatus(ctx sdk.Context) {
 	s.safeSetStatus(ctx, "opencode:agent", s.getAgent())
+	s.publishAgentsStatus(ctx)
+	s.publishCustomCommandsStatus(ctx)
+	if cwd := s.effectiveCwd(ctx); cwd != "" {
+		s.safeSetStatus(ctx, "opencode:cwd", cwd)
+	}
 	if name := safeGetModelDisplayName(ctx); name != "" {
 		s.safeSetStatus(ctx, "opencode:model_name", name)
 	}
@@ -1072,7 +1074,7 @@ var upstreamKnownSlashCommands = map[string]bool{
 	"clear": true, "compact": true, "connect": true, "continue": true, "copy": true,
 	"debug": true, "diff": true, "editor": true, "effort": true, "exit": true,
 	"export": true, "fast": true, "find": true, "fork": true, "goal": true,
-	"help": true, "highlights": true, "init": true, "login": true, "mcp": true,
+	"help": true, "highlights": true, "init": true, "login": true,
 	"mcps": true, "models": true, "new": true, "open": true, "pair": true,
 	"plugins": true, "project": true, "projects": true, "q": true, "quit": true,
 	"redo": true, "reload": true, "rename": true, "restart": true, "resume": true,
@@ -1427,24 +1429,54 @@ func (s *runtimeState) autocompleteFactory(_ sdk.Context, prev *sdk.Autocomplete
 				}, nil
 			}
 			if mentionPrefix, mentionQuery, ok := extractMentionQuery(lines, cursorLine, cursorCol); ok {
-				sugg, err := prev.GetSuggestions(ctx, lines, cursorLine, cursorCol, force)
+				baseQuery := stripFileLineRangeQuery(mentionQuery)
+				lineRangeSuffix := ""
+				if hashIdx := strings.IndexByte(mentionQuery, '#'); hashIdx >= 0 {
+					lineRangeSuffix = mentionQuery[hashIdx:]
+				}
+				queryLines := lines
+				queryCol := cursorCol
+				if lineRangeSuffix != "" && cursorLine >= 0 && cursorLine < len(lines) {
+					line := lines[cursorLine]
+					if cursorCol >= len(lineRangeSuffix) && cursorCol <= len(line) {
+						queryLines = append([]string(nil), lines...)
+						queryLines[cursorLine] = line[:cursorCol-len(lineRangeSuffix)] + line[cursorCol:]
+						queryCol = cursorCol - len(lineRangeSuffix)
+					}
+				}
+				sugg, err := prev.GetSuggestions(ctx, queryLines, cursorLine, queryCol, force)
 				if err != nil {
 					return sugg, err
 				}
 				var fileItems []sdk.AutocompleteItem
 				if sugg != nil {
-					fileItems = sugg.Items
+					fileItems = make([]sdk.AutocompleteItem, 0, len(sugg.Items))
+					for _, it := range sugg.Items {
+						if lineRangeSuffix != "" && !strings.HasSuffix(it.Value, "/") {
+							it.Value += lineRangeSuffix
+							if it.Label != "" {
+								it.Label += lineRangeSuffix
+							}
+						}
+						fileItems = append(fileItems, it)
+					}
 				}
 				nonFiles := buildMentionNonFileItems(s.getConfig())
 				if len(nonFiles) == 0 {
-					return sugg, nil
+					if len(fileItems) == 0 {
+						return sugg, nil
+					}
+					return &sdk.AutocompleteSuggestions{
+						Prefix: mentionPrefix,
+						Items:  fileItems,
+					}, nil
 				}
-				ranked := rankMentionAutocompleteItems(nonFiles, fileItems, mentionQuery)
+				ranked := rankMentionAutocompleteItems(nonFiles, fileItems, baseQuery)
 				if len(ranked) == 0 {
 					return nil, nil
 				}
 				prefix := mentionPrefix
-				if sugg != nil && sugg.Prefix != "" {
+				if lineRangeSuffix == "" && sugg != nil && sugg.Prefix != "" {
 					prefix = sugg.Prefix
 				}
 				return &sdk.AutocompleteSuggestions{
