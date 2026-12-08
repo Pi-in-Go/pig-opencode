@@ -1,8 +1,8 @@
 # pig-opencode Parity Scoreboard
 
-UI Scenarios: **100 / 121** identical
-Stub-Provider Turn Scenarios: **35 / 60** identical
-Combined Total: **135 / 181** identical
+UI Scenarios: **103 / 121** identical
+Stub-Provider Turn Scenarios: **39 / 60** identical
+Combined Total: **142 / 181** identical
 
 ## UI & Dialog Scenarios
 
@@ -86,7 +86,7 @@ Combined Total: **135 / 181** identical
 | `palette_filter_the` | `C-p t h e` | 122x40 | 0 | yes |
 | `slash_open_dialog` | `/open Enter` | 122x40 | 2 | no |
 | `slash_open_esc` | `/open Enter Escape` | 122x40 | 0 | yes |
-| `slash_debug_dialog` | `/debug Enter` | 122x40 | 4 | no |
+| `slash_debug_dialog` | `/debug Enter` | 122x40 | 2 | no |
 | `slash_debug_esc` | `/debug Enter Escape` | 122x40 | 0 | yes |
 | `slash_clear_home` | `/clear Enter` | 122x40 | 0 | yes |
 | `slash_new_home` | `/new Enter` | 122x40 | 0 | yes |
@@ -121,14 +121,14 @@ Combined Total: **135 / 181** identical
 | `inv_settings_theme` | `/settings Enter c o l o r` | 122x40 | 0 | yes |
 | `inv_connect_google` | `/connect Enter Google Enter` | 122x40 | 4 | no |
 | `inv_slash_terminal_esc` | `/terminal Escape Enter` | 122x40 | 0 | yes |
-| `inv2_palette_settings` | `C-p s c r o l l` | 122x40 | 3 | no |
+| `inv2_palette_settings` | `C-p s c r o l l` | 122x40 | 0 | yes |
 | `inv2_palette_verbosity` | `C-p v e r b` | 122x40 | 0 | yes |
 | `inv2_settings_markdown` | `/settings Enter m a r k` | 122x40 | 0 | yes |
 | `inv2_settings_grouping` | `/settings Enter g r o u p` | 122x40 | 0 | yes |
-| `inv2_settings_diffs` | `/settings Enter d i f f` | 122x40 | 2 | no |
+| `inv2_settings_diffs` | `/settings Enter d i f f` | 122x40 | 0 | yes |
 | `inv2_settings_terminal` | `/settings Enter w i n d o w` | 122x40 | 0 | yes |
 | `inv2_connect_openrouter` | `/connect Enter OpenRouter Enter` | 122x40 | 4 | no |
-| `inv2_slash_lsp_status` | `/status Enter` | 122x40 | 1 | no |
+| `inv2_slash_lsp_status` | `/status Enter` | 122x40 | 0 | yes |
 
 ## Stub-Provider Turn & Connected-Model Scenarios
 
@@ -165,15 +165,15 @@ Combined Total: **135 / 181** identical
 | `inv2_init_server_cmd_122x40` | inv server command /init Esc Enter connected | 122x40 | 8 | no |
 | `be_cfg_custom_agent_dialog_122x40` | backend cfg.agents custom primary agent in /agents | 122x40 | 1 | no |
 | `be_cfg_disabled_agent_122x40` | backend cfg.agents.disabled hides plan agent | 122x40 | 1 | no |
-| `be_cfg_custom_cmd_slash_122x40` | backend cfg.commands custom slash command popup | 122x40 | 2 | no |
+| `be_cfg_custom_cmd_slash_122x40` | backend cfg.commands custom slash command popup | 122x40 | 0 | yes |
 | `be_cfg_custom_cmd_run_122x40` | backend cfg.commands custom command execution | 122x40 | 2 | no |
 | `be_cfg_markdown_agent_122x40` | backend cfg.disc:markdown-frontmatter .opencode/agents | 122x40 | 1 | no |
-| `be_cfg_markdown_cmd_122x40` | backend cfg.disc:markdown-frontmatter .opencode/commands | 122x40 | 2 | no |
+| `be_cfg_markdown_cmd_122x40` | backend cfg.disc:markdown-frontmatter .opencode/commands | 122x40 | 0 | yes |
 | `be_cfg_custom_skill_122x40` | backend cfg.disc workspace skill in /skills | 122x40 | 0 | yes |
 | `be_cfg_theme_nord_122x40` | backend config theme=nord selected in /themes | 122x40 | 2 | no |
-| `be_cfg_env_sub_122x40` | backend cfg.disc:var-env {env:USER} substitution | 122x40 | 1 | no |
+| `be_cfg_env_sub_122x40` | backend cfg.disc:var-env {env:USER} substitution | 122x40 | 0 | yes |
 | `be_perm_deny_shell_122x40` | backend perm.match shell=deny blocks tool call | 122x40 | 0 | yes |
-| `be_session_rename_122x40` | backend session /rename <title> updates title | 122x40 | 2 | no |
+| `be_session_rename_122x40` | backend session /rename <title> updates title | 122x40 | 0 | yes |
 | `be_session_timeline_122x40` | backend tui-routes:dialog:timeline Ctrl+X g | 122x40 | 0 | yes |
 | `be_session_export_dialog_122x40` | backend tui.ui:dialog-export-options /export | 122x40 | 0 | yes |
 | `be_session_undo_122x40` | backend session /undo reverts turn | 122x40 | 0 | yes |

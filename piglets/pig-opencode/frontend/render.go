@@ -1528,10 +1528,8 @@ func (s *session) renderSessionTabBarLocked(width int, footer fe.Footer, hasFoot
 	} else {
 		tabText = "   " + ansiBold + fgHex(s.theme.Text) + bgHex(tabBg) + title + ansiReset
 	}
-	tabW := visibleWidth(tabText) + 11
-	if tabW < 26 {
-		tabW = 26
-	}
+	// Upstream session-tabs-model.ts: single tab uses maxTabWidth (32), capped at width-4.
+	tabW := 32
 	if tabW > width-4 {
 		tabW = width - 4
 	}
@@ -2065,6 +2063,11 @@ func (s *session) renderStructuredAutocompleteLocked(ac *fe.Autocomplete, width 
 	selBg := s.theme.selectionBg()
 	selBorder := s.theme.selectionBorder()
 	rightRail := fgHex(s.theme.Border) + pageBg + "┃" + ansiReset
+	// Upstream autocomplete.tsx:507-512 pads every slash command display to
+	// max(allRegisteredCommands)+2 (where longest built-in command `/worktrees` / `/automation` is 11 -> 13).
+	if ac.IsSlash && maxCmdW < 11 {
+		maxCmdW = 11
+	}
 	if maxCmdW > 22 {
 		maxCmdW = 22
 	}

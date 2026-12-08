@@ -331,6 +331,9 @@ type session struct {
 	groupExpanded        map[string]bool
 	expandedToolIDs      map[string]bool
 	diffViewMode         string // "" (auto) | "unified" | "split"
+	diffSinglePatch      bool
+	scrollSpeed          float64 // 0 defaults to 3.00 (upstream dialog-config.tsx:243)
+	scrollAcceleration   bool
 	showScrollbar        bool
 	showTranscriptImages bool
 	permCard             permissionCardState
@@ -1135,15 +1138,22 @@ func (s *session) parseScrollInputLocked(data string) (delta int, jumpBottom boo
 		return 0, false, false
 	}
 
+	wheelStep := 3
+	if s.scrollSpeed > 0 {
+		wheelStep = int(s.scrollSpeed + 0.5)
+		if wheelStep < 1 {
+			wheelStep = 1
+		}
+	}
 	// SGR mouse wheel: \x1b[<64;x;yM (wheel up) / \x1b[<65;x;yM (wheel down).
 	if strings.HasPrefix(data, "\x1b[<") && (strings.HasSuffix(data, "M") || strings.HasSuffix(data, "m")) {
 		body := data[3 : len(data)-1]
 		if semi := strings.IndexByte(body, ';'); semi > 0 {
 			switch body[:semi] {
 			case "64":
-				return 3, false, true
+				return wheelStep, false, true
 			case "65":
-				return -3, false, true
+				return -wheelStep, false, true
 			}
 		}
 	}
@@ -1152,9 +1162,9 @@ func (s *session) parseScrollInputLocked(data string) (delta int, jumpBottom boo
 	if len(data) == 6 && strings.HasPrefix(data, "\x1b[M") {
 		switch data[3] {
 		case 96:
-			return 3, false, true
+			return wheelStep, false, true
 		case 97:
-			return -3, false, true
+			return -wheelStep, false, true
 		}
 	}
 	return 0, false, false
@@ -1438,6 +1448,11 @@ func (s *session) filteredPaletteItemsLocked() []paletteItem {
 		{"Layout", "Diffs", "diff layout split diff unified diff"},
 		{"Wrapping", "Diffs", "diff wrap word wrap line wrap"},
 		{"File tree", "Diffs", "diff files"},
+		{"Single patch", "Diffs", "one file selected file"},
+		{"Scroll speed", "Input", "scrolling"},
+		{"Acceleration", "Input", "scroll acceleration"},
+		{"Mouse", "Input", "mouse capture"},
+		{"Image previews", "Input", "attachments clipboard images prompt"},
 		{"Window title", "Terminal", "terminal title tab title"},
 		{"Copy behavior", "Terminal", "selection clipboard"},
 		{"Developer tools", "Debug", "debug bar developer tools"},

@@ -1675,6 +1675,69 @@ func (s *session) openSettingsDialogLocked() {
 			aux.diffTreeOpen = !aux.diffTreeOpen
 			return DialogActionResult{Handled: true}
 		}},
+		{Value: "diffs.single", Title: "Single patch", Category: "Diffs", SearchText: "one file selected file", Choice: &DialogSelectChoiceSpec{Value: func() string {
+			if s.diffSinglePatch {
+				return "on"
+			}
+			return "off"
+		}()}, FooterOverhang: 2, Detail: "Whether diffs show one file at a time", OnSelect: func(_ *dialogManager) DialogActionResult {
+			s.diffSinglePatch = !s.diffSinglePatch
+			if top := dm.Active(); top != nil && top.Select != nil {
+				next := "off"
+				if s.diffSinglePatch {
+					next = "on"
+				}
+				for i := range top.Select.Cfg.Options {
+					if top.Select.Cfg.Options[i].Value == "diffs.single" && top.Select.Cfg.Options[i].Choice != nil {
+						top.Select.Cfg.Options[i].Choice.Value = next
+					}
+				}
+			}
+			return DialogActionResult{Handled: true}
+		}},
+		{Value: "scroll.speed", Title: "Scroll speed", Category: "Input", SearchText: "scrolling", Choice: &DialogSelectChoiceSpec{Value: func() string {
+			sp := s.scrollSpeed
+			if sp <= 0 {
+				sp = 3
+			}
+			return fmt.Sprintf("%.2f", sp)
+		}()}, FooterOverhang: 2, Detail: "How far each scroll step moves", OnSelect: func(_ *dialogManager) DialogActionResult {
+			if s.scrollSpeed <= 0 {
+				s.scrollSpeed = 3
+			}
+			s.scrollSpeed += 0.25
+			if s.scrollSpeed > 10 {
+				s.scrollSpeed = 0.25
+			}
+			if top := dm.Active(); top != nil && top.Select != nil {
+				for i := range top.Select.Cfg.Options {
+					if top.Select.Cfg.Options[i].Value == "scroll.speed" && top.Select.Cfg.Options[i].Choice != nil {
+						top.Select.Cfg.Options[i].Choice.Value = fmt.Sprintf("%.2f", s.scrollSpeed)
+					}
+				}
+			}
+			return DialogActionResult{Handled: true}
+		}},
+		{Value: "scroll.acceleration", Title: "Acceleration", Category: "Input", SearchText: "scroll acceleration", Choice: &DialogSelectChoiceSpec{Value: func() string {
+			if s.scrollAcceleration {
+				return "on"
+			}
+			return "off"
+		}()}, FooterOverhang: 2, Detail: "Whether scrolling speeds up the faster you scroll", OnSelect: func(_ *dialogManager) DialogActionResult {
+			s.scrollAcceleration = !s.scrollAcceleration
+			if top := dm.Active(); top != nil && top.Select != nil {
+				next := "off"
+				if s.scrollAcceleration {
+					next = "on"
+				}
+				for i := range top.Select.Cfg.Options {
+					if top.Select.Cfg.Options[i].Value == "scroll.acceleration" && top.Select.Cfg.Options[i].Choice != nil {
+						top.Select.Cfg.Options[i].Choice.Value = next
+					}
+				}
+			}
+			return DialogActionResult{Handled: true}
+		}},
 		{Value: "prompt.image_preview", Title: "Image previews", Category: "Input", SearchText: "attachments clipboard images prompt", Choice: &DialogSelectChoiceSpec{Value: "off"}, FooterOverhang: 2, Detail: "Whether attached images are previewed in the prompt"},
 		{Value: "terminal.title", Title: "Window title", Category: "Terminal", SearchText: "terminal title tab title", Choice: &DialogSelectChoiceSpec{Value: "on"}, FooterOverhang: 2, Detail: "Whether the window title shows the current session"},
 		{Value: "terminal.copy", Title: "Copy behavior", Category: "Terminal", SearchText: "selection clipboard", Choice: &DialogSelectChoiceSpec{Value: "select"}, FooterOverhang: 2, Detail: "Whether selecting text copies it"},
@@ -1903,8 +1966,9 @@ func (s *session) openOpenDialogLocked() {
 		if s.cols > 0 && s.cols-2 < dialogW {
 			dialogW = s.cols - 2
 		}
-		// Upstream dialog-open.tsx:252-255: dialogSelectContentWidth(large=88) = 88 - 10 = 78.
-		avail := dialogW - 10 - visibleWidth(proj)
+		// Upstream dialog-open.tsx:252-255 & dialog-select.tsx:129-132:
+		// dialogSelectContentWidth(large=88) = 88 - DIALOG_LIST_INSET*2 - 4 = 88 - 8 - 4 = 76.
+		avail := dialogW - 12 - visibleWidth(proj)
 		if isGit {
 			avail -= 2
 		}

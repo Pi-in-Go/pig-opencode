@@ -1059,6 +1059,8 @@ func (s *session) renderDialogAlertLocked(a *DialogAlertState, cols int) []strin
 		}
 		out = append(out, s.dialogRow(bgHex(bg)+strings.Repeat(" ", pad)+ansiReset+btn, inset, innerW))
 	}
+	// Upstream DialogLayout (ui/dialog.tsx:165) always applies paddingBottom={1}.
+	out = append(out, s.dialogRow("", inset, innerW))
 	return out
 }
 

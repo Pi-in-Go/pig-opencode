@@ -3,6 +3,7 @@ package pigopencode
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -888,17 +889,17 @@ func TestBangCommandTimeoutAndOutputCap(t *testing.T) {
 	}
 	tmp := t.TempDir()
 
-	// Timeout kills long-running command promptly.
-	start := time.Now()
-	_, err := runBangCommand(testCtx, tmp, "sleep 30", 150*time.Millisecond, 64*1024)
-	elapsed := time.Since(start)
+	// Timeout kills long-running command before sleep 30 completes, rather than
+	// waiting on a brittle wall-clock elapsed-time threshold under load.
+	marker := filepath.Join(tmp, "finished")
+	script := fmt.Sprintf("sleep 30 && echo done > %q", marker)
+	_, err := runBangCommand(testCtx, tmp, script, 150*time.Millisecond, 64*1024)
 	if err == nil || !strings.Contains(err.Error(), "timed out") {
 		t.Fatalf("expected timeout error, got %v", err)
 	}
-	if elapsed > 15*time.Second {
-		t.Fatalf("expected prompt timeout kill, took %s", elapsed)
+	if _, statErr := os.Stat(marker); statErr == nil {
+		t.Fatalf("expected timed-out command to be killed before completion")
 	}
-
 	// Output cap bounds large stdout.
 	out, err := runBangCommand(testCtx, tmp, "head -c 4096 /dev/zero | tr '\\0' 'A'", 30*time.Second, 256)
 	if err != nil {

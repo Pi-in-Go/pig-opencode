@@ -1743,7 +1743,7 @@ const __catalog = %s;
 const __mcpIndex = %s;
 const __bridgeURL = %s;
 const __bridgeToken = %s;
-const __nativeFetch = globalThis.fetch;
+const __nativeFetch = globalThis.fetch.bind(globalThis);
 const __logs = [];
 const console = {
   log: (...a) => __logs.push(a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')),
@@ -1811,7 +1811,7 @@ async function __call(method, args) {
   return data.result;
 }
 // Permission-checked fetch routed through Go bridge (blocks file:, credentials, enforces webfetch per hop).
-async function fetch(url, init) {
+const fetch = async (url, init) => {
   const res = await __call('codemode.fetch', {
     url: String(url),
     method: (init && init.method) || 'GET',
@@ -1826,7 +1826,7 @@ async function fetch(url, init) {
     text: async () => res.body,
     json: async () => JSON.parse(res.body),
   };
-}
+};
 const __sessionApi = {
   rename: (opts) => __call('opencode.session_rename', opts),
   read: (opts) => __call('opencode.session_read', opts),
