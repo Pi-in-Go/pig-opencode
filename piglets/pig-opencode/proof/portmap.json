@@ -87,6 +87,10 @@
         {
           "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
           "symbol": "TestOpenCodeV243ToolsPatchExecuteUndoAndModelPolicy"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/v251_parity_test.go",
+          "symbol": "TestV251ExecuteDescriptionAndParallelToolPrompt"
         }
       ]
     },
@@ -432,6 +436,10 @@
         {
           "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
           "symbol": "TestEditWriteBashGlobGrepTodoSkillWebFetch"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/v251_parity_test.go",
+          "symbol": "TestV251ShellCwdRenameToWorkdir"
         }
       ]
     },
@@ -946,12 +954,20 @@
         {
           "file": "components/pig-opencode/extensions/pig-opencode/commands_v2.go",
           "symbol": "cmdSpeed"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/provider_hooks.go",
+          "symbol": "mapSpeedToServiceTier"
         }
       ],
       "unitTests": [
         {
           "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
           "symbol": "TestV243CommandsAndCodeModeBridge"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/core_wire_test.go",
+          "symbol": "TestSpeedCommandSetsProviderServiceTier"
         }
       ]
     },
@@ -1594,12 +1610,20 @@
         {
           "file": "components/pig-opencode/extensions/pig-opencode/config.go",
           "symbol": "OpenCodeConfig"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/lsp.go",
+          "symbol": "lspManager"
         }
       ],
       "unitTests": [
         {
           "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
           "symbol": "TestV243ConfigFieldsPromptFormatterWebsearchSnapshots"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/lsp_test.go",
+          "symbol": "TestLSPManagerDiagnosticsAndConfigLifecycle"
         }
       ]
     },
@@ -2865,6 +2889,4630 @@
         {
           "file": "piglets/pig-opencode/frontend/frontend_test.go",
           "symbol": "TestAll47OpenCodeV243ThemesResolve"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:inline-and-block-primitives",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "extractExecuteNestedCalls"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:edit",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:write",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:patch",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:execute",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        },
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionTimelineMessageActionsAndExecuteDetailModals"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:read",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "countMatchesFromOutput"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:glob",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:grep",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:websearch",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestStructuredTranscriptNodesAndFormSubmit"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:subagent",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestStructuredTranscriptNodesAndFormSubmit"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:question",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestStructuredTranscriptNodesAndFormSubmit"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:todowrite",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:skill",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:generic",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderEnhancedToolCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:tool:diagnostics",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_tools.go",
+          "symbol": "session.renderToolDiagnosticsLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionToolRenderersSplitDiffWriteExecuteDiagnostics"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:card:permission-prompt",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_cards.go",
+          "symbol": "session.renderPermissionCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionInlinePermissionCardAndRejectReason"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:card:permission-reject-reason",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_cards.go",
+          "symbol": "session.renderPermissionCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionInlinePermissionCardAndRejectReason"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:group:activity",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_groups.go",
+          "symbol": "isActivityGroupNode"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionGroupsVerbosityCompactionAndQueuedDock"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:group:reasoning",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_groups.go",
+          "symbol": "summarizeExplorationRun"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionGroupsVerbosityCompactionAndQueuedDock"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:group:exploration",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_groups.go",
+          "symbol": "summarizeActivityRun"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionGroupsVerbosityCompactionAndQueuedDock"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:group:verbosity-cycle",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend.go",
+          "symbol": "session.HandleInput"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionGroupsVerbosityCompactionAndQueuedDock"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:entry:compaction-message",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_groups.go",
+          "symbol": "session.renderReasoningGroupLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionGroupsVerbosityCompactionAndQueuedDock"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:entry:compaction-queued",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_groups.go",
+          "symbol": "session.renderReasoningGroupLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionGroupsVerbosityCompactionAndQueuedDock"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:entry:assistant-retry",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_groups.go",
+          "symbol": "session.renderCompactionDividerLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionGroupsVerbosityCompactionAndQueuedDock"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:entry:assistant-footer",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_groups.go",
+          "symbol": "session.renderAssistantRetryLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionGroupsVerbosityCompactionAndQueuedDock"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:session:queued-prompt-dock",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_groups.go",
+          "symbol": "session.renderAssistantRetryLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionGroupsVerbosityCompactionAndQueuedDock"
+        },
+        {
+          "file": "piglets/pig-opencode/frontend/tern_native_test.go",
+          "symbol": "TestTernNativeOverlayDismissConfirmAndQueuedMessages"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestQueuedPromptsAndSwitchBridge"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:session:queued-prompts-dialog",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_dialogs.go",
+          "symbol": "session.renderQueuedPromptsModalLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestQueuedPromptsAndSwitchBridge"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:session:jump-to-latest",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_dialogs.go",
+          "symbol": "session.renderMessageActionsModalLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionTimelineMessageActionsAndExecuteDetailModals"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:session:sidebar-esc-narrow",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend.go",
+          "symbol": "session.HandleInput"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestCommandPaletteModalAndExecution"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:find:bar-and-navigation",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_cards.go",
+          "symbol": "session.applyFindHighlightToLineLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionFindBarHighlightingAndNavigation"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:find:in-transcript-highlighting",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_cards.go",
+          "symbol": "session.recomputeFindMatchesLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionFindBarHighlightingAndNavigation"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:dialog:timeline",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_dialogs.go",
+          "symbol": "session.handleSessionModalInputLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionTimelineMessageActionsAndExecuteDetailModals"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:dialog:message-actions",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_dialogs.go",
+          "symbol": "session.handleSessionModalInputLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionTimelineMessageActionsAndExecuteDetailModals"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:dialog:execute-detail",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_dialogs.go",
+          "symbol": "session.renderSessionModalLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionTimelineMessageActionsAndExecuteDetailModals"
+        }
+      ]
+    },
+    {
+      "id": "goal:status-badge",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/render.go",
+          "symbol": "session.renderMarkdownNodeLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestDefaultOpenCodeThemeAndFullScreenBackground"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.fuzzy-search",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.search-in-title",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.MoveSection"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.sections-flatten",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.Filtered"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.empty-nomatch",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.HandleMouse"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.keyboard-nav",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_manager.go",
+          "symbol": "session.updateActiveDialogCursorLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.section-nav",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.SetFilter"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.mouse-interaction",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.MoveEnd"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.selection-reconciliation",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.grouped"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.row-chrome",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.Render"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.detail-pane",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.Render"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.action-bar",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.Render"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.choice-states",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectChoiceSpec.Format"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.imperative-ref",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.Flat"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-integration.priority-list",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "parseModelItemsFromSelector"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-integration.autoconnect-entry",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_components.go",
+          "symbol": "OpenIntegrationDialog"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestModelSessionMCPThemeExportIntegrationDialogs"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-integration.manage-connections",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_components.go",
+          "symbol": "openIntegrationManageConnections"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestModelSessionMCPThemeExportIntegrationDialogs"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-integration.manage-rename",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_components.go",
+          "symbol": "openIntegrationManageConnections"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestModelSessionMCPThemeExportIntegrationDialogs"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-integration.manage-delete",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_components.go",
+          "symbol": "openIntegrationManageConnections"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestModelSessionMCPThemeExportIntegrationDialogs"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-integration.form-engine",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_integration_forms.go",
+          "symbol": "IntegrationFormEngine"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:select-controller",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "SelectPolicy"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestSelectControllerParity"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog.container",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_manager.go",
+          "symbol": "session.handleSelectorDialogInputLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestModelSessionMCPThemeExportIntegrationDialogs"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog.stack-focus",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_manager.go",
+          "symbol": "dialogManager"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog.header",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.MoveSection"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog.layout-footer-buttons",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectState.Render"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectConfig"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-select.choice",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_select.go",
+          "symbol": "DialogSelectChoiceSpec.Format"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-alert",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "session.loadModelsDevServicesLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-confirm",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "session.openSessionsDialogLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-export-options",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_manager.go",
+          "symbol": "session.renderDialogConfirmLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestModelSessionMCPThemeExportIntegrationDialogs"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:dialog-export-result",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_manager.go",
+          "symbol": "session.renderDialogExportOptionsLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestModelSessionMCPThemeExportIntegrationDialogs"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:toast.display",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "buildDefaultIntegrations"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.ui:toast.queue-hover-action",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_manager.go",
+          "symbol": "toastRect"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestModelSessionMCPThemeExportIntegrationDialogs"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-model",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "session.maybeInterceptSlashCommandLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-session-list",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "humanizeProviderName"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-session-rename",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "session.loadModelFavoritesLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-mcp",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "session.currentModelKeyLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-theme-list",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "session.maybeInterceptSlashCommandLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-stash",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "session.loadModelsDevServicesLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:command-palette",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_components.go",
+          "symbol": "session.OpenThemeListDialog"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogSelectFuzzySectionsNavDetailActionsMouse"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:cmd:session.interrupt",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "session.ensurePromptLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:cmd:shell-mode.exit-ctrlc",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "ComputePromptMetadataLayout"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:mode:exit-words",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "ParseReferenceMention"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:paste:bracketed-and-queue",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "formatRelativeTime"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:paste:summary-chip-and-expand",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "promptState.DeleteChipAtBackspace"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:chips:extmark-sync-and-undo",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "promptState.ArmOrConfirmInterrupt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:attach:limits",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "ChipKind"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:attach:mime-images",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "readSingleLocalAttachment"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:attach:mime-pdf",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "readSingleLocalAttachment"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:attach:mime-svg",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "readSingleLocalAttachment"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:attach:path-parsing",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "attachmentMimeByExt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.stash",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "serviceCatalogEntry"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.stash.pop",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "session.toggleModelFavoriteLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptFeaturesChipsInterruptPasteStashMetadata"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.stash.list",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "session.loadModelsDevServicesLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:draft-stash:tab-persistence",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "session.handleTabMouseLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestClimbParityDialogsAndTabDrafts"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:meta:responsive-layout",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/render.go",
+          "symbol": "session.renderSessionLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestDefaultOpenCodeThemeAndFullScreenBackground"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:spinner:dots",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/render.go",
+          "symbol": "session.renderSessionLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestDefaultOpenCodeThemeAndFullScreenBackground"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:spinner:arcs",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "TabSpinners"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:spinner:quadrants",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "TabSpinners"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:spinner:line",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "TabSpinners"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:unread-marker:small-dot",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "TabUnreadMarkers"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:unread-marker:dot",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "TabUnreadMarkers"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:unread-marker:square",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "TabUnreadMarkers"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:unread-marker:large-square",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "TabUnreadMarkers"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:tabs:indicator-badges",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "TabIndicatorGlyph"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:tabs:feedback-colors",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "TabIndicatorGlyph"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:tabs:context-menu",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "session.handleTabMouseLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:horizontal:adaptive-strip",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/render.go",
+          "symbol": "session.renderSessionLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestDefaultOpenCodeThemeAndFullScreenBackground"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:horizontal:plus-and-promoted-new-tab",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "session.renderTabsStripLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:horizontal:middle-click-close",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "session.handleTabMouseLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "tui-tabs-frame:horizontal:drag-reorder-and-click-select",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/tabs_strip.go",
+          "symbol": "session.handleTabMouseLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestTabsStripIndicatorsContextMenu"
+        }
+      ]
+    },
+    {
+      "id": "engine:theme.discovery",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/themes.go",
+          "symbol": "generateSystemGrayScale"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestThemesSystemLightDarkCustomDiscovery"
+        }
+      ]
+    },
+    {
+      "id": "system-prompt.template:anthropic",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/prompt.go",
+          "symbol": "ApplyModelSystemPrompt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestApplyModelSystemPromptAllSixTemplates"
+        }
+      ]
+    },
+    {
+      "id": "system-prompt.template:gpt",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/prompt.go",
+          "symbol": "ApplyModelSystemPrompt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestApplyModelSystemPromptAllSixTemplates"
+        }
+      ]
+    },
+    {
+      "id": "system-prompt.template:gpt-6.2",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/prompt.go",
+          "symbol": "ApplyModelSystemPrompt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestApplyModelSystemPromptAllSixTemplates"
+        }
+      ]
+    },
+    {
+      "id": "system-prompt.template:gpt-astra",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/prompt.go",
+          "symbol": "ApplyModelSystemPrompt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestApplyModelSystemPromptAllSixTemplates"
+        }
+      ]
+    },
+    {
+      "id": "system-prompt.template:meta",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/prompt.go",
+          "symbol": "ApplyModelSystemPrompt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestApplyModelSystemPromptAllSixTemplates"
+        }
+      ]
+    },
+    {
+      "id": "system-prompt.template:trinity",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/prompt.go",
+          "symbol": "ApplyModelSystemPrompt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestApplyModelSystemPromptAllSixTemplates"
+        }
+      ]
+    },
+    {
+      "id": "skill.builtin:opencode",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills.go",
+          "symbol": "builtinSkillReportMD"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestBuiltinSkillsOpenCodeAndReport"
+        }
+      ]
+    },
+    {
+      "id": "skill.builtin:opencode.api-section",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills.go",
+          "symbol": "RegisterBuiltinSkills"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestBuiltinSkillsOpenCodeAndReport"
+        }
+      ]
+    },
+    {
+      "id": "skill.builtin:report",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills.go",
+          "symbol": "RegisterBuiltinSkills"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestBuiltinSkillsOpenCodeAndReport"
+        }
+      ]
+    },
+    {
+      "id": "perm.match:wildcard-trailing-space-star",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "PermissionEngine.Check"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestPermissionWildcardCaseAndPolicyLayers"
+        }
+      ]
+    },
+    {
+      "id": "perm.match:case-insensitive-paths",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "IsPathPermissionAction"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestPermissionWildcardCaseAndPolicyLayers"
+        }
+      ]
+    },
+    {
+      "id": "perm.match:home-expansion",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "PermissionSite"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestPermissionWildcardCaseAndPolicyLayers"
+        }
+      ]
+    },
+    {
+      "id": "perm.match:policy-restrict",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "EvaluateManagedPolicy"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestPermissionWildcardCaseAndPolicyLayers"
+        }
+      ]
+    },
+    {
+      "id": "perm.match:policy-fallback-saved",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "normalizeAction"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestPermissionWildcardCaseAndPolicyLayers"
+        }
+      ]
+    },
+    {
+      "id": "perm.match:effect-lattice",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "PermissionEngine.EvaluateForOS"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestPermissionWildcardCaseAndPolicyLayers"
+        }
+      ]
+    },
+    {
+      "id": "perm.match:whole-action-denied",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "foldReachableEffects"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestPermissionWildcardCaseAndPolicyLayers"
+        }
+      ]
+    },
+    {
+      "id": "perm.match:unattended",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "PermissionEngine.Check"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestPermissionWildcardCaseAndPolicyLayers"
+        }
+      ]
+    },
+    {
+      "id": "perm.match:reply-lifecycle",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "PermissionEngine.ScopedRules"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestPermissionWildcardCaseAndPolicyLayers"
+        }
+      ]
+    },
+    {
+      "id": "perm.match:nested-calls",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "PermissionEngine.resolvedShell"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestPermissionWildcardCaseAndPolicyLayers"
+        }
+      ]
+    },
+    {
+      "id": "cfg.disc:var-env",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "OpenCodeConfig"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestConfigSubstitutionsV2ShapesAndManagedPolicies"
+        }
+      ]
+    },
+    {
+      "id": "cfg.disc:var-file",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "StripJSONC"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestConfigSubstitutionsV2ShapesAndManagedPolicies"
+        }
+      ]
+    },
+    {
+      "id": "cfg.disc:system-dir",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "StripJSONC"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestConfigSubstitutionsV2ShapesAndManagedPolicies"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/v251_parity_test.go",
+          "symbol": "TestV251ConfigGlobalNestedOpenCodeAndMacOSMDMPaths"
+        }
+      ]
+    },
+    {
+      "id": "cfg.disc:macos-mdm-plist",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "StripJSONC"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestConfigSubstitutionsV2ShapesAndManagedPolicies"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/v251_parity_test.go",
+          "symbol": "TestV251ConfigGlobalNestedOpenCodeAndMacOSMDMPaths"
+        }
+      ]
+    },
+    {
+      "id": "cfg.disc:managed-precedence",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "isHarnessDropInDisabled"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestConfigSubstitutionsV2ShapesAndManagedPolicies"
+        }
+      ]
+    },
+    {
+      "id": "policy.eval:reverse-precedence",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "matchRulePatternForOS"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestConfigSubstitutionsV2ShapesAndManagedPolicies"
+        }
+      ]
+    },
+    {
+      "id": "policy.action:tool.use",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/permissions.go",
+          "symbol": "EvaluateManagedPolicy"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestConfigSubstitutionsV2ShapesAndManagedPolicies"
+        }
+      ]
+    },
+    {
+      "id": "policy.action:mcp.use",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "LoadOpenCodeConfigWithTrust"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestConfigSubstitutionsV2ShapesAndManagedPolicies"
+        }
+      ]
+    },
+    {
+      "id": "policy.action:skill.use",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "LoadOpenCodeConfigWithTrust"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestConfigSubstitutionsV2ShapesAndManagedPolicies"
+        }
+      ]
+    },
+    {
+      "id": "policy.action:provider.use",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "LoadOpenCodeConfigWithTrust"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestConfigSubstitutionsV2ShapesAndManagedPolicies"
+        }
+      ]
+    },
+    {
+      "id": "policy.action:websearch.use",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/tools_v2.go",
+          "symbol": "runtimeState.handleWebSearch"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestConfigSubstitutionsV2ShapesAndManagedPolicies"
+        }
+      ]
+    },
+    {
+      "id": "slash:/goal",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/goal.go",
+          "symbol": "runtimeState.setGoal"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
+          "symbol": "TestV243CommandsAndCodeModeBridge"
+        }
+      ]
+    },
+    {
+      "id": "slash:/variants",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/commands.go",
+          "symbol": "runtimeState.registerCommands"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
+          "symbol": "TestV243CommandsAndCodeModeBridge"
+        }
+      ]
+    },
+    {
+      "id": "slash:/speed",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/commands_v2.go",
+          "symbol": "cmdSpeed"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/provider_hooks.go",
+          "symbol": "mapSpeedToServiceTier"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
+          "symbol": "TestV243CommandsAndCodeModeBridge"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/core_wire_test.go",
+          "symbol": "TestSpeedCommandSetsProviderServiceTier"
+        }
+      ]
+    },
+    {
+      "id": "slash:/connect",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/commands_v2.go",
+          "symbol": "runtimeState.registerV2Commands"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
+          "symbol": "TestV243CommandsAndCodeModeBridge"
+        }
+      ]
+    },
+    {
+      "id": "slash:/open",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_wiring.go",
+          "symbol": "session.maybeInterceptSlashCommandLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestClimbParityDialogsAndTabDrafts"
+        }
+      ]
+    },
+    {
+      "id": "plugin.builtin:opencode.prompt.openai",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/prompt.go",
+          "symbol": "ApplyModelSystemPrompt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestApplyModelSystemPromptAllSixTemplates"
+        }
+      ]
+    },
+    {
+      "id": "plugin.builtin:opencode.prompt.anthropic",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/prompt.go",
+          "symbol": "ApplyModelSystemPrompt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestApplyModelSystemPromptAllSixTemplates"
+        }
+      ]
+    },
+    {
+      "id": "plugin.builtin:opencode.prompt.arcee",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/prompt.go",
+          "symbol": "ApplyModelSystemPrompt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestApplyModelSystemPromptAllSixTemplates"
+        }
+      ]
+    },
+    {
+      "id": "plugin.builtin:opencode.prompt.meta",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/prompt.go",
+          "symbol": "ApplyModelSystemPrompt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestApplyModelSystemPromptAllSixTemplates"
+        }
+      ]
+    },
+    {
+      "id": "plugin.builtin:opencode.skill",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills.go",
+          "symbol": "builtinSkillReportMD"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestBuiltinSkillsOpenCodeAndReport"
+        }
+      ]
+    },
+    {
+      "id": "plugin.builtin:opencode.tool.input.repair",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/tools.go",
+          "symbol": "registerRepairedTool"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
+          "symbol": "TestEditWriteBashGlobGrepTodoSkillWebFetch"
+        }
+      ]
+    },
+    {
+      "id": "plugin.builtin:opencode.fork-notice",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/tool_repair.go",
+          "symbol": "isCompatibleWithType"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestToolInputRepairAndForkTitleAndMCPDefaults"
+        }
+      ]
+    },
+    {
+      "id": "plugin.builtin:opencode.goal",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/goal.go",
+          "symbol": "parseGoalReviewVerdict"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
+          "symbol": "TestV243CommandsAndCodeModeBridge"
+        }
+      ]
+    },
+    {
+      "id": "plugin.builtin:opencode.mcp.codemode.defaults",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "ApplyMCPCodeModeDefaults"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestToolInputRepairAndForkTitleAndMCPDefaults"
+        }
+      ]
+    },
+    {
+      "id": "mcp:plugin.codemode-defaults",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "ApplyMCPCodeModeDefaults"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestToolInputRepairAndForkTitleAndMCPDefaults"
+        }
+      ]
+    },
+    {
+      "id": "codemode:runtime.bm25-search",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/tools_v2.go",
+          "symbol": "runtimeState.codeModeSessionInterrupt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
+          "symbol": "TestOpenCodeV243ToolsPatchExecuteUndoAndModelPolicy"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/v251_parity_test.go",
+          "symbol": "TestV251CodeModeFetchRedirectsAndNonASCIISearch"
+        }
+      ]
+    },
+    {
+      "id": "codemode:runtime.mcp-tool-bridging",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/tools_v2.go",
+          "symbol": "searchTinyFish"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
+          "symbol": "TestOpenCodeV243ToolsPatchExecuteUndoAndModelPolicy"
+        }
+      ]
+    },
+    {
+      "id": "codemode:fetch.http-and-permissions",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/tools_v2.go",
+          "symbol": "runtimeState.buildCodeModeCatalog"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
+          "symbol": "TestOpenCodeV243ToolsPatchExecuteUndoAndModelPolicy"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/v251_parity_test.go",
+          "symbol": "TestV251CodeModeFetchRedirectsAndNonASCIISearch"
+        }
+      ]
+    },
+    {
+      "id": "projector.rule:fork-title-numbering",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/session_ops.go",
+          "symbol": "forkNumberSuffixRE"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port_test.go",
+          "symbol": "TestToolInputRepairAndForkTitleAndMCPDefaults"
+        }
+      ]
+    },
+    {
+      "id": "session.fork:boundary-copy",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/session_ops.go",
+          "symbol": "runtimeState.cmdFork"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
+          "symbol": "TestUpstreamOpenCodeSessionDiscoveryAndTranslation"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:entry:agent-switched",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.ingestSwitchStatusLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:entry:model-switched",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.ingestSwitchStatusLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:entry:location-switched",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.ingestSwitchStatusLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:entry:free-limit-notice",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderInstructionsGroupLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:entry:turn-token-usage",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderInstructionsGroupLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:group:instructions",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderSwitchNoticeLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:session:message-boundary-navigation",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderSessionImagesStripLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:session:scrollbar-toggle",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderLocationMissingCardLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:sidebar:panel",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/sidebar_panel.go",
+          "symbol": "session.renderSidebarEnhancedLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestWideVsNarrowSidebar"
+        },
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestSidebarCleanParsingNoRawJSONLeak"
+        },
+        {
+          "file": "piglets/pig-opencode/frontend/tern_native_test.go",
+          "symbol": "TestTernNativeSidebarWorkingStopAndAutocomplete"
+        }
+      ]
+    },
+    {
+      "id": "sidebar-mcp:collapse-and-click",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/sidebar_panel.go",
+          "symbol": "session.renderSidebarEnhancedLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionBtwModalDiffViewerDrawerAndSidebar"
+        }
+      ]
+    },
+    {
+      "id": "sidebar-todo:collapse",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/sidebar_panel.go",
+          "symbol": "session.renderSidebarEnhancedLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionBtwModalDiffViewerDrawerAndSidebar"
+        }
+      ]
+    },
+    {
+      "id": "sidebar-footer:onboarding-card",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/sidebar_panel.go",
+          "symbol": "session.renderSidebarEnhancedLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionBtwModalDiffViewerDrawerAndSidebar"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:composer:drawer-shell",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderBtwAnswerModalLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:composer:subagents-tab",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "composerSubagentItem"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:composer:shell-tab",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderComposerDrawerLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestRichTurnAndPermissionAndQuestionPromptsAndComposerRealData"
+        }
+      ]
+    },
+    {
+      "id": "tui-routes:card:location-missing",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "formatCommaInt"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "btw:pending-spinner",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/render.go",
+          "symbol": "session.renderSessionLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionBtwModalDiffViewerDrawerAndSidebar"
+        }
+      ]
+    },
+    {
+      "id": "btw:answer-dialog",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.syncBtwStatusLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "diff-viewer:plugin-host",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderComposerDrawerLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "diff-viewer:sources-and-base",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderComposerDrawerLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "diff-viewer:file-tree",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderComposerDrawerLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "diff-viewer:patch-rendering-and-views",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderComposerDrawerLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionBtwModalDiffViewerDrawerAndSidebar"
+        }
+      ]
+    },
+    {
+      "id": "diff-viewer:navigation-and-review",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderComposerDrawerLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "diff-viewer:help-dialog",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_features.go",
+          "symbol": "session.renderComposerDrawerLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/session_test.go",
+          "symbol": "TestSessionSwitchInstructionsTokensAndLocationMissing"
+        }
+      ]
+    },
+    {
+      "id": "prompt-footer:shell-mode-hint",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/render.go",
+          "symbol": "session.renderSessionLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestDefaultOpenCodeThemeAndFullScreenBackground"
+        }
+      ]
+    },
+    {
+      "id": "palette:session.verbosity.cycle",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend.go",
+          "symbol": "Frontend"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestCommandPaletteModalAndExecution"
+        }
+      ]
+    },
+    {
+      "id": "palette:session.queued_prompts",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend.go",
+          "symbol": "Frontend"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestCommandPaletteModalAndExecution"
+        }
+      ]
+    },
+    {
+      "id": "palette:session.child.first",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend.go",
+          "symbol": "Frontend"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestCommandPaletteModalAndExecution"
+        }
+      ]
+    },
+    {
+      "id": "palette:session.aside",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend.go",
+          "symbol": "Frontend"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestCommandPaletteModalAndExecution"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-integration.form-text",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_integration_forms.go",
+          "symbol": "CompleteIntegrationConnect"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui.comp:dialog-integration.post-connect-sync",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_integration_forms.go",
+          "symbol": "CompleteIntegrationConnect"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestDialogWiringProductionCallersAndIntegrationForms"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:ac-trigger:directory",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "session.handlePromptInputLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptHistoryDirectoryCompletionAndV2ThemeTokens"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.history.previous",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "session.handlePromptInputLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptHistoryDirectoryCompletionAndV2ThemeTokens"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.history.next",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/prompt_features.go",
+          "symbol": "session.handlePromptInputLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptHistoryDirectoryCompletionAndV2ThemeTokens"
+        }
+      ]
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.images.view",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend.go",
+          "symbol": "session.HandleInput"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/frontend_test.go",
+          "symbol": "TestCommandPaletteModalAndExecution"
+        }
+      ]
+    },
+    {
+      "id": "engine:theme.expand",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_manager.go",
+          "symbol": "session.renderDialogAlertLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptHistoryDirectoryCompletionAndV2ThemeTokens"
+        }
+      ]
+    },
+    {
+      "id": "engine:theme.stateful.resolver",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_manager.go",
+          "symbol": "session.renderDialogAlertLocked"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "piglets/pig-opencode/frontend/dialog_prompt_tabs_test.go",
+          "symbol": "TestPromptHistoryDirectoryCompletionAndV2ThemeTokens"
+        }
+      ]
+    },
+    {
+      "id": "cfg.model.short",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config_v2.go",
+          "symbol": "ParseModelSelection"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.model.providerID",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config_v2.go",
+          "symbol": "ModelSelection"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.model.model",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config_v2.go",
+          "symbol": "ModelSelection"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.model.variant",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config_v2.go",
+          "symbol": "ModelSelection"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.agents.model",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "AgentConfig"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.agents.request",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/provider_hooks.go",
+          "symbol": "runtimeState.applyBeforeProviderHeaders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port3_test.go",
+          "symbol": "TestProviderHooksVerbosityAndOverlays"
+        }
+      ]
+    },
+    {
+      "id": "cfg.agents.system",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/prompt.go",
+          "symbol": "BuildSystemPromptWithModel"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.agents.color",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/provider_hooks.go",
+          "symbol": "EnsureHomeMemoryWorkspace"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port3_test.go",
+          "symbol": "TestProviderHooksVerbosityAndOverlays"
+        }
+      ]
+    },
+    {
+      "id": "cfg.agents.disabled",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension.go",
+          "symbol": "limitedBuffer.Write"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.commands.model",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/commands.go",
+          "symbol": "buildExportJSON"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.commands.subagent",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/commands.go",
+          "symbol": "buildExportJSON"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.experimental.all_flags",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config_v2.go",
+          "symbol": "knownFeatureFlags"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.experimental.policies",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "OpenCodeConfig.mergeConfigBytes"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "flag:model_speeds",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/commands_v2.go",
+          "symbol": "runtimeState.cmdRename"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "flag:home_memory",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/provider_hooks.go",
+          "symbol": "EnsureHomeMemoryWorkspace"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port3_test.go",
+          "symbol": "TestProviderHooksVerbosityAndOverlays"
+        },
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/core_wire_test.go",
+          "symbol": "TestHomeMemoryBeforeAgentStartWire"
+        }
+      ]
+    },
+    {
+      "id": "flag:project_overlay",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "LoadOpenCodeConfigWithTrust"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestPatchGlobalShellAndProjectOverlayAndFrontmatter"
+        }
+      ]
+    },
+    {
+      "id": "cfg.formatter.boolean",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/tools_edit.go",
+          "symbol": "runtimeState.runFormattersForFile"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.mcp.timeout",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "OpenCodeConfig.mergeConfigBytes"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.mcp.servers",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "OpenCodeConfig.mergeConfigBytes"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.mcp.server.local.cwd",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredMCPServers"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.mcp.server.disabled",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredMCPServers"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.mcp.server.codemode",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredMCPServers"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.mcp.server.timeout",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredMCPServers"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.mcp.server.remote.oauth",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredMCPServers"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.canonical",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port3_test.go",
+          "symbol": "TestProviderHooksVerbosityAndOverlays"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.env",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.package",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.compatibility",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.settings",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.headers",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.body",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/provider_hooks.go",
+          "symbol": "runtimeState.applyBeforeProviderRequest"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port3_test.go",
+          "symbol": "TestProviderHooksVerbosityAndOverlays"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.modelID",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.type",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.family",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.releaseDate",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.compatibility",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.package",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.overlays",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/provider_hooks.go",
+          "symbol": "runtimeState.applyBeforeProviderRequest"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port3_test.go",
+          "symbol": "TestProviderHooksVerbosityAndOverlays"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.capabilities",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.variants",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/provider_hooks.go",
+          "symbol": "runtimeState.applyBeforeProviderRequest"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port3_test.go",
+          "symbol": "TestProviderHooksVerbosityAndOverlays"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.cost",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.disabled",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.providers.models.limit",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/mcp_provider.go",
+          "symbol": "runtimeState.registerConfiguredProviders"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.websearch.disabled",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension.go",
+          "symbol": "Extension"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.websearch.provider",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/tools_v2.go",
+          "symbol": "runtimeState.handleWebSearch"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestWebSearchFirecrawlAndTinyFishAndTavilyKeyless"
+        }
+      ]
+    },
+    {
+      "id": "cfg.worktree.directory",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/commands_v2.go",
+          "symbol": "parseGitWorktreePorcelain"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.shell.patch",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/commands_v3.go",
+          "symbol": "safeHostReload"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port3_test.go",
+          "symbol": "TestSlashCommandsV3RegisteredAndExecutable"
+        }
+      ]
+    },
+    {
+      "id": "cfg.disc:project-overlay",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "LoadOpenCodeConfigWithTrust"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestPatchGlobalShellAndProjectOverlayAndFrontmatter"
+        }
+      ]
+    },
+    {
+      "id": "cfg.disc:compat-dirs",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "LoadOpenCodeConfigWithTrust"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.disc:v1-normalize",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "extractPoliciesFromBytes"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.disc:markdown-frontmatter",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config_v2.go",
+          "symbol": "fetchRemoteText"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestPatchGlobalShellAndProjectOverlayAndFrontmatter"
+        }
+      ]
+    },
+    {
+      "id": "cfg.disc:instruction-urls",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "OpenCodeConfig.discoverInstructions"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.disc:skill-urls",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "OpenCodeConfig.discoverAgents"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.env:OPENCODE_FLAGS",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config_v2.go",
+          "symbol": "knownFeatureFlags"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.env:OPENCODE_DISABLE_FREE_MODELS",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/commands.go",
+          "symbol": "runtimeState.cmdModels"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "cfg.env:OPENCODE_TERMINAL",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/tools.go",
+          "symbol": "runtimeState.handleShell"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/extension_test.go",
+          "symbol": "TestEditWriteBashGlobGrepTodoSkillWebFetch"
+        }
+      ]
+    },
+    {
+      "id": "cfg.env:OPENCODE_REPO_CLONE_GITHUB_BASE_URL",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "mergeProviderEntry"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port3_test.go",
+          "symbol": "TestHomeMemoryAndMCPCodeModePromptWiring"
+        }
+      ]
+    },
+    {
+      "id": "policy.action:integration.connect",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/commands_v2.go",
+          "symbol": "runtimeState.cmdConnect"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "policy.action:integration.use",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/config.go",
+          "symbol": "LoadOpenCodeConfigWithTrust"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestConfigV2ModelsAgentsCompactionLSPMCPProviders"
+        }
+      ]
+    },
+    {
+      "id": "skill.builtin:opencode.api-index",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "BuiltinSkillVirtualFiles"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:agent",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:automation",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:blob",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:command",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:form",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:generate",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:info",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:location",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:model",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:permission",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:project",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:provider",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.index",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.active",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.agent",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.command",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.compact",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.context",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.diff",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.fork",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.form",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.generate",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.inbox",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.interrupt",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.message",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.model",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.permission",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.prompt",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.synthetic",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:session.wait",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:skill",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:vcs",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
+        }
+      ]
+    },
+    {
+      "id": "skill.opencode.api:worktree",
+      "status": "PORTED",
+      "code": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/builtin_skills_api.go",
+          "symbol": "openCodeAPIGroups"
+        }
+      ],
+      "unitTests": [
+        {
+          "file": "components/pig-opencode/extensions/pig-opencode/parity_port2_test.go",
+          "symbol": "TestBuiltinSkillAPIDocsAll34URIs"
         }
       ]
     }

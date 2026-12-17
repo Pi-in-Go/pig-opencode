@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // OpenCodeThemes lists all 35 upstream OpenCode v2.4.3 built-in themes in alphabetical order
@@ -560,7 +560,15 @@ func (s *runtimeState) cmdStatus(ctx sdk.Context) error {
 	}
 	fmt.Fprintf(&b, "  Skills:   %d discovered\n", len(cfg.DiscoveredSkills))
 	fmt.Fprintf(&b, "  MCP:      %s\n", formatMCPStatus(cfg, regMCP))
-	if len(cfg.LSP) > 0 {
+	if cfg.LSPDisabled {
+		fmt.Fprintf(&b, "  LSP:      disabled\n")
+	} else if snaps := s.lsp.statusSnapshots(cfg); len(snaps) > 0 {
+		var parts []string
+		for _, sn := range snaps {
+			parts = append(parts, fmt.Sprintf("%s=%s", sn.Name, sn.Status))
+		}
+		fmt.Fprintf(&b, "  LSP:      %d configured (%s)\n", len(snaps), strings.Join(parts, ", "))
+	} else if len(cfg.LSP) > 0 {
 		fmt.Fprintf(&b, "  LSP:      %d configured\n", len(cfg.LSP))
 	}
 	if sp := s.getSpeed(); sp != "" && sp != "standard" {
@@ -905,7 +913,14 @@ func (s *runtimeState) publishRevertStatus(ctx sdk.Context) {
 	var files []map[string]any
 	if count > 0 {
 		seen := make(map[string]bool)
-		cwd := s.effectiveCwd(ctx)
+		cwd := s.cwd
+		if cwd == "" {
+			if c := ctx.Cwd(); c != "" {
+				cwd = c
+			} else if d, err := os.Getwd(); err == nil {
+				cwd = d
+			}
+		}
 		for _, frame := range s.redoStack {
 			for absPath, snap := range frame.Files {
 				if seen[absPath] {
@@ -1135,29 +1150,92 @@ func (s *runtimeState) cmdExport(ctx sdk.Context, args string) error {
 		return nil
 	}
 
+	modified := s.getModifiedFiles()
+	agent := s.getAgent()
+	model := safeModelQualified(ctx)
+
+	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+		ctx.Notify(fmt.Sprintf("Failed to create export directory: %v", err), "warning")
+		return nil
+	}
+	var payload []byte
+	if asJSON {
+		payload = buildExportJSON(sessionName, cwd, agent, model, branch, modified, sanitize)
+	} else {
+		payload = buildExportMarkdown(sessionName, cwd, agent, model, branch, modified, sanitize)
+	}
+	if err := atomicWriteFile(outPath, payload, 0o600); err != nil {
+		ctx.Notify(fmt.Sprintf("Failed to write export file %s: %v", outPath, err), "warning")
+		return nil
+	}
+	_ = ctx.CopyToClipboard(outPath)
+	if !quiet {
+		ctx.Notify(fmt.Sprintf("Exported session transcript to %s", outPath), "info")
+	}
+	return nil
+}
+
+// sanitizeExportInputs redacts sensitive session fields (title, directory,
+// modified file paths, message content, and tool call arguments) when sanitize is true.
+func sanitizeExportInputs(sessionName, cwd string, branch []sdk.BranchEntry, modified []string, sanitize bool) (string, string, []sdk.BranchEntry, []string) {
+	if !sanitize {
+		return sessionName, cwd, branch, modified
+	}
+	title := "[redacted:session-title]"
+	dir := "/[redacted:session-directory]"
+	modOut := make([]string, len(modified))
+	for i := range modified {
+		modOut[i] = fmt.Sprintf("[redacted:file:%d]", i)
+	}
+	branchOut := make([]sdk.BranchEntry, len(branch))
+	for i, entry := range branch {
+		cp := entry
+		if cp.Type == "message" {
+			if strings.TrimSpace(cp.Content) != "" {
+				cp.Content = fmt.Sprintf("[redacted:%s:%d]", cp.Role, i)
+			}
+			if len(cp.ToolCalls) > 0 {
+				calls := make([]sdk.ToolCallInfo, len(cp.ToolCalls))
+				for j, tc := range cp.ToolCalls {
+					if tc.Args != "" {
+						tc.Args = fmt.Sprintf("[redacted:tool-args:%d:%d]", i, j)
+					}
+					calls[j] = tc
+				}
+				cp.ToolCalls = calls
+			}
+		}
+		branchOut[i] = cp
+	}
+	return title, dir, branchOut, modOut
+}
+
+// buildExportMarkdown formats a session transcript as Markdown, applying redaction
+// when sanitize is true.
+func buildExportMarkdown(sessionName, cwd, agent, model string, branch []sdk.BranchEntry, modified []string, sanitize bool) []byte {
+	title, dir, branchOut, modOut := sanitizeExportInputs(sessionName, cwd, branch, modified, sanitize)
 	var b strings.Builder
 	fmt.Fprintf(&b, "# OpenCode Session Export\n\n")
-	fmt.Fprintf(&b, "- **Session**: %s\n", sessionName)
+	fmt.Fprintf(&b, "- **Session**: %s\n", title)
 	fmt.Fprintf(&b, "- **Exported**: %s\n", time.Now().Format(time.RFC3339))
-	fmt.Fprintf(&b, "- **Agent**: %s\n", s.getAgent())
-	if m := safeModelQualified(ctx); m != "" {
-		fmt.Fprintf(&b, "- **Model**: %s\n", m)
+	fmt.Fprintf(&b, "- **Agent**: %s\n", agent)
+	if model != "" {
+		fmt.Fprintf(&b, "- **Model**: %s\n", model)
 	}
-	fmt.Fprintf(&b, "- **Working Directory**: %s\n", cwd)
-	modified := s.getModifiedFiles()
-	if len(modified) > 0 {
+	fmt.Fprintf(&b, "- **Working Directory**: %s\n", dir)
+	if len(modOut) > 0 {
 		b.WriteString("\n## Modified Files\n\n")
-		for _, f := range modified {
+		for _, f := range modOut {
 			fmt.Fprintf(&b, "- `%s`\n", f)
 		}
 	}
-	if len(branch) > 0 || len(modified) > 0 {
+	if len(branchOut) > 0 || len(modOut) > 0 {
 		b.WriteString("\n## Summary\n\n```\n")
-		b.WriteString(GenerateSessionSummary(branch, modified))
+		b.WriteString(GenerateSessionSummary(branchOut, modOut))
 		b.WriteString("\n```\n")
 	}
 	b.WriteString("\n## Transcript\n\n")
-	for _, entry := range branch {
+	for _, entry := range branchOut {
 		if entry.Type != "message" {
 			continue
 		}
@@ -1183,73 +1261,34 @@ func (s *runtimeState) cmdExport(ctx sdk.Context, args string) error {
 			fmt.Fprintf(&b, "#### Tool Result (`%s`, %s)\n\n```\n%s\n```\n\n", entry.ToolName, status, truncateSingleLine(entry.Content, 400))
 		}
 	}
-
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
-		ctx.Notify(fmt.Sprintf("Failed to create export directory: %v", err), "warning")
-		return nil
-	}
-	var payload []byte
-	if asJSON {
-		payload = buildExportJSON(sessionName, cwd, s.getAgent(), safeModelQualified(ctx), branch, modified, sanitize)
-	} else {
-		payload = []byte(b.String())
-	}
-	if err := atomicWriteFile(outPath, payload, 0o600); err != nil {
-		ctx.Notify(fmt.Sprintf("Failed to write export file %s: %v", outPath, err), "warning")
-		return nil
-	}
-	_ = ctx.CopyToClipboard(outPath)
-	if !quiet {
-		ctx.Notify(fmt.Sprintf("Exported session transcript to %s", outPath), "info")
-	}
-	return nil
+	return []byte(b.String())
 }
 
 // buildExportJSON formats a session transcript as JSON, optionally redacting sensitive
 // content (title, directory, message text, tool arguments and outputs) matching upstream
 // packages/core/src/session/transfer.ts:219-362 when sanitize is true.
 func buildExportJSON(sessionName, cwd, agent, model string, branch []sdk.BranchEntry, modified []string, sanitize bool) []byte {
-	title := sessionName
-	dir := cwd
-	if sanitize {
-		title = "[redacted:session-title]"
-		dir = "/[redacted:session-directory]"
-	}
-	msgs := make([]map[string]any, 0, len(branch))
-	for i, entry := range branch {
+	title, dir, branchOut, modOut := sanitizeExportInputs(sessionName, cwd, branch, modified, sanitize)
+	msgs := make([]map[string]any, 0, len(branchOut))
+	for _, entry := range branchOut {
 		if entry.Type != "message" {
 			continue
 		}
-		content := entry.Content
-		if sanitize && strings.TrimSpace(content) != "" {
-			content = fmt.Sprintf("[redacted:%s:%d]", entry.Role, i)
-		}
 		m := map[string]any{
 			"role":    entry.Role,
-			"content": content,
+			"content": entry.Content,
 		}
 		if entry.ToolName != "" {
 			m["toolName"] = entry.ToolName
 		}
 		if len(entry.ToolCalls) > 0 {
 			calls := make([]map[string]any, 0, len(entry.ToolCalls))
-			for j, tc := range entry.ToolCalls {
-				args := tc.Args
-				if sanitize && args != "" {
-					args = fmt.Sprintf("[redacted:tool-args:%d:%d]", i, j)
-				}
-				calls = append(calls, map[string]any{"name": tc.Name, "args": args})
+			for _, tc := range entry.ToolCalls {
+				calls = append(calls, map[string]any{"name": tc.Name, "args": tc.Args})
 			}
 			m["toolCalls"] = calls
 		}
 		msgs = append(msgs, m)
-	}
-	modOut := modified
-	if sanitize && len(modified) > 0 {
-		modOut = make([]string, len(modified))
-		for i := range modified {
-			modOut[i] = fmt.Sprintf("[redacted:file:%d]", i)
-		}
 	}
 	doc := map[string]any{
 		"info": map[string]any{
@@ -1353,7 +1392,7 @@ func (s *runtimeState) cmdSkills(ctx sdk.Context) error {
 
 func (s *runtimeState) cmdHelp(ctx sdk.Context) error {
 	help := strings.Join([]string{
-		"OpenCode v2.4.4 commands:",
+		"OpenCode v2.5.1 commands:",
 		"  /agents [name]     Switch agent (build, plan, custom) [alias: /agent]",
 		"  /btw <question>    Ask an ephemeral side question from current context",
 		"  /build             Switch to build mode",
@@ -1369,7 +1408,7 @@ func (s *runtimeState) cmdHelp(ctx sdk.Context) error {
 		"  /exit /quit /q     Exit OpenCode",
 		"  /export [path]     Export session transcript to Markdown",
 		"  /find <query>      Search messages in current session",
-		"  /highlights        Show OpenCode v2.4.4 release highlights",
+		"  /highlights        Show OpenCode v2.5.1 release highlights",
 		"  /init              Generate AGENTS.md for this repository",
 		"  /mcps              List registered & configured MCP servers",
 		"  /models [spec]     List or switch models (--recent cycles previous)",
@@ -1386,7 +1425,7 @@ func (s *runtimeState) cmdHelp(ctx sdk.Context) error {
 		"  /speed [tier]      Toggle or set model speed tier (standard|fast)",
 		"  /stats             Show session statistics (turns, tools, tokens, cost)",
 		"  /status            Show agent, model, config, skills, MCP, modified files",
-		"  /themes [name]     Switch OpenCode theme (48 themes)",
+		"  /themes [name]     Switch OpenCode theme (47 themes)",
 		"  /thinking [level]  Cycle or set thinking level [alias: /variants]",
 		"  /timeline          Browse conversation branch timeline and jump",
 		"  /undo              Revert last turn's file edits & conversation branch",

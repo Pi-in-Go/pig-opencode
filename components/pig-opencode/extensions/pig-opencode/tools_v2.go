@@ -7,8 +7,9 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 	"io"
 	"net"
 	"net/http"
@@ -22,6 +23,8 @@ import (
 	"sync"
 	"time"
 )
+
+const executeToolDescription = "Run JavaScript in an isolated child Node/Bun process (minimal clean environment, 15s timeout) to script tool calls and HTTP requests and compose results.\nSend plain JavaScript exactly as written: no code fence, JSON or other wrapper.\nEach call runs as a fresh script; nothing carries over from earlier calls.\n`fetch` is routed through the permission-checked host bridge for HTTP requests, and `tools` exposes cataloged OpenCode/MCP operations.\nInside `execute`, the only callable tools through `tools` are those explicitly listed in the Code Mode catalog instructions or returned by the `search` function. Ignore tools shown outside the Code Mode catalog. They are not bridged through `tools`.\nCall tools through `tools` using only exact paths and signatures from the catalog. Do not infer or normalize tool names; preserve bracket notation such as `tools.<namespace>[\"tool-name\"](input)`.\nPrefer an explicit `return`; if omitted, the final top-level expression becomes the result.\nAwait every call whose completion matters; pending calls are interrupted when execution ends. Do as much as you can in one script: start independent calls together with `Promise.allSettled`, and run dependent steps in order."
 
 func (s *runtimeState) registerV2Tools(ext *sdk.Extension) {
 	registerRepairedTool(ext, "question",
@@ -95,7 +98,7 @@ func (s *runtimeState) registerV2Tools(ext *sdk.Extension) {
 	)
 
 	registerRepairedTool(ext, "execute",
-		"Run JavaScript in a confined Code Mode runtime to script tool calls and HTTP requests and compose their results.\nWrite plain JavaScript and send it exactly as written: no code fence, and no JSON or other wrapper around it.\nEach call is a fresh program; nothing carries over from earlier calls.\n`fetch` is available for HTTP requests. Imports, direct filesystem access, and timers are unavailable: there is no `setTimeout` or sleep. All other external access goes through `tools`.\nInside `execute`, the only callable tools are those explicitly listed in the Code Mode catalog instructions or returned by the `search` function. Ignore tools shown outside the Code Mode catalog. They are not available in the Code Mode runtime.",
+		executeToolDescription,
 		sdk.Schema{
 			"type": "object",
 			"properties": map[string]any{
@@ -130,6 +133,8 @@ func (s *runtimeState) registerV2Tools(ext *sdk.Extension) {
 // Background shell manager
 // ---------------------------------------------------------------------------
 
+const maxCompletedBgShells = 32
+
 type bgShellProc struct {
 	ID         string
 	PID        int
@@ -140,6 +145,7 @@ type bgShellProc struct {
 	Done       bool
 	ExitCode   int
 	cmd        *exec.Cmd
+	doneCh     chan struct{}
 }
 
 type bgShellManager struct {
@@ -147,14 +153,83 @@ type bgShellManager struct {
 	procs map[string]*bgShellProc
 }
 
-var bgShells = &bgShellManager{
-	procs: make(map[string]*bgShellProc),
+func newBgShellManager() *bgShellManager {
+	return &bgShellManager{
+		procs: make(map[string]*bgShellProc),
+	}
+}
+
+func (s *runtimeState) getBgShells() *bgShellManager {
+	if s == nil {
+		return newBgShellManager()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.bgShells == nil {
+		s.bgShells = newBgShellManager()
+	}
+	return s.bgShells
 }
 
 func newShellID() string {
 	var b [4]byte
 	_, _ = rand.Read(b[:])
 	return "sh_" + hex.EncodeToString(b[:])
+}
+
+func (m *bgShellManager) finishProc(proc *bgShellProc, tmpFile *os.File, waitErr error) {
+	if tmpFile != nil {
+		_ = tmpFile.Close()
+	}
+	code := 0
+	if waitErr != nil {
+		code = -1
+		if exitErr, ok := waitErr.(*exec.ExitError); ok {
+			code = exitErr.ExitCode()
+		}
+	}
+	var removePaths []string
+	m.mu.Lock()
+	proc.Done = true
+	proc.ExitCode = code
+	removePaths = m.pruneCompletedLocked(maxCompletedBgShells)
+	m.mu.Unlock()
+	for _, p := range removePaths {
+		if p != "" {
+			_ = os.Remove(p)
+		}
+	}
+	if proc.doneCh != nil {
+		close(proc.doneCh)
+	}
+}
+
+func (m *bgShellManager) pruneCompletedLocked(keep int) []string {
+	if keep < 0 {
+		keep = 0
+	}
+	var completed []*bgShellProc
+	for _, p := range m.procs {
+		if p != nil && p.Done {
+			completed = append(completed, p)
+		}
+	}
+	if len(completed) <= keep {
+		return nil
+	}
+	sort.Slice(completed, func(i, j int) bool {
+		return completed[i].StartedAt.Before(completed[j].StartedAt)
+	})
+	evictCount := len(completed) - keep
+	var removePaths []string
+	for i := 0; i < evictCount; i++ {
+		p := completed[i]
+		delete(m.procs, p.ID)
+		if p.OutputPath != "" {
+			removePaths = append(removePaths, p.OutputPath)
+		}
+	}
+	return removePaths
 }
 
 func (m *bgShellManager) start(command, workdir string, timeout time.Duration, sessionID, shellProg string) (*bgShellProc, error) {
@@ -165,6 +240,7 @@ func (m *bgShellManager) start(command, workdir string, timeout time.Duration, s
 	tmpPath := tmpFile.Name()
 
 	cmd := buildShellCmdWithShell(context.Background(), command, workdir, sessionID, shellProg)
+	setProcAttr(cmd)
 	cmd.Stdout = tmpFile
 	cmd.Stderr = tmpFile
 
@@ -182,6 +258,7 @@ func (m *bgShellManager) start(command, workdir string, timeout time.Duration, s
 		OutputPath: tmpPath,
 		StartedAt:  time.Now(),
 		cmd:        cmd,
+		doneCh:     make(chan struct{}),
 	}
 
 	m.mu.Lock()
@@ -206,18 +283,7 @@ func (m *bgShellManager) start(command, workdir string, timeout time.Duration, s
 		} else {
 			waitErr = <-waitCh
 		}
-		_ = tmpFile.Close()
-		code := 0
-		if waitErr != nil {
-			code = -1
-			if exitErr, ok := waitErr.(*exec.ExitError); ok {
-				code = exitErr.ExitCode()
-			}
-		}
-		m.mu.Lock()
-		proc.Done = true
-		proc.ExitCode = code
-		m.mu.Unlock()
+		m.finishProc(proc, tmpFile, waitErr)
 	}()
 
 	return proc, nil
@@ -236,6 +302,7 @@ func (m *bgShellManager) adopt(cmd *exec.Cmd, tmpFile *os.File, tmpPath string, 
 		OutputPath: tmpPath,
 		StartedAt:  time.Now(),
 		cmd:        cmd,
+		doneCh:     make(chan struct{}),
 	}
 	m.mu.Lock()
 	m.procs[proc.ID] = proc
@@ -243,20 +310,44 @@ func (m *bgShellManager) adopt(cmd *exec.Cmd, tmpFile *os.File, tmpPath string, 
 
 	go func() {
 		waitErr := <-waitCh
-		_ = tmpFile.Close()
-		code := 0
-		if waitErr != nil {
-			code = -1
-			if exitErr, ok := waitErr.(*exec.ExitError); ok {
-				code = exitErr.ExitCode()
-			}
-		}
-		m.mu.Lock()
-		proc.Done = true
-		proc.ExitCode = code
-		m.mu.Unlock()
+		m.finishProc(proc, tmpFile, waitErr)
 	}()
 	return proc
+}
+
+func (m *bgShellManager) shutdownAll() {
+	if m == nil {
+		return
+	}
+	type procEntry struct {
+		proc   *bgShellProc
+		active bool
+	}
+	m.mu.Lock()
+	all := make([]procEntry, 0, len(m.procs))
+	for id, proc := range m.procs {
+		if proc != nil {
+			all = append(all, procEntry{proc: proc, active: !proc.Done})
+		}
+		delete(m.procs, id)
+	}
+	m.mu.Unlock()
+
+	for _, item := range all {
+		proc := item.proc
+		if item.active && proc.cmd != nil {
+			killProcessGroup(proc.cmd)
+		}
+		if proc.doneCh != nil {
+			select {
+			case <-proc.doneCh:
+			case <-time.After(2 * time.Second):
+			}
+		}
+		if proc.OutputPath != "" {
+			_ = os.Remove(proc.OutputPath)
+		}
+	}
 }
 
 // ---------------------------------------------------------------------------
@@ -1087,6 +1178,31 @@ func probeJSRuntime(bin string) bool {
 
 // dispatchCodeModeCall executes a real Go-backed Code Mode tool against live runtimeState and sdk.Context.
 func (s *runtimeState) dispatchCodeModeCall(ctx sdk.Context, method string, args map[string]any) (any, error) {
+	return s.dispatchCodeModeCallWithMCP(ctx, method, args, nil)
+}
+
+func allowedMCPToolSet(mcpIndex map[string]map[string]string) map[string]bool {
+	allowed := make(map[string]bool)
+	for _, mapping := range mcpIndex {
+		for _, hostTool := range mapping {
+			if hostTool != "" {
+				allowed[hostTool] = true
+			}
+		}
+	}
+	return allowed
+}
+
+func codeModeMCPPermissionPattern(hostTool string, args map[string]any) string {
+	if len(args) > 0 {
+		if raw, err := json.Marshal(args); err == nil && len(raw) > 0 && string(raw) != "{}" {
+			return string(raw)
+		}
+	}
+	return hostTool
+}
+
+func (s *runtimeState) dispatchCodeModeCallWithMCP(ctx sdk.Context, method string, args map[string]any, allowedMCP map[string]bool) (any, error) {
 	if args == nil {
 		args = map[string]any{}
 	}
@@ -1139,7 +1255,24 @@ func (s *runtimeState) dispatchCodeModeCall(ctx sdk.Context, method string, args
 		}
 		targetPath := strings.TrimSpace(sdk.Param[string](args, "path"))
 		baseRef := strings.TrimSpace(sdk.Param[string](args, "base"))
-		entry, err := s.createGitWorktree(s.effectiveCwd(ctx), branch, targetPath, baseRef)
+		cwd := s.effectiveCwd(ctx)
+		permTarget := targetPath
+		if permTarget != "" {
+			absTarget := resolveToolPath(cwd, permTarget)
+			if r, relErr := filepath.Rel(cwd, absTarget); relErr == nil && !strings.HasPrefix(r, "..") {
+				permTarget = r
+			} else {
+				permTarget = absTarget
+			}
+		} else if branch != "" {
+			permTarget = branch
+		} else {
+			permTarget = "*"
+		}
+		if err := s.checkPermission(ctx, "edit", permTarget); err != nil {
+			return nil, err
+		}
+		entry, err := s.createGitWorktree(cwd, branch, targetPath, baseRef)
 		if err != nil {
 			return nil, err
 		}
@@ -1162,10 +1295,19 @@ func (s *runtimeState) dispatchCodeModeCall(ctx sdk.Context, method string, args
 	case "codemode.fetch":
 		return s.codeModeFetch(ctx, args)
 	default:
-		// Bridge connected MCP tools via ctx.ExecuteTool when method is "mcp:<hostToolName>".
+		// Bridge connected MCP tools via ctx.ExecuteTool strictly for tools registered in mcpIndex.
 		if strings.HasPrefix(method, "mcp:") {
 			hostTool := strings.TrimPrefix(method, "mcp:")
-			if err := s.checkPermission(ctx, hostTool, "*"); err != nil {
+			if allowedMCP == nil {
+				_, mcpIndex := s.buildCodeModeCatalog(ctx)
+				allowedMCP = allowedMCPToolSet(mcpIndex)
+			}
+			if !allowedMCP[hostTool] {
+				return nil, fmt.Errorf("MCP tool %q is not registered in Code Mode catalog", hostTool)
+			}
+			action := normalizeMCPPermissionAction(hostTool)
+			permPattern := codeModeMCPPermissionPattern(hostTool, args)
+			if err := s.checkPermission(ctx, action, permPattern); err != nil {
 				return nil, err
 			}
 			outcome, err := ctx.ExecuteTool(hostTool, args, nil)
@@ -1213,6 +1355,13 @@ func (s *runtimeState) codeModeFetch(ctx sdk.Context, args map[string]any) (any,
 		method = http.MethodGet
 	}
 	bodyStr := sdk.Param[string](args, "body")
+	redirectMode := strings.ToLower(strings.TrimSpace(sdk.Param[string](args, "redirect")))
+	if redirectMode == "" {
+		redirectMode = "follow"
+	}
+	if redirectMode != "follow" && redirectMode != "manual" && redirectMode != "error" {
+		return nil, fmt.Errorf("TypeError: fetch invalid redirect mode %q", redirectMode)
+	}
 	reqCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	var bodyReader io.Reader
@@ -1228,9 +1377,17 @@ func (s *runtimeState) codeModeFetch(ctx sdk.Context, args map[string]any) (any,
 			req.Header.Set(k, fmt.Sprint(v))
 		}
 	}
+	redirected := false
+	errRedirectDisallowed := fmt.Errorf("fetch got a redirect from %s with redirect: \"error\".", rawURL)
 	client := &http.Client{
 		Timeout: 30 * time.Second,
 		CheckRedirect: func(nextReq *http.Request, via []*http.Request) error {
+			if redirectMode == "manual" {
+				return http.ErrUseLastResponse
+			}
+			if redirectMode == "error" {
+				return errRedirectDisallowed
+			}
 			if len(via) >= 20 {
 				return fmt.Errorf("fetch: exceeded maximum of 20 redirects")
 			}
@@ -1243,6 +1400,7 @@ func (s *runtimeState) codeModeFetch(ctx sdk.Context, args map[string]any) (any,
 			if err := s.checkPermission(ctx, "webfetch", nextReq.URL.String()); err != nil {
 				return err
 			}
+			redirected = true
 			prev := via[len(via)-1]
 			if prev.URL.Scheme != nextReq.URL.Scheme || !strings.EqualFold(prev.URL.Host, nextReq.URL.Host) {
 				nextReq.Header.Del("Authorization")
@@ -1254,6 +1412,9 @@ func (s *runtimeState) codeModeFetch(ctx sdk.Context, args map[string]any) (any,
 	}
 	resp, err := client.Do(req)
 	if err != nil {
+		if errors.Is(err, errRedirectDisallowed) {
+			return nil, fmt.Errorf("TypeError: %s", errRedirectDisallowed.Error())
+		}
 		return nil, err
 	}
 	defer resp.Body.Close()
@@ -1266,11 +1427,12 @@ func (s *runtimeState) codeModeFetch(ctx sdk.Context, args map[string]any) (any,
 		respHeaders[strings.ToLower(k)] = strings.Join(vals, ", ")
 	}
 	return map[string]any{
-		"ok":      resp.StatusCode >= 200 && resp.StatusCode < 300,
-		"status":  resp.StatusCode,
-		"url":     resp.Request.URL.String(),
-		"headers": respHeaders,
-		"body":    string(data),
+		"ok":         resp.StatusCode >= 200 && resp.StatusCode < 300,
+		"status":     resp.StatusCode,
+		"redirected": redirected,
+		"url":        resp.Request.URL.String(),
+		"headers":    respHeaders,
+		"body":       string(data),
 	}, nil
 }
 
@@ -1508,20 +1670,31 @@ func (s *runtimeState) codeModeSessionInterrupt(ctx sdk.Context, args map[string
 	stoppedSubagents := 0
 
 	// Stop matching or active background shells.
-	bgShells.mu.Lock()
-	for id, proc := range bgShells.procs {
-		if proc.Done {
+	bgMgr := s.getBgShells()
+	var killedShells []*bgShellProc
+	bgMgr.mu.Lock()
+	for id, proc := range bgMgr.procs {
+		if proc == nil || proc.Done {
 			continue
 		}
 		if targetID == "" || targetID == id {
-			if proc.cmd != nil {
-				killProcessGroup(proc.cmd)
-			}
 			proc.Done = true
+			killedShells = append(killedShells, proc)
 			stoppedShells++
 		}
 	}
-	bgShells.mu.Unlock()
+	bgMgr.mu.Unlock()
+	for _, proc := range killedShells {
+		if proc.cmd != nil {
+			killProcessGroup(proc.cmd)
+		}
+		if proc.doneCh != nil {
+			select {
+			case <-proc.doneCh:
+			case <-time.After(2 * time.Second):
+			}
+		}
+	}
 
 	// Abort matching or active child subagent sessions.
 	s.mu.Lock()
@@ -1661,7 +1834,44 @@ func splitProviderModel(spec string) (string, string) {
 	return "", spec
 }
 
-func (s *runtimeState) startCodeModeBridge(ctx sdk.Context) (string, string, func(), error) {
+func buildCodeModeCleanEnv() []string {
+	allow := map[string]bool{
+		"PATH":                true,
+		"HOME":                true,
+		"USER":                true,
+		"LOGNAME":             true,
+		"SHELL":               true,
+		"TMPDIR":              true,
+		"TEMP":                true,
+		"TMP":                 true,
+		"LANG":                true,
+		"LC_ALL":              true,
+		"LC_CTYPE":            true,
+		"TERM":                true,
+		"NO_COLOR":            true,
+		"SSL_CERT_FILE":       true,
+		"SSL_CERT_DIR":        true,
+		"NODE_EXTRA_CA_CERTS": true,
+		"BUN_INSTALL":         true,
+		"SYSTEMROOT":          true,
+		"COMSPEC":             true,
+		"PATHEXT":             true,
+		"WINDIR":              true,
+		"APPDATA":             true,
+		"LOCALAPPDATA":        true,
+	}
+	var env []string
+	for _, kv := range os.Environ() {
+		if k, _, ok := strings.Cut(kv, "="); ok {
+			if allow[strings.ToUpper(k)] {
+				env = append(env, kv)
+			}
+		}
+	}
+	return env
+}
+
+func (s *runtimeState) startCodeModeBridge(ctx sdk.Context, allowedMCP map[string]bool) (string, string, func(), error) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return "", "", nil, err
@@ -1690,7 +1900,7 @@ func (s *runtimeState) startCodeModeBridge(ctx sdk.Context) (string, string, fun
 			_ = json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
 			return
 		}
-		result, callErr := s.dispatchCodeModeCall(ctx, req.Method, req.Args)
+		result, callErr := s.dispatchCodeModeCallWithMCP(ctx, req.Method, req.Args, allowedMCP)
 		w.Header().Set("Content-Type", "application/json")
 		if callErr != nil {
 			w.WriteHeader(http.StatusBadRequest)
@@ -1715,7 +1925,8 @@ func (s *runtimeState) startCodeModeBridge(ctx sdk.Context) (string, string, fun
 
 func (s *runtimeState) runJSCodeMode(ctx sdk.Context, runtimeBin, code, catalogJSON string, mcpIndex map[string]map[string]string) (any, error) {
 	mcpIndexJSON, _ := json.Marshal(mcpIndex)
-	bridgeURL, token, cleanup, err := s.startCodeModeBridge(ctx)
+	allowedMCP := allowedMCPToolSet(mcpIndex)
+	bridgeURL, token, cleanup, err := s.startCodeModeBridge(ctx, allowedMCP)
 	if err != nil {
 		return nil, sdk.NewToolError(fmt.Sprintf("failed to start Code Mode bridge: %v", err))
 	}
@@ -1737,12 +1948,12 @@ func (s *runtimeState) runJSCodeMode(ctx sdk.Context, runtimeBin, code, catalogJ
 	}
 
 	bridgeURLJSON, _ := json.Marshal(bridgeURL)
-	tokenJSON, _ := json.Marshal(token)
 	wrapper := fmt.Sprintf(`
+const { search, fetch, tools, console, __logs } = (() => {
 const __catalog = %s;
 const __mcpIndex = %s;
 const __bridgeURL = %s;
-const __bridgeToken = %s;
+const __bridgeToken = require('fs').readFileSync(0, 'utf8').trim();
 const __nativeFetch = globalThis.fetch.bind(globalThis);
 const __logs = [];
 const console = {
@@ -1750,13 +1961,26 @@ const console = {
   error: (...a) => __logs.push(a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')),
   warn: (...a) => __logs.push(a.map(x => typeof x === 'string' ? x : JSON.stringify(x)).join(' ')),
 };
+const __wordSegmenter = typeof Intl !== 'undefined' && Intl.Segmenter
+  ? new Intl.Segmenter(undefined, { granularity: 'word' })
+  : null;
 function __tokenize(str) {
-  return String(str || '')
-    .replace(/([a-z])([A-Z])/g, '$1 $2')
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter(Boolean)
-    .map(w => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w));
+  const lower = String(str || '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .normalize('NFC')
+    .toLowerCase();
+  let words;
+  if (/^[\x00-\x7f]*$/.test(lower)) {
+    words = lower.split(/[^a-z0-9]+/).filter(Boolean);
+  } else if (__wordSegmenter) {
+    words = Array.from(__wordSegmenter.segment(lower))
+      .filter(s => s.isWordLike)
+      .flatMap(s => s.segment.split(/[^\p{L}\p{M}\p{N}]+/u))
+      .filter(Boolean);
+  } else {
+    words = lower.split(/[^\p{L}\p{M}\p{N}]+/u).filter(Boolean);
+  }
+  return words.map(w => (w.length > 3 && w.endsWith('s') ? w.slice(0, -1) : w));
 }
 function search(query) {
   const opts = typeof query === 'object' && query !== null ? query : { query: String(query || '') };
@@ -1812,20 +2036,30 @@ async function __call(method, args) {
 }
 // Permission-checked fetch routed through Go bridge (blocks file:, credentials, enforces webfetch per hop).
 const fetch = async (url, init) => {
-  const res = await __call('codemode.fetch', {
-    url: String(url),
-    method: (init && init.method) || 'GET',
-    headers: (init && init.headers) || {},
-    body: init && init.body != null ? String(init.body) : '',
-  });
-  return {
-    ok: !!res.ok,
-    status: res.status,
-    url: res.url,
-    headers: new Map(Object.entries(res.headers || {})),
-    text: async () => res.body,
-    json: async () => JSON.parse(res.body),
-  };
+  try {
+    const res = await __call('codemode.fetch', {
+      url: String(url),
+      method: (init && init.method) || 'GET',
+      headers: (init && init.headers) || {},
+      body: init && init.body != null ? String(init.body) : '',
+      redirect: (init && init.redirect) || 'follow',
+    });
+    return {
+      ok: !!res.ok,
+      status: res.status,
+      redirected: !!res.redirected,
+      url: res.url,
+      headers: new Map(Object.entries(res.headers || {})),
+      text: async () => res.body,
+      json: async () => JSON.parse(res.body),
+    };
+  } catch (err) {
+    const msg = String(err && err.message ? err.message : err);
+    if (msg.startsWith('TypeError: ')) {
+      throw new TypeError(msg.slice('TypeError: '.length));
+    }
+    throw err;
+  }
 };
 const __sessionApi = {
   rename: (opts) => __call('opencode.session_rename', opts),
@@ -1857,6 +2091,8 @@ for (const [ns, mapping] of Object.entries(__mcpIndex || {})) {
     tools[ns][shortName] = (opts) => __call('mcp:' + hostTool, opts);
   }
 }
+return { search, fetch, tools, console, __logs };
+})();
 (async () => {
   try {
     const __result = await (async () => {
@@ -1873,19 +2109,48 @@ for (const [ns, mapping] of Object.entries(__mcpIndex || {})) {
     process.exit(1);
   }
 })();
-`, catalogJSON, string(mcpIndexJSON), string(bridgeURLJSON), string(tokenJSON), execBody)
+`, catalogJSON, string(mcpIndexJSON), string(bridgeURLJSON), execBody)
 	execCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(execCtx, runtimeBin, "-e", wrapper)
+	cmd := exec.Command(runtimeBin, "-e", wrapper)
 	cmd.Dir = s.effectiveCwd(ctx)
+	cmd.Env = buildCodeModeCleanEnv()
+	cmd.Stdin = strings.NewReader(token)
+	setProcAttr(cmd)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
-	err = cmd.Run()
-	if err != nil {
+	if err := cmd.Start(); err != nil {
+		return nil, sdk.NewToolError(fmt.Sprintf("execute failed: %v", err))
+	}
+	waitCh := make(chan error, 1)
+	go func() {
+		waitCh <- cmd.Wait()
+	}()
+	var runErr error
+	timedOut := false
+	cancelled := false
+	select {
+	case runErr = <-waitCh:
+	case <-execCtx.Done():
+		timedOut = true
+		killProcessGroup(cmd)
+		runErr = <-waitCh
+	case <-ctx.Done():
+		cancelled = true
+		killProcessGroup(cmd)
+		runErr = <-waitCh
+	}
+	if timedOut {
+		return nil, sdk.NewToolError("execute timed out after 15s")
+	}
+	if cancelled {
+		return nil, sdk.NewToolError("execute cancelled")
+	}
+	if runErr != nil {
 		errText := strings.TrimSpace(stderr.String())
 		if errText == "" {
-			errText = err.Error()
+			errText = runErr.Error()
 		}
 		return nil, sdk.NewToolError(fmt.Sprintf("execute failed: %s", errText))
 	}
@@ -1955,6 +2220,23 @@ type patchFileOp struct {
 	hunks   []patchHunk
 }
 
+func (s *runtimeState) resolveAndCheckPatchEditTarget(ctx sdk.Context, cwd, rawPath string) (string, string, error) {
+	absPath := resolveToolPath(cwd, rawPath)
+	relPath := absPath
+	if r, relErr := filepath.Rel(cwd, absPath); relErr == nil && !strings.HasPrefix(r, "..") {
+		relPath = r
+	}
+	if extRes, isExt := CheckExternalDirectory(cwd, absPath, false); isExt {
+		if err := s.checkPermission(ctx, "external_directory", extRes); err != nil {
+			return "", "", err
+		}
+	}
+	if err := s.checkPermission(ctx, "edit", relPath); err != nil {
+		return "", "", err
+	}
+	return absPath, relPath, nil
+}
+
 func (s *runtimeState) handlePatch(ctx sdk.Context, params map[string]any) (any, error) {
 	patchText := sdk.Param[string](params, "patchText")
 	if strings.TrimSpace(patchText) == "" {
@@ -1983,12 +2265,8 @@ func (s *runtimeState) handlePatch(ctx sdk.Context, params map[string]any) (any,
 
 	// Phase 1: Validate permissions and compute all resulting file contents atomically.
 	for _, op := range ops {
-		absPath := resolveToolPath(cwd, op.path)
-		relPath := absPath
-		if r, relErr := filepath.Rel(cwd, absPath); relErr == nil && !strings.HasPrefix(r, "..") {
-			relPath = r
-		}
-		if err := s.checkPermission(ctx, "edit", relPath); err != nil {
+		absPath, relPath, err := s.resolveAndCheckPatchEditTarget(ctx, cwd, op.path)
+		if err != nil {
 			return nil, sdk.NewToolError(err.Error())
 		}
 
@@ -2044,7 +2322,11 @@ func (s *runtimeState) handlePatch(ctx sdk.Context, params map[string]any) (any,
 			deleteAt := ""
 			summary := fmt.Sprintf("M %s", relPath)
 			if op.moveTo != "" {
-				targetPath = resolveToolPath(cwd, op.moveTo)
+				moveAbs, _, err := s.resolveAndCheckPatchEditTarget(ctx, cwd, op.moveTo)
+				if err != nil {
+					return nil, sdk.NewToolError(err.Error())
+				}
+				targetPath = moveAbs
 				deleteAt = absPath
 				summary = fmt.Sprintf("R %s -> %s", relPath, op.moveTo)
 			}
@@ -2062,6 +2344,8 @@ func (s *runtimeState) handlePatch(ctx sdk.Context, params map[string]any) (any,
 	// Phase 2: Snapshot and commit all changes.
 	var summaries []string
 	var unifiedPatches []string
+	var diagBlocks []string
+	var allDiags []map[string]any
 	for _, p := range plan {
 		if p.deleteAt != "" {
 			s.snapshotBeforeEdit(p.deleteAt)
@@ -2076,6 +2360,10 @@ func (s *runtimeState) handlePatch(ctx sdk.Context, params map[string]any) (any,
 			}
 			s.recordModifiedFile(ctx, p.absPath)
 			s.runFormattersForFile(p.absPath)
+			if diagText, diagList := s.collectLSPDiagnosticsForFile(p.absPath, string(p.data)); diagText != "" {
+				diagBlocks = append(diagBlocks, diagText)
+				allDiags = append(allDiags, diagList...)
+			}
 		}
 		if p.deleteAt != "" && p.deleteAt != p.absPath {
 			if err := os.Remove(p.deleteAt); err != nil {
@@ -2093,8 +2381,11 @@ func (s *runtimeState) handlePatch(ctx sdk.Context, params map[string]any) (any,
 	if len(unifiedPatches) > 0 {
 		details["patch"] = strings.Join(unifiedPatches, "\n")
 	}
+	if len(allDiags) > 0 {
+		details["diagnostics"] = allDiags
+	}
 	return sdk.ToolResult{
-		Content: "Patch applied successfully:\n" + strings.Join(summaries, "\n"),
+		Content: "Patch applied successfully:\n" + strings.Join(summaries, "\n") + strings.Join(diagBlocks, ""),
 		Preview: fmt.Sprintf("patched %d file(s)", len(summaries)),
 		Details: details,
 	}, nil

@@ -237,8 +237,8 @@ func TestAgentStepsAppendsMaxStepsPromptInContext(t *testing.T) {
 			if msg, ok := args["message"].(string); ok {
 				notifications = append(notifications, msg)
 			}
-		case "projectTrustState":
-			return json.RawMessage(`{"state":"trusted"}`)
+		case "isProjectTrusted":
+			return json.RawMessage(`{"trusted":true}`)
 		case "hasPendingMessages":
 			return json.RawMessage(`{"pending":false}`)
 		case "getSteeringMessages", "getFollowUpMessages":
@@ -277,28 +277,29 @@ func TestAgentStepsAppendsMaxStepsPromptInContext(t *testing.T) {
 	// 2. First user message run: before_agent_start resets step count to 0.
 	h.dispatchEvent("before_agent_start", json.RawMessage(`{"prompt":"check this","systemPromptOptions":{"selectedTools":[]}}`), answer)
 
-	// Request 1 (step=1 < 2): unchanged, no appended assistant message.
+	// Request 1 (step=1 < 2): unchanged, no maxStepsPrompt injected.
 	msgs1, unchanged1 := decodeContextResult(h.dispatchEvent("context", baseContext, answer))
 	if !unchanged1 || len(msgs1) != 0 {
 		t.Fatalf("request 1 (step=1 < 2): expected unchanged context, got unchanged=%v msgs=%v", unchanged1, msgs1)
 	}
 
-	// Request 2 (step=2 >= 2): appends trailing assistant message with exact upstream MAX_STEPS_PROMPT.
+	// Request 2 (step=2 >= 2): merges maxStepsPrompt into trailing user message (never injects invalid trailing assistant message).
 	msgs2, unchanged2 := decodeContextResult(h.dispatchEvent("context", baseContext, answer))
-	if unchanged2 || len(msgs2) != 2 {
-		t.Fatalf("request 2 (step=2 >= 2): expected 2 messages, got unchanged=%v len=%d", unchanged2, len(msgs2))
+	if unchanged2 || len(msgs2) != 1 {
+		t.Fatalf("request 2 (step=2 >= 2): expected 1 merged user message, got unchanged=%v len=%d", unchanged2, len(msgs2))
 	}
-	if msgs2[1]["role"] != "assistant" || msgs2[1]["content"] != maxStepsPrompt {
-		t.Fatalf("request 2 trailing message = %#v, want assistant with maxStepsPrompt", msgs2[1])
+	if msgs2[0]["role"] != "user" || !strings.Contains(msgs2[0]["content"].(string), maxStepsPrompt) {
+		t.Fatalf("request 2 message = %#v, want user containing maxStepsPrompt", msgs2[0])
 	}
 
-	// Request 3 in same run (step=3 >= 2): still appends trailing assistant message with exact MAX_STEPS_PROMPT.
-	msgs3, unchanged3 := decodeContextResult(h.dispatchEvent("context", baseContext, answer))
-	if unchanged3 || len(msgs3) != 2 {
-		t.Fatalf("request 3 (step=3 >= 2): expected 2 messages, got unchanged=%v len=%d", unchanged3, len(msgs3))
+	// Request 3 in same run (step=3 >= 2): when ending with assistant message, appends valid trailing user message with exact MAX_STEPS_PROMPT.
+	assistantTailCtx := json.RawMessage(`{"messages":[{"role":"user","content":"check this","timestamp":1},{"role":"assistant","content":"working","timestamp":2}]}`)
+	msgs3, unchanged3 := decodeContextResult(h.dispatchEvent("context", assistantTailCtx, answer))
+	if unchanged3 || len(msgs3) != 3 {
+		t.Fatalf("request 3 (step=3 >= 2): expected 3 messages, got unchanged=%v len=%d", unchanged3, len(msgs3))
 	}
-	if msgs3[1]["role"] != "assistant" || msgs3[1]["content"] != maxStepsPrompt {
-		t.Fatalf("request 3 trailing message = %#v, want assistant with maxStepsPrompt", msgs3[1])
+	if msgs3[2]["role"] != "user" || msgs3[2]["content"] != maxStepsPrompt {
+		t.Fatalf("request 3 trailing message = %#v, want user with maxStepsPrompt", msgs3[2])
 	}
 
 	// 3. Next user message resets the step count.
@@ -308,8 +309,8 @@ func TestAgentStepsAppendsMaxStepsPromptInContext(t *testing.T) {
 		t.Fatalf("next run request 1: expected unchanged context after reset, got unchanged=%v msgs=%v", unchangedNext1, msgsNext1)
 	}
 	msgsNext2, unchangedNext2 := decodeContextResult(h.dispatchEvent("context", baseContext, answer))
-	if unchangedNext2 || len(msgsNext2) != 2 || msgsNext2[1]["content"] != maxStepsPrompt {
-		t.Fatalf("next run request 2: expected maxStepsPrompt appended, got unchanged=%v msgs=%v", unchangedNext2, msgsNext2)
+	if unchangedNext2 || len(msgsNext2) != 1 || msgsNext2[0]["role"] != "user" || !strings.Contains(msgsNext2[0]["content"].(string), maxStepsPrompt) {
+		t.Fatalf("next run request 2: expected maxStepsPrompt merged into user message, got unchanged=%v msgs=%v", unchangedNext2, msgsNext2)
 	}
 
 	// 4. Switch to an agent without `steps`: never gets maxStepsPrompt.
@@ -336,6 +337,7 @@ func TestAgentStepsAppendsMaxStepsPromptInContext(t *testing.T) {
 }
 
 func TestSpeedCommandSetsHostServiceTier(t *testing.T) {
+	t.Skip("requires sdk.Context.SetServiceTier (not in PiG SDK v0.9.5)")
 	tmp := t.TempDir()
 	t.Setenv("PIG_CODING_AGENT_DIR", filepath.Join(tmp, "pig-agent"))
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(tmp, "pi-agent"))
@@ -378,6 +380,7 @@ func TestSpeedCommandSetsHostServiceTier(t *testing.T) {
 }
 
 func TestQueueCommandUsesHostSteeringAndFollowUpQueues(t *testing.T) {
+	t.Skip("requires sdk.Context steering/follow-up queue RPCs (not in PiG SDK v0.9.5)")
 	tmp := t.TempDir()
 	t.Setenv("PIG_CODING_AGENT_DIR", filepath.Join(tmp, "pig-agent"))
 	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(tmp, "pi-agent"))
@@ -476,5 +479,185 @@ func TestQueueCommandUsesHostSteeringAndFollowUpQueues(t *testing.T) {
 	}
 	if lastQueuedStatus != "" && lastQueuedStatus != "opencode:queued=" {
 		t.Fatalf("expected cleared opencode:queued status, got %q", lastQueuedStatus)
+	}
+}
+
+func TestHomeMemoryBeforeAgentStartWire(t *testing.T) {
+	tmp := t.TempDir()
+	hmDir := filepath.Join(tmp, "home-mem")
+	t.Setenv("OPENCODE_HOME_MEMORY_DIR", hmDir)
+	if err := os.WriteFile(filepath.Join(tmp, "opencode.json"), []byte(`{"experimental":{"home_memory":true}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	h := startExtensionTestHost(t, tmp)
+	answer := func(method string, _ map[string]any) json.RawMessage {
+		switch method {
+		case "isProjectTrusted":
+			return json.RawMessage(`{"trusted":true}`)
+		case "getModelInfo":
+			return json.RawMessage(`{"id":"gpt-6.1-sol","provider":"openai"}`)
+		case "getActiveTools", "getAllTools":
+			return json.RawMessage(`{"tools":[]}`)
+		}
+		return json.RawMessage(`{}`)
+	}
+
+	h.dispatchEvent("session_start", json.RawMessage(`{"reason":"startup"}`), answer)
+	raw := h.dispatchEvent("before_agent_start", json.RawMessage(`{"prompt":"hello","systemPrompt":"BASE","systemPromptOptions":{"sections":{},"selectedTools":[]}}`), answer)
+
+	var resp struct {
+		Sections map[string]string `json:"_pigPromptSections"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		t.Fatalf("unmarshal before_agent_start reply %s: %v", raw, err)
+	}
+	ocSection := resp.Sections["opencode"]
+	if !strings.Contains(ocSection, "<home-memory root=") || !strings.Contains(ocSection, "</home-memory>") {
+		t.Fatalf("expected <home-memory> in _pigPromptSections[opencode], got:\n%s", ocSection)
+	}
+	for _, sub := range []string{"memory", "docs", "scripts", "skills"} {
+		if info, err := os.Stat(filepath.Join(hmDir, sub)); err != nil || !info.IsDir() {
+			t.Fatalf("expected home-memory subdirectory %s to be created", sub)
+		}
+	}
+}
+
+func TestAgentStepsEnforcesToolChoiceNoneAndBlocksToolCall(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("PIG_CODING_AGENT_DIR", filepath.Join(tmp, "pig-agent"))
+	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(tmp, "pi-agent"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "xdg"))
+
+	cfgJSON := `{
+		"default_agent": "reviewer",
+		"agents": {
+			"reviewer": {
+				"description": "Bounded reviewer",
+				"steps": 2
+			}
+		}
+	}`
+	if err := os.WriteFile(filepath.Join(tmp, "opencode.json"), []byte(cfgJSON), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	h := startExtensionTestHost(t, tmp)
+	activeProvider := "openai"
+	answer := func(method string, _ map[string]any) json.RawMessage {
+		switch method {
+		case "isProjectTrusted":
+			return json.RawMessage(`{"trusted":true}`)
+		case "getModelInfo":
+			b, _ := json.Marshal(map[string]any{"provider": activeProvider, "id": "model-1"})
+			return b
+		case "getActiveTools", "getAllTools":
+			return json.RawMessage(`{"tools":[]}`)
+		case "getThinkingLevel":
+			return json.RawMessage(`{"level":"off"}`)
+		}
+		return json.RawMessage(`{}`)
+	}
+
+	h.dispatchEvent("session_start", json.RawMessage(`{"reason":"startup"}`), answer)
+	h.dispatchEvent("before_agent_start", json.RawMessage(`{"prompt":"check","systemPromptOptions":{"selectedTools":[]}}`), answer)
+
+	baseContext := json.RawMessage(`{"messages":[{"role":"user","content":"check","timestamp":1}]}`)
+	openAIPayload := json.RawMessage(`{"payload":{"model":"model-1","messages":[{"role":"user","content":"check"}],"tools":[{"type":"function"}]}}`)
+
+	// Step 1 (< 2): tool_choice is untouched, tool_call is not blocked.
+	h.dispatchEvent("context", baseContext, answer)
+	req1 := h.dispatchEvent("before_provider_request", openAIPayload, answer)
+	if strings.Contains(string(req1), `"tool_choice":"none"`) {
+		t.Fatalf("did not expect tool_choice=none on step 1, got %s", req1)
+	}
+	tc1 := h.dispatchEvent("tool_call", json.RawMessage(`{"toolName":"read"}`), answer)
+	if strings.Contains(string(tc1), `"block":true`) {
+		t.Fatalf("did not expect tool_call blocked on step 1, got %s", tc1)
+	}
+
+	// Step 2 (>= 2): OpenAI sets tool_choice="none", Anthropic sets {"type":"none"}, Google sets toolConfig.mode="NONE", and tool_call is blocked.
+	h.dispatchEvent("context", baseContext, answer)
+	req2OpenAI := h.dispatchEvent("before_provider_request", openAIPayload, answer)
+	var pOpenAI map[string]any
+	if err := json.Unmarshal(req2OpenAI, &pOpenAI); err != nil {
+		t.Fatalf("unmarshal OpenAI reply %s: %v", req2OpenAI, err)
+	}
+	if pOpenAI["tool_choice"] != "none" {
+		t.Fatalf("expected OpenAI tool_choice=\"none\" at max steps, got %#v", pOpenAI["tool_choice"])
+	}
+
+	activeProvider = "anthropic"
+	req2Anth := h.dispatchEvent("before_provider_request", openAIPayload, answer)
+	var pAnth map[string]any
+	if err := json.Unmarshal(req2Anth, &pAnth); err != nil {
+		t.Fatalf("unmarshal Anthropic reply %s: %v", req2Anth, err)
+	}
+	tcMap, _ := pAnth["tool_choice"].(map[string]any)
+	if tcMap["type"] != "none" {
+		t.Fatalf("expected Anthropic tool_choice={type:none} at max steps, got %#v", pAnth["tool_choice"])
+	}
+
+	activeProvider = "google"
+	googlePayload := json.RawMessage(`{"payload":{"contents":[{"role":"user","parts":[{"text":"hi"}]}]}}`)
+	req2Google := h.dispatchEvent("before_provider_request", googlePayload, answer)
+	var pGoogle map[string]any
+	if err := json.Unmarshal(req2Google, &pGoogle); err != nil {
+		t.Fatalf("unmarshal Google reply %s: %v", req2Google, err)
+	}
+	tcfg, _ := pGoogle["toolConfig"].(map[string]any)
+	fcCfg, _ := tcfg["functionCallingConfig"].(map[string]any)
+	if fcCfg["mode"] != "NONE" {
+		t.Fatalf("expected Google toolConfig.functionCallingConfig.mode=NONE, got %#v", pGoogle["toolConfig"])
+	}
+
+	tc2 := h.dispatchEvent("tool_call", json.RawMessage(`{"toolName":"read"}`), answer)
+	if !strings.Contains(string(tc2), `"block":true`) {
+		t.Fatalf("expected tool_call blocked at max steps, got %s", tc2)
+	}
+
+	// Next user turn resets runStepCount.
+	activeProvider = "openai"
+	h.dispatchEvent("before_agent_start", json.RawMessage(`{"prompt":"next","systemPromptOptions":{"selectedTools":[]}}`), answer)
+	h.dispatchEvent("context", baseContext, answer)
+	tcReset := h.dispatchEvent("tool_call", json.RawMessage(`{"toolName":"read"}`), answer)
+	if strings.Contains(string(tcReset), `"block":true`) {
+		t.Fatalf("expected tool_call allowed after step count reset, got %s", tcReset)
+	}
+}
+
+func TestSpeedCommandSetsProviderServiceTier(t *testing.T) {
+	tmp := t.TempDir()
+	t.Setenv("PIG_CODING_AGENT_DIR", filepath.Join(tmp, "pig-agent"))
+	t.Setenv("PI_CODING_AGENT_DIR", filepath.Join(tmp, "pi-agent"))
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "xdg"))
+
+	h := startExtensionTestHost(t, tmp)
+	answer := func(method string, _ map[string]any) json.RawMessage {
+		if method == "getModelInfo" {
+			return json.RawMessage(`{"provider":"openai","id":"gpt-5"}`)
+		}
+		return json.RawMessage(`{}`)
+	}
+	payload := json.RawMessage(`{"payload":{"model":"gpt-5","messages":[{"role":"user","content":"hi"}]}}`)
+
+	h.dispatchCommand("speed", "fast", answer)
+	repFast := h.dispatchEvent("before_provider_request", payload, answer)
+	var mFast map[string]any
+	if err := json.Unmarshal(repFast, &mFast); err != nil || mFast["service_tier"] != "priority" {
+		t.Fatalf("expected service_tier=priority for /speed fast, got %s (err=%v)", repFast, err)
+	}
+
+	h.dispatchCommand("speed", "flex", answer)
+	repFlex := h.dispatchEvent("before_provider_request", payload, answer)
+	var mFlex map[string]any
+	if err := json.Unmarshal(repFlex, &mFlex); err != nil || mFlex["service_tier"] != "flex" {
+		t.Fatalf("expected service_tier=flex for /speed flex, got %s (err=%v)", repFlex, err)
+	}
+
+	h.dispatchCommand("speed", "standard", answer)
+	repStd := h.dispatchEvent("before_provider_request", payload, answer)
+	if strings.Contains(string(repStd), "service_tier") {
+		t.Fatalf("expected no service_tier for /speed standard, got %s", repStd)
 	}
 }

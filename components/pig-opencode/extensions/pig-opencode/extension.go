@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // fileSnapshot captures a file's pre-edit state for /undo and /redo.
@@ -69,6 +69,9 @@ type runtimeState struct {
 	switchSeq     int
 	lastModelSpec string
 	runStepCount  int
+	lsp           *lspManager
+	bgShells      *bgShellManager
+	compaction    *compactionState
 }
 
 func newRuntimeState(cwd string) *runtimeState {
@@ -95,6 +98,9 @@ func newRuntimeState(cwd string) *runtimeState {
 		seenInstructions: seen,
 		subagentSessions: make(map[string]*subagentSession),
 		currentTurnFiles: make(map[string]fileSnapshot),
+		lsp:              newLSPManager(),
+		bgShells:         newBgShellManager(),
+		compaction:       newCompactionState(),
 	}
 }
 
@@ -112,12 +118,12 @@ func Extension() *sdk.Extension {
 
 	ext.OnSessionStart(func(ctx sdk.Context, _ map[string]any) (any, error) {
 		cwd := ctx.Cwd()
-		trustState, trusted := projectTrustState(ctx)
+		trusted, trustErr := projectTrustStatus(ctx)
 		state.reloadForCwdWithTrust(cwd, trusted)
 		state.applyStartupFlags(ctx)
 		cfg := state.getConfig()
 		if !trusted && !envTruthy("OPENCODE_DISABLE_PROJECT_CONFIG") {
-			if trustState == sdk.ProjectTrustStateRefused || !ctx.HasUI() {
+			if trustErr == nil || !ctx.HasUI() {
 				if ignored := DetectUntrustedProjectResources(cwd); len(ignored) > 0 {
 					safeNotify(ctx, fmt.Sprintf("Project config (%s) was not loaded because this project is not trusted. Run /trust to enable it.", strings.Join(ignored, ", ")), "warning")
 				}
@@ -164,6 +170,21 @@ func Extension() *sdk.Extension {
 	ext.OnEvent(sdk.EventBeforeProviderHeaders, state.applyBeforeProviderHeaders)
 	ext.OnEvent(sdk.EventBeforeProviderRequest, state.applyBeforeProviderRequest)
 	ext.OnEvent(sdk.EventContext, state.applyMaxStepsContext)
+	ext.OnEvent(sdk.EventSessionBeforeCompact, state.handleSessionBeforeCompact)
+	ext.OnEvent(sdk.EventSessionCompact, func(_ sdk.Context, _ map[string]any) (any, error) {
+		state.compaction.setCompacting(false)
+		return nil, nil
+	})
+	ext.OnEvent(sdk.EventSessionCompactFailed, func(_ sdk.Context, _ map[string]any) (any, error) {
+		state.compaction.setCompacting(false)
+		return nil, nil
+	})
+	ext.OnEvent(sdk.EventSessionShutdown, func(_ sdk.Context, _ map[string]any) (any, error) {
+		state.compaction.shutdown()
+		state.lsp.shutdownAll()
+		state.getBgShells().shutdownAll()
+		return nil, nil
+	})
 
 	ext.OnEvent(sdk.EventModelSelect, func(ctx sdk.Context, data map[string]any) (any, error) {
 		modelID := ""
@@ -266,6 +287,7 @@ func Extension() *sdk.Extension {
 		state.commitCurrentTurnSnapshots(ctx)
 		state.maybeAutoTitleSession(ctx)
 		state.reconcileQueuedPrompts(ctx)
+		state.maybeHandleCompactionOnAgentEnd(ctx)
 		return nil, nil
 	})
 
@@ -274,6 +296,12 @@ func Extension() *sdk.Extension {
 	// Upstream packages/core/src/tool/mcp.ts:63-69: enforce permission rules on every
 	// MCP tool call (`mcp__<server>__<tool>` normalized to `mcp_<server>_<tool>`).
 	ext.OnEvent(sdk.EventToolCall, func(ctx sdk.Context, data map[string]any) (any, error) {
+		if state.isAtMaxSteps() {
+			return map[string]any{
+				"block":  true,
+				"reason": "Maximum steps reached for this agent; tools are disabled until next user input.",
+			}, nil
+		}
 		toolName, _ := data["toolName"].(string)
 		if toolName == "" {
 			toolName, _ = data["tool"].(string)
@@ -422,6 +450,9 @@ func (s *runtimeState) reloadForCwd(ctx sdk.Context, cwd string) {
 
 func (s *runtimeState) reloadForCwdWithTrust(cwd string, projectTrusted bool) {
 	cfg := LoadOpenCodeConfigWithTrust(cwd, projectTrusted)
+	if s.lsp != nil {
+		s.lsp.shutdownAll()
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.cwd = cwd
@@ -617,6 +648,9 @@ func (s *runtimeState) resetSessionState(ctx sdk.Context) {
 	s.redoStack = nil
 	s.leftPlanMode = false
 	s.mu.Unlock()
+	if s.compaction != nil {
+		s.compaction.clear()
+	}
 	s.publishRevertStatus(ctx)
 	s.publishStatus(ctx)
 }
@@ -1532,7 +1566,8 @@ func serviceTierForSpeed(speed string) string {
 }
 
 func safeSetServiceTier(ctx sdk.Context, tier string) {
-	_ = ctx.SetServiceTier(tier)
+	// Note: PiG SDK v0.9.5 does not expose Context.SetServiceTier.
+	_, _ = ctx, tier
 }
 
 func (s *runtimeState) recordRecentModel(spec string) {

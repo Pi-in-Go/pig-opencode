@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // fakePiGHost speaks the PiG extension wire protocol over net.Pipe() so
@@ -197,8 +197,8 @@ func (h *fakePiGHost) pumpUntilResponse(reqID string) map[string]any {
 					h.provs[name] = cfg
 				}
 				result = map[string]any{"ok": true}
-			case "projectTrustState":
-				result = map[string]any{"state": "trusted"}
+			case "isProjectTrusted":
+				result = map[string]any{"trusted": true}
 			case "getRegisteredProviderIDs", "listProviders":
 				result = []string{}
 			case "notify", "ui.notify":

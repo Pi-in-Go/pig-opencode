@@ -1,0 +1,4 @@
+github.com/Pi-in-Go/PiG/extensions/sdk v0.9.5 h1:cj0Qp2As5+u1HZLC/mDF6+ib3h2ZOAD1rUrTeyaRfPg=
+github.com/Pi-in-Go/PiG/extensions/sdk v0.9.5/go.mod h1:0aelEaPCwYIfgn6c8ao3V0rwTc0CddYg08OaQtBSKKE=
+golang.org/x/text v0.44.0 h1:YItdp/mQNGnsmrgpcdA5yQ3bnRxCfo/Tj/iByGW9GGo=
+golang.org/x/text v0.44.0/go.mod h1:S4FR1waQ9LbjQTls97SyRjDaUUVkaM+cXwwuG/G+MwY=

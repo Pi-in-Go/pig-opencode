@@ -1,6 +1,6 @@
 package pigopencode
 
-import sdk "github.com/MichaelKinsy/PiG/extensions/sdk"
+import sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // PiG v0.9.0 native login / sprite grid dimensions (coding/extension/login.go).
 const (
@@ -113,7 +113,7 @@ func OpenCodeSpriteDefinition() sdk.SpriteDefinition {
 	return sdk.SpriteDefinition{
 		ID:      "pig-opencode",
 		Name:    "OpenCode PiG",
-		Tagline: "OpenCode v2.4.4 homage, fused in Go on PiG.",
+		Tagline: "OpenCode v2.5.1 homage, fused in Go on PiG.",
 		Mascot:  mascot,
 		Palette: filterPaletteForGrids(openCodeArtPalette, mascot),
 	}
@@ -138,8 +138,8 @@ func OpenCodeLoginDefinition() sdk.LoginDefinition {
 		Mascot:      mascot,
 		Palette:     filterPaletteForGrids(openCodeArtPalette, brand, hero, mascot),
 		Name:        "pig-opencode",
-		Description: "OpenCode v2.4.4 homage on PiG",
-		Tagline:     "Unofficial OpenCode v2.4.4 homage, forged in Go on PiG.",
+		Description: "OpenCode v2.5.1 homage on PiG",
+		Tagline:     "Unofficial OpenCode v2.5.1 homage, forged in Go on PiG.",
 	}
 }
 
