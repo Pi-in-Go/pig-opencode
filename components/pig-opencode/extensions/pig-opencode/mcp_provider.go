@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 var envExpandRe = regexp.MustCompile(`\{env:([A-Za-z_][A-Za-z0-9_]*)\}`)

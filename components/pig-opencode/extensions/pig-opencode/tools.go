@@ -15,7 +15,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 const (
@@ -44,7 +44,7 @@ func registerRepairedTool(ext *sdk.Extension, name, desc string, schema sdk.Sche
 		Description: desc,
 		Parameters:  schema,
 		PrepareArguments: func(params map[string]any) (map[string]any, error) {
-			if repaired, ok := RepairToolInput(params, schemaMap).(map[string]any); ok {
+			if repaired, ok := RepairToolInputForTool(name, params, schemaMap).(map[string]any); ok {
 				return repaired, nil
 			}
 			return params, nil
@@ -711,16 +711,21 @@ func (s *runtimeState) handleWrite(ctx sdk.Context, params map[string]any) (any,
 
 	s.recordModifiedFile(ctx, absPath)
 	s.runFormattersForFile(absPath)
+	diagText, diagList := s.collectLSPDiagnosticsForFile(absPath, content)
 	patch := buildUnifiedDiff(absPath, oldContent, content)
 
+	details := map[string]any{
+		"path":     absPath,
+		"filePath": absPath,
+		"patch":    patch,
+	}
+	if len(diagList) > 0 {
+		details["diagnostics"] = diagList
+	}
 	return sdk.ToolResult{
-		Content: "Wrote file successfully.",
+		Content: "Wrote file successfully." + diagText,
 		Preview: fmt.Sprintf("wrote %s (%d bytes)", filepath.Base(absPath), len(content)),
-		Details: map[string]any{
-			"path":     absPath,
-			"filePath": absPath,
-			"patch":    patch,
-		},
+		Details: details,
 	}, nil
 }
 
@@ -767,7 +772,7 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 	background := paramBool(params, "background", false)
 	sessionID := safeSessionID(ctx)
 	if background {
-		bg, err := bgShells.start(command, workdir, time.Duration(timeoutMs)*time.Millisecond, sessionID, shellProg)
+		bg, err := s.getBgShells().start(command, workdir, time.Duration(timeoutMs)*time.Millisecond, sessionID, shellProg)
 		if err != nil {
 			return nil, sdk.NewToolError(fmt.Sprintf("failed to start background command: %v", err))
 		}
@@ -862,7 +867,7 @@ func (s *runtimeState) handleShell(ctx sdk.Context, params map[string]any) (any,
 
 	case <-timer.C:
 		// Foreground timeout transitions to background!
-		bg := bgShells.adopt(cmd, tmpFile, tmpPath, waitCh, command, workdir)
+		bg := s.getBgShells().adopt(cmd, tmpFile, tmpPath, waitCh, command, workdir)
 		s.publishComposerStatuses(ctx)
 		return sdk.ToolResult{
 			Content: fmt.Sprintf("Command still running after %d ms; moved to background.\nshellID: %s\npid: %d\noutputPath: %s", timeoutMs, bg.ID, bg.PID, bg.OutputPath),

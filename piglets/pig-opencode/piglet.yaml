@@ -1,10 +1,9 @@
-# pig-opencode: an unofficial Go homage to Anomaly's OpenCode v2.4.4 on PiG v0.9.0.
-# Keeps none of PiG's built-in tools; the model sees OpenCode v2.4.4's exact 12 default wire tools.
+# pig-opencode: an unofficial Go homage to Anomaly's OpenCode v2.5.1 on PiG v0.9.5.
+# Keeps none of PiG's built-in tools; the model sees OpenCode v2.5.1's exact 12 default wire tools.
 name: pig-opencode
-description: "An homage to Anomaly's OpenCode v2.4.4 on PiG v0.9.0: OpenCode's 12 default wire tools, drop-in opencode.json coexistence, Build/Plan/Explore/General agents with real child-session subagents, 47 themes, interactive keybinds, slash commands, and native D91 TUI as a single fused Go binary. Unofficial; not affiliated with Anomaly."
+description: "An homage to Anomaly's OpenCode v2.5.1 on PiG v0.9.5: OpenCode's 12 default wire tools, drop-in opencode.json coexistence, Build/Plan/Explore/General agents with real child-session subagents, 47 themes, interactive keybinds, slash commands, and native D91 TUI as a single fused Go binary. Unofficial; not affiliated with Anomaly."
 release:
   version: 0.2.0
-  changelog: ./CHANGELOG.md
 build:
   extensionRealization: fused
   targets: [linux/amd64, linux/arm64, darwin/arm64, darwin/amd64, windows/amd64]
@@ -18,29 +17,17 @@ extensions:
   # Include PiG's built-in MCP adapter so servers translated from opencode.json are exposed.
   - name: pig-mcp-adapter
 skills: []
-# None of PiG's built-in tools: the model sees OpenCode v2.4.4's exact 12 default wire tools
+# None of PiG's built-in tools: the model sees OpenCode v2.5.1's exact 12 default wire tools
 # (edit, execute, glob, grep, question, read, shell, skill, subagent, webfetch, websearch, write).
 tools: []
 settings:
   quietStartup: true
   tuiMode: fullscreen
-  startupNoticeStyle: framed
-  startupChangelogMode: summary
-  autocompleteStyle: modern
-  autocompleteMaxVisible: 10
-  clearOnStart: true
   theme: dark
 strip:
   extensions: [tool-search, codemode]
   commands: [/bug, /changelog, /clone, /compact, /copy, /debug, /export, /hotkeys, /import, /logout, /model, /name, /new, /piglet, /quit, /resume, /scoped-models, /session, /share, /thinking, /tree]
 contextFiles: trusted-only
-projectTrust:
-  paths:
-    - opencode.json
-    - opencode.jsonc
-    - .opencode
-    - .claude
-    - CONTEXT.md
 slots:
   frontend:
     member: ./frontend

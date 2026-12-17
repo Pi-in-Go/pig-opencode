@@ -116,7 +116,7 @@ func buildReportSkillContent(cfg *OpenCodeConfig) string {
 		"",
 		"These values were captured when the built-in report skill was registered. Verify them before publishing.",
 		"",
-		"- opencode version: 0.2.0 (upstream parity v2.4.3)",
+		"- opencode version: 0.2.0 (upstream parity v2.5.1)",
 		"- install/channel: pig-opencode",
 		fmt.Sprintf("- OS: %s (%s %s%s)", runtime.GOOS, runtime.GOOS, runtime.GOARCH, emulated),
 		fmt.Sprintf("- Terminal: %s", termLine),

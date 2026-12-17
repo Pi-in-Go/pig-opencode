@@ -4,34 +4,31 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
 type projectTrustProvider interface {
-	ProjectTrustState() (sdk.ProjectTrustState, error)
+	IsProjectTrusted() (bool, error)
 }
 
-// projectTrustState queries PiG's host for the three-state trust decision.
-// Project-scoped files load ONLY when the host explicitly returns
-// sdk.ProjectTrustStateTrusted ("trusted"). Refused, undecided, nil context,
-// or any host/transport error (including older hosts that do not support
-// projectTrustState) fail closed.
-func projectTrustState(ctx projectTrustProvider) (sdk.ProjectTrustState, bool) {
+// projectTrustStatus queries PiG's host for the project trust decision.
+// Project-scoped files load ONLY when the host explicitly returns trusted=true
+// with a nil error. False, nil context, or any host/transport error (including
+// older hosts that do not support isProjectTrusted) fail closed.
+func projectTrustStatus(ctx projectTrustProvider) (bool, error) {
 	if ctx == nil {
-		return sdk.ProjectTrustStateUndecided, false
+		return false, nil
 	}
-	st, err := ctx.ProjectTrustState()
+	trusted, err := ctx.IsProjectTrusted()
 	if err != nil {
-		return "", false
+		return false, err
 	}
-	return st, st == sdk.ProjectTrustStateTrusted
+	return trusted, nil
 }
 
 // isProjectTrusted reports whether ctx's host explicitly trusts the project.
 func isProjectTrusted(ctx projectTrustProvider) bool {
-	_, trusted := projectTrustState(ctx)
-	return trusted
+	trusted, err := projectTrustStatus(ctx)
+	return err == nil && trusted
 }
 
 // DetectUntrustedProjectResources returns the repo-relative names of OpenCode

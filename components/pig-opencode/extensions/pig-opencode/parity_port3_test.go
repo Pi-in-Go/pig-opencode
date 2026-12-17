@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 func TestSlashCommandsV3RegisteredAndExecutable(t *testing.T) {
@@ -164,9 +164,9 @@ func TestProviderHooksVerbosityAndOverlays(t *testing.T) {
 	st.reloadForCwdWithTrust(tmp, true)
 	ctx := newTestSDKContext(t, "")
 
-	// Test before_provider_request with GPT-6 model: verbosity default + provider/model/variant/agent overlays.
-	payload := map[string]any{"model": "gpt-6.1-sol"}
-	res, err := st.applyBeforeProviderRequest(ctx, map[string]any{"payload": payload})
+	// Test before_provider_request with GPT-6 Responses API model: verbosity default + provider/model/variant/agent overlays.
+	payload := map[string]any{"model": "gpt-6.1-sol", "input": []any{map[string]any{"role": "user", "content": "hi"}}}
+	res, err := st.applyBeforeProviderRequest(ctx, map[string]any{"provider": "openai", "payload": payload})
 	if err != nil {
 		t.Fatalf("applyBeforeProviderRequest: %v", err)
 	}
@@ -180,6 +180,25 @@ func TestProviderHooksVerbosityAndOverlays(t *testing.T) {
 	}
 	if out["agent_tag"] != "build-v1" {
 		t.Fatalf("expected agent request body overlay, got %v", out["agent_tag"])
+	}
+
+	// Chat Completions (`messages` present, no `input`) and empty providerID must NOT get `text.verbosity`.
+	if isVerbosityProvider("") {
+		t.Fatalf("expected isVerbosityProvider(\"\") == false")
+	}
+	chatPayload := map[string]any{"model": "gpt-6.1-sol", "messages": []any{map[string]any{"role": "user", "content": "hi"}}}
+	if _, err := st.applyBeforeProviderRequest(ctx, map[string]any{"provider": "openai", "payload": chatPayload}); err != nil {
+		t.Fatalf("applyBeforeProviderRequest chat: %v", err)
+	}
+	if _, hasText := chatPayload["text"]; hasText {
+		t.Fatalf("expected Chat Completions payload not to get text.verbosity, got %v", chatPayload["text"])
+	}
+	emptyProvPayload := map[string]any{"model": "gpt-6.1-sol", "input": []any{map[string]any{"role": "user", "content": "hi"}}}
+	if _, err := st.applyBeforeProviderRequest(ctx, map[string]any{"payload": emptyProvPayload}); err != nil {
+		t.Fatalf("applyBeforeProviderRequest empty provider: %v", err)
+	}
+	if _, hasText := emptyProvPayload["text"]; hasText {
+		t.Fatalf("expected empty provider not to get text.verbosity, got %v", emptyProvPayload["text"])
 	}
 
 	// Test before_provider_headers overlay.

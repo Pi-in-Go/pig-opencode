@@ -5,8 +5,9 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // isGPT5Or6Model reports whether modelID belongs to OpenAI GPT-5/5.1-5.6/GPT-6
@@ -28,7 +29,7 @@ func isGPT5Or6Model(modelID string) bool {
 func isVerbosityProvider(providerID string) bool {
 	p := strings.ToLower(strings.TrimSpace(providerID))
 	if p == "" {
-		return true
+		return false
 	}
 	switch {
 	case p == "openai",
@@ -55,6 +56,16 @@ func (s *runtimeState) applyBeforeProviderHeaders(ctx sdk.Context, data map[stri
 	}
 	providerID := strings.ToLower(strings.TrimSpace(safeModelProvider(ctx)))
 	modelID := strings.TrimSpace(safeModelID(ctx))
+	if providerID == "" || modelID == "" {
+		if info, err := safeGetModelInfo(ctx); err == nil && info != nil {
+			if providerID == "" {
+				providerID = strings.ToLower(strings.TrimSpace(info.Provider))
+			}
+			if modelID == "" {
+				modelID = strings.TrimSpace(info.ID)
+			}
+		}
+	}
 	agentName := s.getAgent()
 
 	// 1. Provider-level headers.
@@ -104,6 +115,21 @@ func (s *runtimeState) applyBeforeProviderRequest(ctx sdk.Context, data map[stri
 	cfg := s.getConfig()
 	providerID := strings.ToLower(strings.TrimSpace(safeModelProvider(ctx)))
 	modelID := strings.TrimSpace(safeModelID(ctx))
+	if providerID == "" || modelID == "" {
+		if info, err := safeGetModelInfo(ctx); err == nil && info != nil {
+			if providerID == "" {
+				providerID = strings.ToLower(strings.TrimSpace(info.Provider))
+			}
+			if modelID == "" {
+				modelID = strings.TrimSpace(info.ID)
+			}
+		}
+	}
+	if providerID == "" {
+		if p, ok := data["provider"].(string); ok {
+			providerID = strings.ToLower(strings.TrimSpace(p))
+		}
+	}
 	if modelID == "" {
 		if m, ok := payload["model"].(string); ok {
 			modelID = m
@@ -112,8 +138,11 @@ func (s *runtimeState) applyBeforeProviderRequest(ctx sdk.Context, data map[stri
 	changed := false
 
 	// 1. Built-in plugin `opencode.prompt.verbosity`:
-	// Default textVerbosity="low" for GPT-5/GPT-6 models unless already specified.
-	if isGPT5Or6Model(modelID) && isVerbosityProvider(providerID) {
+	// Default text.verbosity="low" for GPT-5/GPT-6 on OpenAI Responses API payloads
+	// (`input` present, not Chat Completions `messages`) unless already specified.
+	_, hasInput := payload["input"]
+	_, hasMsgs := payload["messages"]
+	if isGPT5Or6Model(modelID) && isVerbosityProvider(providerID) && hasInput && !hasMsgs {
 		if _, hasTV := payload["textVerbosity"]; !hasTV {
 			if textObj, ok := payload["text"].(map[string]any); ok {
 				if _, hasV := textObj["verbosity"]; !hasV {
@@ -166,6 +195,24 @@ func (s *runtimeState) applyBeforeProviderRequest(ctx sdk.Context, data map[stri
 	agentName := s.getAgent()
 	if ag, ok := cfg.CustomAgents[agentName]; ok && ag.Request != nil {
 		if mergeBodyMap(payload, ag.Request.Body) {
+			changed = true
+		}
+	}
+
+	// 5. /speed tier -> provider service_tier (when not standard or already specified).
+	if tier := mapSpeedToServiceTier(s.getSpeed()); tier != "" {
+		if _, hasST := payload["service_tier"]; !hasST {
+			if _, hasMsgs := payload["messages"]; hasMsgs || payload["input"] != nil {
+				payload["service_tier"] = tier
+				changed = true
+			}
+		}
+	}
+
+	// 6. Per-request tool_choice="none" when agent.steps limit is reached
+	//    (matching upstream packages/core/src/session/runner/llm.ts:263-282).
+	if s.isAtMaxSteps() {
+		if applyToolChoiceNone(payload, providerID) {
 			changed = true
 		}
 	}
@@ -365,10 +412,74 @@ Response must include:
 
 Any attempt to use tools is a critical violation. Respond with text ONLY.`
 
+// isAtMaxSteps reports whether the active agent has reached or exceeded its
+// configured `agents.<id>.steps` limit in the current run.
+func (s *runtimeState) isAtMaxSteps() bool {
+	s.mu.RLock()
+	step := s.runStepCount
+	agent := s.agent
+	if agent == "" {
+		agent = "build"
+	}
+	cfg := s.cfg
+	s.mu.RUnlock()
+
+	if cfg == nil {
+		return false
+	}
+	ag, ok := cfg.CustomAgents[agent]
+	return ok && ag.Steps > 0 && step >= ag.Steps
+}
+
+func mapSpeedToServiceTier(speed string) string {
+	switch strings.ToLower(strings.TrimSpace(speed)) {
+	case "fast", "priority", "ultrafast":
+		return "priority"
+	case "flex":
+		return "flex"
+	case "standby":
+		return "standby"
+	default:
+		return ""
+	}
+}
+
+func applyToolChoiceNone(payload map[string]any, providerID string) bool {
+	if payload == nil {
+		return false
+	}
+	// Google Gemini GenerateContent payload uses contents + toolConfig.
+	if _, hasContents := payload["contents"]; hasContents {
+		if _, hasMsgs := payload["messages"]; !hasMsgs {
+			if _, hasInput := payload["input"]; !hasInput {
+				payload["toolConfig"] = map[string]any{
+					"functionCallingConfig": map[string]any{
+						"mode": "NONE",
+					},
+				}
+				return true
+			}
+		}
+	}
+	// Anthropic Messages payload uses {"type": "none"} for tool_choice.
+	if strings.Contains(providerID, "anthropic") {
+		payload["tool_choice"] = map[string]any{"type": "none"}
+		return true
+	}
+	if _, hasVer := payload["anthropic_version"]; hasVer {
+		payload["tool_choice"] = map[string]any{"type": "none"}
+		return true
+	}
+	// OpenAI Chat Completions, Responses, Mistral, and OpenAI-compatible payloads use "none".
+	payload["tool_choice"] = "none"
+	return true
+}
+
 // applyMaxStepsContext mirrors upstream prompt.ts (step starts at 0 per user prompt run,
-// increments before each model request, and when step >= agent.steps appends a trailing
-// assistant message carrying maxStepsPrompt to the outgoing request only, without
-// persisting it into the session or cutting the run).
+// increments before each model request, and when step >= agent.steps injects maxStepsPrompt
+// via valid user instruction placement—merging into a trailing user turn or appending a
+// user message—so it never injects an invalid trailing assistant message that breaks
+// Anthropic thinking or strict role-alternation APIs).
 func (s *runtimeState) applyMaxStepsContext(_ sdk.Context, data map[string]any) (any, error) {
 	s.mu.Lock()
 	s.runStepCount++
@@ -389,11 +500,46 @@ func (s *runtimeState) applyMaxStepsContext(_ sdk.Context, data map[string]any) 
 	}
 
 	messages, _ := data["messages"].([]any)
+	if len(messages) > 0 {
+		if lastMap, ok := messages[len(messages)-1].(map[string]any); ok {
+			if role, _ := lastMap["role"].(string); role == "user" {
+				cloned := make(map[string]any, len(lastMap))
+				for k, v := range lastMap {
+					cloned[k] = v
+				}
+				switch content := lastMap["content"].(type) {
+				case string:
+					if strings.TrimSpace(content) != "" {
+						cloned["content"] = content + "\n\n" + maxStepsPrompt
+					} else {
+						cloned["content"] = maxStepsPrompt
+					}
+				case []any:
+					blocks := make([]any, len(content)+1)
+					copy(blocks, content)
+					blocks[len(content)] = map[string]any{
+						"type": "text",
+						"text": maxStepsPrompt,
+					}
+					cloned["content"] = blocks
+				default:
+					cloned["content"] = maxStepsPrompt
+				}
+				next := make([]any, len(messages))
+				copy(next, messages)
+				next[len(messages)-1] = cloned
+				return map[string]any{
+					"messages": next,
+				}, nil
+			}
+		}
+	}
 	next := make([]any, len(messages)+1)
 	copy(next, messages)
 	next[len(messages)] = map[string]any{
-		"role":    "assistant",
-		"content": maxStepsPrompt,
+		"role":      "user",
+		"content":   maxStepsPrompt,
+		"timestamp": time.Now().UnixMilli(),
 	}
 	return map[string]any{
 		"messages": next,

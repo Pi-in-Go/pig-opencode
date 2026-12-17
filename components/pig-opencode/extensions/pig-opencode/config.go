@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -577,12 +578,21 @@ func SystemConfigDir() string {
 
 // macOSPreferencePaths returns macOS MDM managed preference plist paths, most specific first.
 func macOSPreferencePaths() []string {
-	var paths []string
-	if u, err := user.Current(); err == nil && u.Username != "" {
-		paths = append(paths, filepath.Join("/Library/Managed Preferences", u.Username, "ai.opencode.managed.plist"))
+	if u, err := user.Current(); err == nil {
+		return macOSPreferencePathsForUser(u.Username)
 	}
-	paths = append(paths, "/Library/Managed Preferences/ai.opencode.managed.plist")
-	return paths
+	return macOSPreferencePathsForUser("")
+}
+
+func macOSPreferencePathsForUser(username string) []string {
+	const machine = "/Library/Managed Preferences/ai.opencode.managed.plist"
+	if username == "" || username == "." || username == ".." || strings.ContainsAny(username, "/\\\x00") {
+		return []string{machine}
+	}
+	return []string{
+		path.Join("/Library/Managed Preferences", username, "ai.opencode.managed.plist"),
+		machine,
+	}
 }
 
 var mdmPreferenceMetadataKeys = map[string]bool{
@@ -857,7 +867,7 @@ func globalConfigDir() string {
 // LoadOpenCodeConfig loads OpenCode configuration and discovers agents, commands,
 // skills, and instruction files strictly read-only. Without an explicit host trust
 // decision it fails closed (project-scoped files are NOT loaded); callers that have
-// verified sdk.ProjectTrustStateTrusted via ctx.ProjectTrustState() use
+// verified trusted via ctx.IsProjectTrusted() use
 // LoadOpenCodeConfigWithTrust(cwd, true).
 func LoadOpenCodeConfig(cwd string) *OpenCodeConfig {
 	return LoadOpenCodeConfigWithTrust(cwd, false)
@@ -950,10 +960,16 @@ func LoadOpenCodeConfigWithTrust(cwd string, projectTrusted bool) *OpenCodeConfi
 	}
 
 	// 3. Project ancestor configs (top-down from root/git-root to cwd) unless disabled or untrusted.
+	// When cwd is the global config directory itself, read its own nested .opencode/ entries
+	// without walking ancestors above globalConfigDir (#68342).
 	disableProject := envTruthy("OPENCODE_DISABLE_PROJECT_CONFIG") || !projectTrusted
 	var ancestors []string
 	if cwd != "" {
-		ancestors = projectAncestors(cwd)
+		if gDir != "" && filepath.Clean(cwd) == filepath.Clean(gDir) {
+			ancestors = []string{filepath.Clean(cwd)}
+		} else {
+			ancestors = projectAncestors(cwd)
+		}
 	}
 	if !disableProject {
 		for _, dir := range ancestors {
@@ -1561,10 +1577,46 @@ func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
 					cfg.LSP[k] = v
 				}
 			}
-			var typed map[string]LSPServerConfig
-			if err := json.Unmarshal(lspRaw, &typed); err == nil {
-				for k, v := range typed {
-					cfg.LSPServers[k] = v
+			var rawServers map[string]json.RawMessage
+			if err := json.Unmarshal(lspRaw, &rawServers); err == nil {
+				for k, entryRaw := range rawServers {
+					var aux struct {
+						Command        []string          `json:"command"`
+						Extensions     []string          `json:"extensions"`
+						Disabled       *bool             `json:"disabled"`
+						Env            map[string]string `json:"env"`
+						Initialization map[string]any    `json:"initialization"`
+					}
+					if err := json.Unmarshal(entryRaw, &aux); err != nil {
+						continue
+					}
+					merged := cfg.LSPServers[k]
+					if len(aux.Command) > 0 {
+						merged.Command = aux.Command
+					}
+					if len(aux.Extensions) > 0 {
+						merged.Extensions = aux.Extensions
+					}
+					if aux.Disabled != nil {
+						merged.Disabled = *aux.Disabled
+					}
+					if len(aux.Env) > 0 {
+						if merged.Env == nil {
+							merged.Env = make(map[string]string, len(aux.Env))
+						}
+						for ek, ev := range aux.Env {
+							merged.Env[ek] = ev
+						}
+					}
+					if len(aux.Initialization) > 0 {
+						if merged.Initialization == nil {
+							merged.Initialization = make(map[string]any, len(aux.Initialization))
+						}
+						for ik, iv := range aux.Initialization {
+							merged.Initialization[ik] = iv
+						}
+					}
+					cfg.LSPServers[k] = merged
 				}
 			}
 		}

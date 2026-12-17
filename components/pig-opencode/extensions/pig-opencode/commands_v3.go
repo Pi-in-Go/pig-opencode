@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // AutomationRecord stores a single project automation created via /automation.
@@ -246,7 +246,7 @@ func safeHostReload(ctx sdk.Context) error {
 // cmdUpdate implements upstream `/update` — Update OpenCode
 // (packages/tui/src/app.tsx:1110). Reports current version and upgrade path.
 func (s *runtimeState) cmdUpdate(ctx sdk.Context, _ string) error {
-	msg := "pig-opencode v0.2.0 (OpenCode v2.4.4 parity). To update, pull the latest pig-opencode release or rebuild with `pig piglet install`."
+	msg := "pig-opencode v0.2.0 (OpenCode v2.5.1 parity). To update, pull the latest pig-opencode release or rebuild with `pig piglet install`."
 	safeNotify(ctx, msg, "info")
 	return nil
 }
