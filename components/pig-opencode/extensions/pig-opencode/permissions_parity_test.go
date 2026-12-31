@@ -99,7 +99,9 @@ func TestPermissionParityTable45Cases(t *testing.T) {
 		{"38_plan_allows_edit_in_opencode_plans", BuiltinAgents()["plan"].Rules, nil, nil, "edit", ".opencode/plans/design.md", ActionAllow},
 		{"39_explore_denies_edit", BuiltinAgents()["explore"].Rules, nil, nil, "edit", "src/main.go", ActionDeny},
 		{"40_explore_allows_grep", BuiltinAgents()["explore"].Rules, nil, nil, "grep", "*", ActionAllow},
-		{"41_general_denies_subagent", BuiltinAgents()["general"].Rules, nil, nil, "subagent", "explore", ActionDeny},
+		{"40b_explore_allows_execute", BuiltinAgents()["explore"].Rules, nil, nil, "execute", "*", ActionAllow},
+		{"41_general_allows_subagent", BuiltinAgents()["general"].Rules, nil, nil, "subagent", "explore", ActionAllow},
+		{"41b_plan_denies_opencode_api", BuiltinAgents()["plan"].Rules, nil, nil, "opencode_api", "GET /api/session", ActionDeny},
 		{"42_edit_nested_path_does_not_match_bare_filename_rule", []PermissionRule{{Permission: "edit", Pattern: "secret.txt", Action: ActionAllow}}, nil, nil, "edit", "dir/secret.txt", ActionAsk},
 	}
 

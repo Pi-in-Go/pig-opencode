@@ -334,19 +334,38 @@ func (c *ModelCostList) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// FeatureFlags holds all known OpenCode v2.4.3 feature flags.
+// FeatureFlags holds all known OpenCode feature flags.
 var knownFeatureFlags = map[string]bool{
-	"media_blob":      false,
-	"recommended_api": false,
-	"model_speeds":    false,
-	"full_codemode":   false,
-	"home_memory":     false,
-	"project_overlay": false,
-	"mcp_skills":      false,
-	"compaction_jobs": false,
-	"sqlite_fts":      false,
-	"todo":            false,
-	"opencode_api":    false,
+	"media_blob":             false,
+	"recommended_api":        false,
+	"model_speeds":           false,
+	"full_codemode":          false,
+	"home_memory":            false,
+	"project_overlay":        false,
+	"mcp_skills":             false,
+	"compaction_jobs":        false,
+	"sqlite_fts":             false,
+	"todo":                   false,
+	"opencode_api":           false,
+	"subagent_join":          false,
+	"codemode_shell_timeout": false,
+	"litellm_gateways":       false,
+}
+
+// graduatedFeatureFlags are always on in OpenCode v2.7.0. Leftover
+// experimental.<flag> entries in config are ignored, so false opt-outs no
+// longer apply.
+var graduatedFeatureFlags = map[string]bool{
+	"subagent_join":          true,
+	"codemode_shell_timeout": true,
+	"opencode_api":           true,
+	"compaction_jobs":        true,
+	"litellm_gateways":       true,
+}
+
+// removedFeatureFlags were removed upstream and are ignored when present in config.
+var removedFeatureFlags = map[string]bool{
+	"no_project": true,
 }
 
 // ResolveFeatureFlags evaluates all OpenCode feature flags using upstream precedence:
@@ -365,12 +384,15 @@ func ResolveFeatureFlags(cfg *OpenCodeConfig) map[string]bool {
 	allFlags := cfg != nil && cfg.ExperimentalBool("all_flags")
 
 	for name := range knownFeatureFlags {
-		out[name] = channelDefault || allFlags
+		out[name] = channelDefault || allFlags || graduatedFeatureFlags[name]
 	}
 	if cfg != nil && cfg.Experimental != nil {
 		for k, v := range cfg.Experimental {
 			norm := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(k)), "-", "_")
 			if norm == "all_flags" || norm == "policies" || norm == "part_rows" {
+				continue
+			}
+			if graduatedFeatureFlags[norm] || removedFeatureFlags[norm] {
 				continue
 			}
 			if b, ok := v.(bool); ok {
@@ -396,12 +418,18 @@ func ResolveFeatureFlags(cfg *OpenCodeConfig) map[string]bool {
 			tok = strings.ToLower(tok)
 			if tok == "all" {
 				for k := range out {
-					out[k] = !neg
+					out[k] = !neg || graduatedFeatureFlags[k]
 				}
+				continue
+			}
+			if graduatedFeatureFlags[tok] {
 				continue
 			}
 			out[tok] = !neg
 		}
+	}
+	for name := range graduatedFeatureFlags {
+		out[name] = true
 	}
 	return out
 }

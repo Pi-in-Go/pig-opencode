@@ -9,13 +9,13 @@
   <img src="https://img.shields.io/badge/Go-1.26+-00ADD8" alt="Go: 1.26+">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License: MIT"></a>
   <br>
-  <a href="https://github.com/anomalyco/opencode"><img src="https://img.shields.io/badge/Upstream-opencode%20v2.4.4-8A2BE2" alt="Upstream: opencode v2.4.4"></a>
+  <a href="https://github.com/anomalyco/opencode"><img src="https://img.shields.io/badge/Upstream-opencode%20v2.7.0-8A2BE2" alt="Upstream: opencode v2.7.0"></a>
   <a href="https://pi-in-go.dev"><img src="https://img.shields.io/badge/PiG-pi--in--go.dev-25c99b" alt="PiG: pi-in-go.dev"></a>
 </p>
 
 ---
 
-`pig-opencode` is an unofficial Go homage to [OpenCode](https://github.com/anomalyco/opencode) (`v2.4.4`, MIT) built as a single fused [PiG](https://github.com/MichaelKinsy/PiG) binary with a 47-theme terminal frontend, native [Tern](https://stencil.so/tern) surface support, and drop-in `opencode.json` coexistence.
+`pig-opencode` is an unofficial Go homage to [OpenCode](https://github.com/anomalyco/opencode) (`v2.7.0`, `a90d7121`, MIT) built as a single fused [PiG](https://github.com/Pi-in-Go/PiG) 1.0.0 Piglet binary (SDK `v0.9.6`) with a 47-theme terminal frontend, native [Tern](https://stencil.so/tern) surface support, and drop-in `opencode.json` coexistence.
 
 ## Build and run
 
@@ -37,7 +37,7 @@ pig piglet build dist/staged/piglets/pig-opencode/piglet.yaml --format binary --
 
 | Path | Role |
 | --- | --- |
-| `components/pig-opencode` | Go extension with OpenCode's 12 wire tools, `opencode.json` drop-in loader, Build/Plan/Explore/General agents, permissions, and slash commands |
+| `components/pig-opencode` | Go extension with OpenCode's 11 default wire tools (web fetching via Code Mode `fetch()`), `opencode.json` drop-in loader, Build/Plan/Explore/General agents, permissions (including `opencode_api`), and slash commands |
 | `piglets/pig-opencode` | Piglet manifest, system prompt, terminal + Tern frontend (`frontend/`), `PARITY.md`, and `proof/` inventory |
 
 ## Tern and opt-outs

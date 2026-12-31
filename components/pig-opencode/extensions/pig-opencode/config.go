@@ -1210,6 +1210,9 @@ func (cfg *OpenCodeConfig) mergeCLIConfigFile(path string) {
 		cfg.Theme = name
 	}
 	for k, v := range cli.Keybinds {
+		if strings.EqualFold(strings.TrimSpace(k), "model.dialog.usage") {
+			continue // removed upstream in OpenCode v2.7.0; /usage replaces it
+		}
 		cfg.Keybinds[k] = v
 	}
 }
@@ -1485,6 +1488,9 @@ func (cfg *OpenCodeConfig) mergeConfigBytes(data []byte, source string) bool {
 		cfg.Automations[k] = v
 	}
 	for k, v := range partial.Keybinds {
+		if strings.EqualFold(strings.TrimSpace(k), "model.dialog.usage") {
+			continue // removed upstream in OpenCode v2.7.0; /usage replaces it
+		}
 		cfg.Keybinds[k] = v
 	}
 	if partial.Timezone != "" {

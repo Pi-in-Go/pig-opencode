@@ -223,33 +223,6 @@ func (s *runtimeState) registerTools(ext *sdk.Extension) {
 		s.handleGrep,
 	)
 
-	registerRepairedTool(ext, "webfetch",
-		"Fetch content from an HTTP or HTTPS URL and return it as text, markdown, or HTML. Markdown is the default.\n\nUse a more targeted tool when one is available. This tool is read-only. Large text results may be replaced with a preview while the complete output is retained in managed storage.",
-		sdk.Schema{
-			"type": "object",
-			"properties": map[string]any{
-				"url": map[string]any{
-					"type":        "string",
-					"description": "The HTTP or HTTPS URL to fetch content from",
-				},
-				"format": map[string]any{
-					"type":        "string",
-					"enum":        []string{"text", "markdown", "html"},
-					"description": "The format to return the content in. Defaults to markdown.",
-				},
-				"timeout": map[string]any{
-					"type":             "number",
-					"exclusiveMinimum": 0,
-					"maximum":          120,
-					"description":      "Optional timeout in seconds (maximum: 120)",
-				},
-			},
-			"required":             []string{"url"},
-			"additionalProperties": false,
-		},
-		s.handleWebFetch,
-	)
-
 	registerRepairedTool(ext, "skill",
 		"Load a specialized skill's instructions and resources into the current conversation when the task at hand matches its description.\n\nThe skill ID must match an available skill or a skill explicitly referenced by the user.",
 		sdk.Schema{
@@ -920,28 +893,106 @@ func buildShellCmdWithShell(ctx context.Context, command, workdir, sessionID, sh
 }
 
 func capShellOutput(s string, maxBytes, maxLines int, existingPath string) (string, bool, string) {
+	out, truncated := middleTruncateToolOutput(s, maxBytes, maxLines, existingPath)
+	if truncated {
+		return out, true, existingPath
+	}
+	return out, false, ""
+}
+
+// formatOutputSize formats a byte count like OpenCode's ToolOutput.formatSize.
+func formatOutputSize(n int) string {
+	if n < 1024 {
+		if n == 1 {
+			return "1 byte"
+		}
+		return fmt.Sprintf("%d bytes", n)
+	}
+	kb := float64(n) / 1024
+	if kb > 1024 {
+		return fmt.Sprintf("%.1f MB", kb/1024)
+	}
+	return fmt.Sprintf("%.0f KB", kb)
+}
+
+// middleTruncateToolOutput keeps the head and tail of an over-limit output and
+// replaces the middle with OpenCode v2.7.0's shared marker format
+// (`[part of lines X-Y of N cut (size); full output saved to <path>]`).
+func middleTruncateToolOutput(s string, maxBytes, maxLines int, savedPath string) (string, bool) {
 	if maxBytes <= 0 {
 		maxBytes = defaultMaxOutputByte
 	}
 	if maxLines <= 0 {
 		maxLines = defaultReadLimit
 	}
-	lines := strings.Split(s, "\n")
-	truncated := false
-	if len(lines) > maxLines {
-		lines = lines[:maxLines]
-		truncated = true
+	trimmed := strings.TrimSuffix(s, "\n")
+	var lines []string
+	if trimmed != "" {
+		lines = strings.Split(trimmed, "\n")
 	}
-	out := strings.Join(lines, "\n")
-	if len(out) > maxBytes {
-		out = out[:maxBytes]
-		truncated = true
+	totalLines := len(lines)
+	if totalLines <= maxLines && len(s) <= maxBytes {
+		return s, false
 	}
-	if truncated {
-		out += fmt.Sprintf("\n... (output truncated; full output saved to %s)", existingPath)
-		return out, true, existingPath
+	headLineBudget := (maxLines + 1) / 2
+	tailLineBudget := maxLines / 2
+	headByteBudget := (maxBytes + 1) / 2
+	tailByteBudget := maxBytes / 2
+
+	var head []string
+	headBytes := 0
+	for i := 0; i < totalLines && i < headLineBudget; i++ {
+		add := len(lines[i])
+		if len(head) > 0 {
+			add++ // newline joining the previous line
+		}
+		if headBytes+add > headByteBudget {
+			break
+		}
+		head = append(head, lines[i])
+		headBytes += add
 	}
-	return out, false, ""
+	var tail []string
+	tailBytes := 0
+	for i := totalLines - 1; i >= len(head) && len(tail) < tailLineBudget; i-- {
+		add := len(lines[i])
+		if len(tail) > 0 {
+			add++
+		}
+		if tailBytes+add > tailByteBudget {
+			break
+		}
+		tail = append([]string{lines[i]}, tail...)
+		tailBytes += add
+	}
+	if len(head) == 0 && len(tail) == 0 {
+		// A single huge line: keep a bounded prefix so the marker is never empty.
+		keep := s[:min(len(s), maxBytes)]
+		return keep + "\n\n[" + formatOutputSize(len(s)-len(keep)) + " cut]\n\n", true
+	}
+	first := len(head) + 1
+	last := totalLines - len(tail)
+	var rangePart string
+	switch {
+	case first == last:
+		rangePart = fmt.Sprintf("line %d", first)
+	default:
+		rangePart = fmt.Sprintf("lines %d-%d", first, last)
+	}
+	cutBytes := len(s) - headBytes - tailBytes
+	if cutBytes < 0 {
+		cutBytes = 0
+	}
+	saved := ""
+	if savedPath != "" {
+		saved = "; full output saved to " + savedPath
+	}
+	parts := []string{strings.Join(head, "\n")}
+	parts = append(parts, fmt.Sprintf("[%s of %d cut (%s)%s]", rangePart, totalLines, formatOutputSize(cutBytes), saved))
+	if len(tail) > 0 {
+		parts = append(parts, strings.Join(tail, "\n"))
+	}
+	return strings.Join(parts, "\n\n"), true
 }
 
 func (s *runtimeState) handleTodoWrite(ctx sdk.Context, params map[string]any) (any, error) {
@@ -1096,25 +1147,6 @@ func isBinaryContent(data []byte) bool {
 }
 
 func capOutput(s string, maxBytes, maxLines int) string {
-	if maxBytes <= 0 {
-		maxBytes = defaultMaxOutputByte
-	}
-	if maxLines <= 0 {
-		maxLines = defaultReadLimit
-	}
-	lines := strings.Split(s, "\n")
-	truncated := false
-	if len(lines) > maxLines {
-		lines = lines[:maxLines]
-		truncated = true
-	}
-	out := strings.Join(lines, "\n")
-	if len(out) > maxBytes {
-		out = out[:maxBytes]
-		truncated = true
-	}
-	if truncated {
-		out += "\n... (output truncated)"
-	}
+	out, _ := middleTruncateToolOutput(s, maxBytes, maxLines, "")
 	return out
 }

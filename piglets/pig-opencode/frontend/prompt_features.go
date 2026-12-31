@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 )
 
 // Attachment bounds matching packages/tui/src/component/prompt/local-attachment.ts.
@@ -925,7 +925,7 @@ func (s *session) handlePromptInputLocked(data string) PromptInputOutcome {
 
 	// Up/Down structured prompt history recall when no autocomplete popup is open and cursor is on a single line.
 	if _, hasAC := s.findDockBelowLocked(); !hasAC {
-		if ed, hasEd := s.findEditorLocked(); hasEd && (ed.Autocomplete == nil || len(ed.Autocomplete.Items) == 0) && !strings.Contains(ed.Text, "\n") {
+		if ed, hasEd := s.findEditorLocked(); hasEd && !strings.Contains(ed.Text, "\n") {
 			if tui.MatchesKey(data, tui.Key.Up) && len(ps.History.Entries) > 0 {
 				if entry, ok := ps.History.Previous(ed.Text); ok {
 					text := entry.Text

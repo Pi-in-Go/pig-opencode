@@ -15,6 +15,7 @@ import (
 
 func (s *runtimeState) registerV2Commands(ext *sdk.Extension) {
 	ext.Command("btw", "One-shot answer from the session's context without adding to it", s.cmdBtw)
+	ext.Command("side", "One-shot answer from the session's context without adding to it", s.cmdBtw)
 	ext.Command("cd", "Change working directory", s.cmdCd)
 	ext.Command("clear", "Clear session", func(ctx sdk.Context, _ string) error {
 		return s.cmdNew(ctx)
@@ -289,13 +290,14 @@ func (s *runtimeState) cmdEditor(ctx sdk.Context, _ string) error {
 
 func (s *runtimeState) cmdHighlights(ctx sdk.Context) error {
 	text := strings.Join([]string{
-		"OpenCode v2.5.1 / pig-opencode v0.2.0 Highlights:",
+		"OpenCode v2.7.0 / pig-opencode v0.2.0 Highlights:",
 		"  • Searchable /themes Swatch Picker: Type-to-filter across all 47 themes with 5-color ANSI swatch previews (respecting NO_COLOR).",
 		"  • Command Palette Session Jump: Paste a session ID (`ses_...`, UUID, prefix, or `opencode://session/<id>`) into Ctrl+P to jump straight to `/resume <id>`.",
 		"  • Built-In Worktree Tools: Manage isolated git worktrees via /worktrees or Code Mode (`tools.opencode.worktree_list`, `worktree_create`, `worktree_remove`).",
 		"  • Live Code Mode Bridge: `execute` scripts call real Go-backed `tools.opencode.*` (`models`, `cd`, `session_read`, `session_search`, `session_rename`, `session_move`, `session_interrupt`, `worktree_*`, `list_mcp_resources`).",
-		"  • Ephemeral /btw Side-Questions: Ask quick questions against current conversation context without polluting the session transcript.",
-		"  • Exact 12 Default Wire Tools & 47 Themes: Native Go binary on PiG v0.9.0 with alphabetical `/` command autocomplete.",
+		"  • Ephemeral /btw Side-Questions: Ask quick questions against current conversation context without polluting the session transcript (alias: /side).",
+		"  • Code Mode fetch(): HTTP requests and curated `opencode:///api/...` routes under webfetch/opencode_api permissions; `explore` enables `execute` by default.",
+		"  • Exact 11 Default Wire Tools & 47 Themes: Native Go binary on PiG 1.0.0 with alphabetical `/` command autocomplete, head+tail output truncation, and Ctrl+Shift+P / Super+K palette shortcuts.",
 	}, "\n")
 	safeNotify(ctx, text, "info")
 	return nil
@@ -800,7 +802,7 @@ func (s *runtimeState) cmdPlugins(ctx sdk.Context) error {
 	var b strings.Builder
 	b.WriteString("OpenCode Plugins & Fused Components\n")
 	b.WriteString("  Fused PiG extensions:\n")
-	b.WriteString("    - pig-opencode (OpenCode v2.5.1 tools, agents, commands, Code Mode, permissions)\n")
+	b.WriteString("    - pig-opencode (OpenCode v2.7.0 tools, agents, commands, Code Mode, permissions)\n")
 	b.WriteString("    - pig-mcp-adapter (opencode.json MCP bridge)\n")
 	if disabled, src := isHarnessDropInDisabledFor(s.effectiveCwd(ctx), pigAgentDir()); disabled {
 		fmt.Fprintf(&b, "  Native OpenCode drop-in discovery: disabled (%s)\n", src)

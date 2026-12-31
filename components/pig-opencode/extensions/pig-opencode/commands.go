@@ -177,8 +177,8 @@ func (s *runtimeState) registerCommands(ext *sdk.Extension) {
 	ext.Command("thinking", "Switch model variant", s.cmdThinking)
 	ext.Command("variants", "Switch model variant", s.cmdThinking)
 	ext.Command("effort", "Switch model variant", s.cmdThinking)
-	ext.Command("undo", "Undo previous message", func(ctx sdk.Context, _ string) error {
-		return s.cmdUndo(ctx)
+	ext.Command("undo", "Undo previous message (pass --keep-files to undo messages only)", func(ctx sdk.Context, args string) error {
+		return s.cmdUndoWithOptions(ctx, strings.Contains(strings.ToLower(args), "keep-files"))
 	})
 	ext.Command("redo", "Redo", func(ctx sdk.Context, _ string) error {
 		return s.cmdRedo(ctx)
@@ -959,6 +959,13 @@ func (s *runtimeState) publishRevertStatus(ctx sdk.Context) {
 }
 
 func (s *runtimeState) cmdUndo(ctx sdk.Context) error {
+	return s.cmdUndoWithOptions(ctx, false)
+}
+
+// cmdUndoWithOptions implements /undo. With keepFiles true (the TUI's
+// "Revert (keep files)" action) it rewinds the conversation branch without
+// restoring file snapshots or recording redo file states.
+func (s *runtimeState) cmdUndoWithOptions(ctx sdk.Context, keepFiles bool) error {
 	// Flush any uncommitted snapshots from the current turn first.
 	s.commitCurrentTurnSnapshots(ctx)
 
@@ -1005,11 +1012,13 @@ func (s *runtimeState) cmdUndo(ctx sdk.Context) error {
 	// Capture pre-undo file states for /redo before reverting files, strictly inside workspace.
 	cwd := s.effectiveCwd(ctx)
 	redoFiles := make(map[string]fileSnapshot, len(frame.Files))
-	for absPath, snap := range frame.Files {
-		if curSnap, err := captureWorkspaceFileSnapshot(cwd, absPath); err == nil {
-			redoFiles[absPath] = curSnap
+	if !keepFiles {
+		for absPath, snap := range frame.Files {
+			if curSnap, err := captureWorkspaceFileSnapshot(cwd, absPath); err == nil {
+				redoFiles[absPath] = curSnap
+			}
+			_ = applyFileSnapshotInWorkspace(cwd, snap)
 		}
-		_ = applyFileSnapshotInWorkspace(cwd, snap)
 	}
 
 	// Navigate conversation tree back to before the last user turn if possible.
@@ -1392,9 +1401,9 @@ func (s *runtimeState) cmdSkills(ctx sdk.Context) error {
 
 func (s *runtimeState) cmdHelp(ctx sdk.Context) error {
 	help := strings.Join([]string{
-		"OpenCode v2.5.1 commands:",
+		"OpenCode v2.7.0 commands:",
 		"  /agents [name]     Switch agent (build, plan, custom) [alias: /agent]",
-		"  /btw <question>    Ask an ephemeral side question from current context",
+		"  /btw <question>    Ask an ephemeral side question from current context (alias: /side)",
 		"  /build             Switch to build mode",
 		"  /cd <dir>          Change working directory and reload OpenCode config",
 		"  /clear             Start a new session (alias for /new)",
@@ -1408,7 +1417,7 @@ func (s *runtimeState) cmdHelp(ctx sdk.Context) error {
 		"  /exit /quit /q     Exit OpenCode",
 		"  /export [path]     Export session transcript to Markdown",
 		"  /find <query>      Search messages in current session",
-		"  /highlights        Show OpenCode v2.5.1 release highlights",
+		"  /highlights        Show OpenCode v2.7.0 release highlights",
 		"  /init              Generate AGENTS.md for this repository",
 		"  /mcps              List registered & configured MCP servers",
 		"  /models [spec]     List or switch models (--recent cycles previous)",

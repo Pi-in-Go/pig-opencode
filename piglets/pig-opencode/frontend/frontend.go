@@ -31,9 +31,9 @@ import (
 	"sync"
 	"time"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
 	ternfe "github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 )
 
 const (
@@ -349,9 +349,7 @@ type session struct {
 	jumpRow              int
 	queuedDockStartRow   int
 	queuedDockEndRow     int
-	// Live queued messages from PiG Frame.QueuedMessages (PiG >= 50547432fc).
-	frameQueued []string
-	toastTimer  *time.Timer
+	toastTimer           *time.Timer
 	// Text for which the empty slash-autocomplete popup ("No matching commands") was dismissed with Esc.
 	emptyACDismissedText string
 	dialogs              *dialogManager
@@ -369,11 +367,10 @@ type session struct {
 	failedPluginsToastKey string
 }
 
-// Compile-time checks for D91 StructuredTranscriptSession, ScreenSession, and HardwareCursorSession.
+// Compile-time checks for D91 StructuredTranscriptSession and ScreenSession.
 var (
 	_ fe.StructuredTranscriptSession = (*session)(nil)
 	_ fe.ScreenSession               = (*session)(nil)
-	_ fe.HardwareCursorSession       = (*session)(nil)
 )
 
 func (s *session) HardwareCursor() (row, col int, ok bool) {
@@ -767,8 +764,8 @@ func (s *session) HandleInput(data string) bool {
 		return true
 	}
 
-	// 4. Ctrl+P: open Command Palette.
-	if tui.MatchesKey(data, tui.Key.Ctrl("p")) {
+	// 4. Ctrl+P (plus Ctrl+Shift+P and Super+K): open Command Palette.
+	if tui.MatchesKey(data, tui.Key.Ctrl("p")) || tui.MatchesKey(data, tui.Key.CtrlShift("p")) || tui.MatchesKey(data, tui.Key.Super("k")) {
 		s.paletteOpen = true
 		s.paletteQuery = ""
 		s.paletteIdx = 0
@@ -907,7 +904,7 @@ func (s *session) HandleInput(data string) bool {
 				}
 				return true
 			}
-			if ed.Autocomplete != nil && len(ed.Autocomplete.Items) > 0 {
+			if s.hasAutocompleteDockLocked() {
 				// Remember the text so once PiG closes its autocomplete popup, the frontend
 				// does not immediately re-open the fallback "No matching commands" popup.
 				s.emptyACDismissedText = ed.Text
@@ -940,13 +937,12 @@ func (s *session) HandleInput(data string) bool {
 	//     the corresponding OpenCode dialog directly.
 	if isEnter := tui.MatchesKey(data, tui.Key.Enter) || data == "\n"; isEnter || tui.MatchesKey(data, tui.Key.Tab) {
 		if ed, hasEd := s.findEditorLocked(); hasEd {
-			ac := ed.Autocomplete
-			if ac != nil && ac.IsSlash && len(ac.Items) > 0 {
-				idx := ac.Selected
-				if idx < 0 || idx >= len(ac.Items) {
+			if list := s.autocompleteDockListLocked(); list != nil && len(list.Items) > 0 && strings.HasPrefix(strings.TrimSpace(ed.Text), "/") {
+				idx := list.Selected
+				if idx < 0 || idx >= len(list.Items) {
 					idx = 0
 				}
-				item := ac.Items[idx]
+				item := list.Items[idx]
 				cmdName := strings.TrimSpace(item.Value)
 				if cmdName == "" {
 					cmdName = strings.TrimSpace(item.Label)
@@ -1937,20 +1933,6 @@ func (s *session) Apply(frame fe.Frame) error {
 	for _, op := range frame.Ops {
 		s.applyOpLocked(op)
 	}
-	if frame.QueuedMessages != nil {
-		var combined []string
-		for _, q := range frame.QueuedMessages.Steering {
-			if t := strings.TrimSpace(q); t != "" {
-				combined = append(combined, t)
-			}
-		}
-		for _, q := range frame.QueuedMessages.FollowUps {
-			if t := strings.TrimSpace(q); t != "" {
-				combined = append(combined, t)
-			}
-		}
-		s.frameQueued = combined
-	}
 	// Check if extension status specifies a theme override (opencode:theme=<name>).
 	// When PiG's host theme changes via `/settings -> Theme`, let that take effect
 	// immediately unless opencode:theme also changed on the same frame.
@@ -2034,7 +2016,7 @@ func parseSlashCommandName(raw string) string {
 // (upstream packages/tui/src/component/prompt/index.tsx:175-185, 273; btw.tsx:58; routes/session/index.tsx:1177).
 func isKeymapArgumentSlash(cmd string) bool {
 	switch strings.ToLower(strings.TrimSpace(cmd)) {
-	case "/cd", "/btw", "/rename":
+	case "/cd", "/btw", "/side", "/rename":
 		return true
 	default:
 		return false

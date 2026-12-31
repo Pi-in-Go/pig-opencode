@@ -3,7 +3,7 @@ package frontend
 import (
 	"encoding/json"
 	"fmt"
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -41,7 +41,7 @@ const (
 	pigEmeraldHex  = "#48A381"
 	pigEmeraldLite = "#64BE9E"
 	pigSnoutHex    = "#32775E"
-	pigBrandTag    = "PiG · pig-opencode (unofficial OpenCode v2.4.4 homage)"
+	pigBrandTag    = "PiG · pig-opencode (unofficial OpenCode v2.7.0 homage)"
 )
 
 // knightRiderWidth is OpenCode v2.4.3's 8-cell sliding-block spinner width
@@ -447,6 +447,7 @@ func (s *session) isPiGStartupNoiseToast(toast fe.Toast) bool {
 func (s *session) isPiGStartupBannerLines(lines []string) bool {
 	joined := stripANSI(strings.Join(lines, "\n"))
 	if strings.Contains(joined, "PIG-OPENCODE") ||
+		strings.Contains(joined, "Unofficial OpenCode v2.7.0 homage, forged in Go on PiG") ||
 		strings.Contains(joined, "Unofficial OpenCode v2.4.4 homage, forged in Go on PiG") ||
 		strings.Contains(joined, "Unofficial OpenCode v2.4.3 homage, forged in Go on PiG") ||
 		strings.Contains(joined, "escape interrupt · ctrl+c/ctrl+d") {
@@ -553,11 +554,7 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 	} else if selID, sel, ok := s.findSelectorWithIDLocked(); ok {
 		modal := s.renderSelectorModalLocked(selID, sel, cols)
 		startR, padL := overlayCenteredPos(len(lines), modal, cols)
-		if sel.Backdrop == fe.OverlayBackdropNone || sel.Backdrop == fe.OverlayBackdropDim {
-			lines = overlayDialogDimmed(lines, modal, cols, false)
-		} else {
-			lines = overlayCentered(lines, modal, cols)
-		}
+		lines = overlayDialogDimmed(lines, modal, cols, false)
 		if isThemeSelector(sel) {
 			q := sel.Query
 			if !sel.Searchable && s.themeFilterNodeID == selID {
@@ -576,11 +573,7 @@ func (s *session) composeFrameLocked(cols, rows int) []string {
 	} else if len(s.overlays) > 0 {
 		if ov, ok := s.overlays[len(s.overlays)-1].node.(fe.Overlay); ok {
 			modal := s.renderOverlayModalLocked(ov, cols)
-			if ov.Backdrop == fe.OverlayBackdropDim {
-				lines = overlayDialogDimmed(lines, modal, cols, false)
-			} else {
-				lines = overlayCentered(lines, modal, cols)
-			}
+			lines = overlayDialogDimmed(lines, modal, cols, false)
 			s.hwCursorOK = false
 		}
 	}
@@ -660,7 +653,7 @@ func (s *session) renderLogoLocked(cols int) []string {
 		}
 		out = append(out, strings.Repeat(" ", pad)+combined)
 	}
-	badge := styleFgBold(pigEmeraldHex, "PiG") + styleFg(s.theme.TextMuted, " · pig-opencode · unofficial OpenCode v2.4.4 homage")
+	badge := styleFgBold(pigEmeraldHex, "PiG") + styleFg(s.theme.TextMuted, " · pig-opencode · unofficial OpenCode v2.7.0 homage")
 	if bw := visibleWidth(badge); bw <= cols {
 		pad := (cols - bw) / 2
 		out = append(out, "", strings.Repeat(" ", pad)+badge)
@@ -1296,12 +1289,9 @@ func (s *session) renderSessionLocked(cols, rows int, st opencodeStatus, footer 
 		s.recomputeFindMatchesLocked(transcriptLines)
 	}
 
-	// Optional QueuedPromptDock card above the prompt box (prefer PiG Frame.QueuedMessages, fallback to opencode:queued).
+	// Optional QueuedPromptDock card above the prompt box (from opencode:queued status).
 	var queuedDockLines []string
-	queuedList := s.frameQueued
-	if len(queuedList) == 0 {
-		queuedList = st.queued
-	}
+	queuedList := st.queued
 	if len(queuedList) > 0 {
 		for _, ql := range s.renderQueuedPromptDockLocked(queuedList, contentCols) {
 			queuedDockLines = append(queuedDockLines, mPad+ql)
@@ -2026,10 +2016,33 @@ func utf16OffsetToByteOffset(s string, u16 int) int {
 	return len(s)
 }
 
+// autocompleteDockListLocked returns the SelectList view node in dock.below when
+// PiG's autocomplete popup is open, or nil.
+func (s *session) autocompleteDockListLocked() *fe.ViewNode {
+	below, ok := s.findDockBelowLocked()
+	if !ok || below.View == nil {
+		return nil
+	}
+	return findSelectList(&below.View.Root)
+}
+
+// hasAutocompleteDockLocked reports whether dock.below currently carries an
+// autocomplete popup (structured SelectList view or line fallback).
+func (s *session) hasAutocompleteDockLocked() bool {
+	below, ok := s.findDockBelowLocked()
+	if !ok {
+		return false
+	}
+	if list := s.autocompleteDockListLocked(); list != nil && len(list.Items) > 0 {
+		return true
+	}
+	return len(below.Lines) > 0
+}
+
 // isEmptySlashAutocompleteVisibleLocked reports whether the 1-row "No matching commands"
 // popup is currently visible for an unmatched bare `/word` query (not dismissed via Esc).
 func (s *session) isEmptySlashAutocompleteVisibleLocked(ed fe.Editor) bool {
-	if ed.Autocomplete != nil && len(ed.Autocomplete.Items) > 0 {
+	if s.hasAutocompleteDockLocked() {
 		return false
 	}
 	if !strings.HasPrefix(ed.Text, "/") || len(ed.Text) <= 1 || strings.ContainsAny(ed.Text, " \t\n") {
@@ -2042,19 +2055,18 @@ func (s *session) isEmptySlashAutocompleteVisibleLocked(ed fe.Editor) bool {
 }
 
 func (s *session) renderActiveAutocompleteLocked(width int) []string {
+	if below, ok := s.findDockBelowLocked(); ok {
+		if rows := s.renderAutocompleteLocked(below, width); len(rows) > 0 {
+			return rows
+		}
+	}
 	if ed, hasEd := s.findEditorLocked(); hasEd {
 		if ed.Text != s.emptyACDismissedText {
 			s.emptyACDismissedText = ""
 		}
-		if ed.Autocomplete != nil && len(ed.Autocomplete.Items) > 0 {
-			return s.renderStructuredAutocompleteLocked(ed.Autocomplete, width)
-		}
 		if s.isEmptySlashAutocompleteVisibleLocked(ed) {
 			return s.renderEmptyAutocompleteLocked("No matching commands", width)
 		}
-	}
-	if below, ok := s.findDockBelowLocked(); ok {
-		return s.renderAutocompleteLocked(below, width)
 	}
 	return nil
 }
@@ -2069,159 +2081,6 @@ func (s *session) renderEmptyAutocompleteLocked(msg string, width int) []string 
 	rail := fgHex(s.theme.Border) + pageBg + "┃" + ansiReset
 	body := fgHex(s.theme.TextMuted) + bgHex(popupBg) + " " + clipPlainToWidth(msg, innerW-2) + ansiReset
 	return []string{rail + padRightBg(body, popupBg, innerW) + rail}
-}
-
-func (s *session) renderStructuredAutocompleteLocked(ac *fe.Autocomplete, width int) []string {
-	if ac == nil || len(ac.Items) == 0 {
-		return nil
-	}
-	maxShow := ac.MaxVisible
-	if maxShow <= 0 {
-		maxShow = 10
-	}
-	start := ac.FirstVisible
-	if start < 0 {
-		start = 0
-	}
-	end := start + maxShow
-	if end > len(ac.Items) {
-		end = len(ac.Items)
-	}
-	// Upstream computes longest name across the FULL list (not just the visible 10-row window).
-	maxCmdW := 0
-	for _, item := range ac.Items {
-		name := item.Label
-		if name == "" {
-			name = item.Value
-		}
-		if ac.IsSlash && name != "" && !strings.HasPrefix(name, "/") {
-			name = "/" + name
-		}
-		if w := visibleWidth(name); w > maxCmdW {
-			maxCmdW = w
-		}
-	}
-	type acRow struct {
-		name     string
-		desc     string
-		tag      string
-		selected bool
-	}
-	extractMentionTag := func(desc string) (cleanDesc, tag string) {
-		// Extension encodes mention kind as trailing "\x1fskill", "\x1fagent", or "\x1freference".
-		if idx := strings.LastIndexByte(desc, '\x1f'); idx >= 0 {
-			tag = strings.TrimSpace(desc[idx+1:])
-			cleanDesc = strings.TrimSpace(desc[:idx])
-			return cleanDesc, tag
-		}
-		return desc, ""
-	}
-	rows := make([]acRow, 0, end-start)
-	for i := start; i < end; i++ {
-		item := ac.Items[i]
-		name := item.Label
-		if name == "" {
-			name = item.Value
-		}
-		if ac.IsSlash && name != "" && !strings.HasPrefix(name, "/") {
-			name = "/" + name
-		}
-		desc, tag := extractMentionTag(item.Description)
-		desc = stripProvenanceTag(strings.TrimSpace(desc))
-		if !ac.IsSlash && (desc == name || (strings.Contains(name, "#") && desc == strings.SplitN(name, "#", 2)[0])) {
-			desc = ""
-		}
-		rows = append(rows, acRow{
-			name:     name,
-			desc:     desc,
-			tag:      tag,
-			selected: i == ac.Selected,
-		})
-	}
-	if width < 8 {
-		width = 8
-	}
-	innerW := width - 2
-	pageBg := bgHex(s.theme.Background)
-	popupBg := s.theme.popupBg()
-	selBg := s.theme.selectionBg()
-	selBorder := s.theme.selectionBorder()
-	rightRail := fgHex(s.theme.Border) + pageBg + "┃" + ansiReset
-	// Upstream autocomplete.tsx:507-512 pads every slash command display to
-	// max(allRegisteredCommands)+2 (where longest built-in command `/worktrees` / `/automation` is 11 -> 13).
-	if ac.IsSlash && maxCmdW < 11 {
-		maxCmdW = 11
-	}
-	if maxCmdW > 22 {
-		maxCmdW = 22
-	}
-	cmdColW := maxCmdW + 2
-	bodyAvail := innerW - 2
-	if bodyAvail < 4 {
-		bodyAvail = 4
-	}
-	if cmdColW > bodyAvail {
-		cmdColW = bodyAvail
-	}
-	out := make([]string, 0, len(rows))
-	for _, r := range rows {
-		rowBg := popupBg
-		leftColor := s.theme.Border
-		nameFg := s.theme.Text
-		descFg := s.theme.TextMuted
-		if r.selected {
-			rowBg = selBg
-			leftColor = selBorder
-			descFg = s.theme.Text
-		}
-		leftRail := fgHex(leftColor) + pageBg + "┃" + ansiReset
-		var body string
-		if !ac.IsSlash && (ac.IsMention || r.tag != "") {
-			// Upstream autocomplete.tsx:907-980: `@mention` rows do not pad the name column;
-			// layout is ` <name> <desc>  <tag> ` where <tag> is right-aligned with minWidth=2 gap.
-			tagW := visibleWidth(r.tag)
-			contentW := bodyAvail
-			if tagW > 0 {
-				contentW = bodyAvail - tagW - 2
-				if contentW < 4 {
-					contentW = 4
-				}
-			}
-			nameDisp := clipANSI(r.name, contentW)
-			nameW := visibleWidth(nameDisp)
-			leftSeg := fgHex(nameFg) + bgHex(rowBg) + " " + nameDisp + ansiReset
-			usedW := nameW
-			if r.desc != "" && contentW > nameW+1 {
-				desc := clipANSI(strings.Join(strings.Fields(r.desc), " "), contentW-nameW-1)
-				leftSeg += fgHex(descFg) + bgHex(rowBg) + " " + desc + ansiReset
-				usedW += 1 + visibleWidth(desc)
-			}
-			if tagW > 0 {
-				gap := bodyAvail - usedW - tagW
-				if gap < 2 {
-					gap = 2
-				}
-				body = leftSeg + bgHex(rowBg) + strings.Repeat(" ", gap) + fgHex(descFg) + r.tag + ansiReset
-			} else {
-				body = leftSeg
-			}
-		} else {
-			nameDisp := clipANSI(r.name, cmdColW)
-			padCols := cmdColW - visibleWidth(nameDisp)
-			if padCols < 0 {
-				padCols = 0
-			}
-			if r.desc != "" && bodyAvail > cmdColW+1 {
-				desc := clipANSI(r.desc, bodyAvail-cmdColW-1)
-				body = fgHex(nameFg) + bgHex(rowBg) + " " + nameDisp + strings.Repeat(" ", padCols) + ansiReset +
-					fgHex(descFg) + bgHex(rowBg) + " " + desc + ansiReset
-			} else {
-				body = fgHex(nameFg) + bgHex(rowBg) + " " + nameDisp + ansiReset
-			}
-		}
-		out = append(out, leftRail+padRightBg(body, rowBg, innerW)+rightRail)
-	}
-	return out
 }
 
 func (s *session) renderAutocompleteLocked(below fe.Lines, width int) []string {

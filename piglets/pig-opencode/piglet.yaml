@@ -1,7 +1,7 @@
-# pig-opencode: an unofficial Go homage to Anomaly's OpenCode v2.5.1 on PiG v0.9.5.
-# Keeps none of PiG's built-in tools; the model sees OpenCode v2.5.1's exact 12 default wire tools.
+# pig-opencode: an unofficial Go homage to Anomaly's OpenCode v2.7.0 on PiG 1.0.0 (SDK v0.9.6).
+# Keeps none of PiG's built-in tools; the model sees OpenCode v2.7.0's exact 11 default wire tools.
 name: pig-opencode
-description: "An homage to Anomaly's OpenCode v2.5.1 on PiG v0.9.5: OpenCode's 12 default wire tools, drop-in opencode.json coexistence, Build/Plan/Explore/General agents with real child-session subagents, 47 themes, interactive keybinds, slash commands, and native D91 TUI as a single fused Go binary. Unofficial; not affiliated with Anomaly."
+description: "An homage to Anomaly's OpenCode v2.7.0 on PiG 1.0.0: OpenCode's 11 default wire tools with Code Mode fetch(), drop-in opencode.json coexistence, Build/Plan/Explore/General agents with real child-session subagents, 47 themes, interactive keybinds, slash commands, and native D91 TUI as a single fused Go binary. Unofficial; not affiliated with Anomaly."
 release:
   version: 0.2.0
 build:
@@ -17,8 +17,8 @@ extensions:
   # Include PiG's built-in MCP adapter so servers translated from opencode.json are exposed.
   - name: pig-mcp-adapter
 skills: []
-# None of PiG's built-in tools: the model sees OpenCode v2.5.1's exact 12 default wire tools
-# (edit, execute, glob, grep, question, read, shell, skill, subagent, webfetch, websearch, write).
+# None of PiG's built-in tools: the model sees OpenCode v2.7.0's exact 11 default wire tools
+# (edit, execute, glob, grep, question, read, shell, skill, subagent, websearch, write).
 tools: []
 settings:
   quietStartup: true

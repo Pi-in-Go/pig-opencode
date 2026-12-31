@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	defaultSubagentDepth = 1
+	defaultSubagentDepth = 2
 	maxSubagentDepthCap  = 3
 	maxSubagentSteps     = 8
 )
@@ -347,25 +347,42 @@ func (s *runtimeState) buildSubagentCustomTools(agentName string) []sdk.ToolDefi
 			return s.handleShell(ctx, params)
 		},
 	}
-	webfetchTool := sdk.ToolDefinition{
-		Name:        "webfetch",
-		Label:       "WebFetch",
-		Description: "Fetch content from a URL.",
+	executeTool := sdk.ToolDefinition{
+		Name:        "execute",
+		Label:       "Execute",
+		Description: executeToolDescription,
 		Parameters: sdk.Schema{
 			"type": "object",
 			"properties": map[string]any{
-				"url":     map[string]any{"type": "string"},
-				"format":  map[string]any{"type": "string"},
-				"timeout": map[string]any{"type": "number"},
+				"code": map[string]any{"type": "string"},
 			},
-			"required": []string{"url"},
+			"required":             []string{"code"},
+			"additionalProperties": false,
 		},
-		Execute: s.handleWebFetch,
+		Execute: s.handleExecute,
 	}
 
-	tools := []sdk.ToolDefinition{readTool, globTool, grepTool, shellTool, webfetchTool}
+	tools := []sdk.ToolDefinition{readTool, globTool, grepTool, shellTool, executeTool}
 	if agentName != "explore" {
 		tools = append(tools,
+			sdk.ToolDefinition{
+				Name:        "subagent",
+				Label:       "Subagent",
+				Description: "Spawn an agent in a child session to work on a task.",
+				Parameters: sdk.Schema{
+					"type": "object",
+					"properties": map[string]any{
+						"agent":       map[string]any{"type": "string"},
+						"description": map[string]any{"type": "string"},
+						"prompt":      map[string]any{"type": "string"},
+						"model":       map[string]any{"type": "string"},
+						"sessionID":   map[string]any{"type": "string"},
+					},
+					"required":             []string{"agent", "description", "prompt"},
+					"additionalProperties": false,
+				},
+				Execute: s.handleSubagent,
+			},
 			sdk.ToolDefinition{
 				Name:        "edit",
 				Label:       "Edit",
@@ -593,8 +610,10 @@ func (s *runtimeState) runSubagentTool(ctx sdk.Context, subagentType, toolName s
 		res, err = s.handleGrep(ctx, args)
 	case "bash", "shell":
 		res, err = s.handleShell(ctx, args)
-	case "webfetch":
-		res, err = s.handleWebFetch(ctx, args)
+	case "execute":
+		res, err = s.handleExecute(ctx, args)
+	case "subagent", "task":
+		res, err = s.handleSubagent(ctx, args)
 	case "edit":
 		res, err = s.handleEdit(ctx, args)
 	case "write":

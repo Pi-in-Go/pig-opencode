@@ -393,7 +393,6 @@ func activeToolListForModel(modelID string, cfg *OpenCodeConfig) []string {
 			"shell",
 			"skill",
 			"subagent",
-			"webfetch",
 			"websearch",
 			"execute",
 		}
@@ -407,7 +406,6 @@ func activeToolListForModel(modelID string, cfg *OpenCodeConfig) []string {
 			"shell",
 			"skill",
 			"subagent",
-			"webfetch",
 			"websearch",
 			"write",
 			"execute",

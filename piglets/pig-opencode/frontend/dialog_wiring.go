@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 // maybeInterceptSlashCommandLocked checks whether the user pressed Enter on a slash command
@@ -117,7 +117,7 @@ func (s *session) maybeInterceptSlashCommandLocked(rawText string) (handled bool
 			s.openWorktreesDialogLocked()
 			return true, ""
 		}
-	case "/btw":
+	case "/btw", "/side":
 		if !s.hasConversationLocked() {
 			s.ensureDialogsLocked().toasts.Push(ToastItem{
 				Message: "Open a session first",

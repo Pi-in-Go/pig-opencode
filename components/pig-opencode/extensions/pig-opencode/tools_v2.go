@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-const executeToolDescription = "Run JavaScript in an isolated child Node/Bun process (minimal clean environment, 15s timeout) to script tool calls and HTTP requests and compose results.\nSend plain JavaScript exactly as written: no code fence, JSON or other wrapper.\nEach call runs as a fresh script; nothing carries over from earlier calls.\n`fetch` is routed through the permission-checked host bridge for HTTP requests, and `tools` exposes cataloged OpenCode/MCP operations.\nInside `execute`, the only callable tools through `tools` are those explicitly listed in the Code Mode catalog instructions or returned by the `search` function. Ignore tools shown outside the Code Mode catalog. They are not bridged through `tools`.\nCall tools through `tools` using only exact paths and signatures from the catalog. Do not infer or normalize tool names; preserve bracket notation such as `tools.<namespace>[\"tool-name\"](input)`.\nPrefer an explicit `return`; if omitted, the final top-level expression becomes the result.\nAwait every call whose completion matters; pending calls are interrupted when execution ends. Do as much as you can in one script: start independent calls together with `Promise.allSettled`, and run dependent steps in order."
+const executeToolDescription = "Run JavaScript in an isolated child Node/Bun process (minimal clean environment, 15s timeout) to script tool calls and HTTP requests and compose results.\nSend plain JavaScript exactly as written: no code fence, JSON or other wrapper.\nEach call runs as a fresh script; nothing carries over from earlier calls.\n`fetch` is routed through the permission-checked host bridge for HTTP requests and `opencode:///api/...` calls (opencode_api permission); HTTP fetches use the webfetch permission. `tools` exposes cataloged OpenCode/MCP operations.\nInside `execute`, the only callable tools through `tools` are those explicitly listed in the Code Mode catalog instructions or returned by the `search` function. Ignore tools shown outside the Code Mode catalog. They are not bridged through `tools`.\nCall tools through `tools` using only exact paths and signatures from the catalog. Do not infer or normalize tool names; preserve bracket notation such as `tools.<namespace>[\"tool-name\"](input)`.\nPrefer an explicit `return`; if omitted, the final top-level expression becomes the result.\nAwait every call whose completion matters; pending calls are interrupted when execution ends. Do as much as you can in one script: start independent calls together with `Promise.allSettled`, and run dependent steps in order."
 
 func (s *runtimeState) registerV2Tools(ext *sdk.Extension) {
 	registerRepairedTool(ext, "question",
@@ -1339,6 +1339,9 @@ func (s *runtimeState) codeModeFetch(ctx sdk.Context, args map[string]any) (any,
 	rawURL := strings.TrimSpace(sdk.Param[string](args, "url"))
 	if rawURL == "" {
 		return nil, fmt.Errorf("fetch: url is required")
+	}
+	if strings.HasPrefix(strings.ToLower(rawURL), "opencode:") {
+		return s.codeModeFetchOpenCodeAPI(ctx, rawURL, args)
 	}
 	u, err := url.Parse(rawURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {

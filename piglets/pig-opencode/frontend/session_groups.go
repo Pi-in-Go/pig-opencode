@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 // sessionVerbosity mirrors OpenCode v2.4.3's 3-level verbosity setting:

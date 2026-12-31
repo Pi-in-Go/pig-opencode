@@ -7,10 +7,10 @@ import (
 	"strings"
 	"sync"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	ternfe "github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend"
-	"github.com/stencil-hq/tern-sdk/go/tern"
-	"github.com/stencil-hq/tern-sdk/go/tern/ui"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/stencil-hq/tern/sdk/go/tern"
+	"github.com/stencil-hq/tern/sdk/go/tern/ui"
 )
 
 const (
@@ -964,8 +964,8 @@ func opencodeSideRegionNodes(ctx ternfe.SideRegionContext) []tern.Element {
 }
 
 // opencodeDockHeaderNodes renders OpenCode's queued-prompts summary above the
-// Tern input dock whenever PiG reports pending steering or follow-up messages
-// via Frame.QueuedMessages.
+// Tern input dock whenever pig-tern reports pending steering or follow-up
+// messages via DockHeaderContext.QueuedMessages.
 func opencodeDockHeaderNodes(ctx ternfe.DockHeaderContext) []tern.Element {
 	total := len(ctx.QueuedMessages.Steering) + len(ctx.QueuedMessages.FollowUps)
 	if total == 0 {
