@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 func TestSelectControllerParity(t *testing.T) {
@@ -461,15 +461,31 @@ func TestDialogWiringProductionCallersAndIntegrationForms(t *testing.T) {
 		{"/stash", true, "dialog-stash"},
 	} {
 		edNode := fe.Editor{Text: tc.cmd, Sendable: true}
-		if tc.withPopup {
-			edNode.Autocomplete = &fe.Autocomplete{
-				IsSlash: true,
-				Items:   []fe.AutocompleteItem{{Value: tc.cmd, Label: tc.cmd}},
-			}
-		}
-		_ = s.Apply(fe.Frame{Ops: []fe.Op{
+		ops := []fe.Op{
+			{Kind: fe.Remove, Region: fe.RegionDock, ID: "dock.below"},
 			{Kind: fe.Update, Region: fe.RegionDock, ID: "ed", Node: edNode},
-		}})
+		}
+		if tc.withPopup {
+			ops = append(ops, fe.Op{
+				Kind:   fe.Insert,
+				Region: fe.RegionDock,
+				ID:     "dock.below",
+				Index:  1,
+				Node: fe.Lines{
+					Lines: []string{"→ " + tc.cmd},
+					View: &fe.View{Root: fe.ViewNode{
+						Kind:       fe.ViewKindSelectList,
+						ID:         "commands",
+						Rows:       1,
+						Width:      40,
+						MaxVisible: 10,
+						Selected:   0,
+						Items:      []fe.ViewItem{{Value: tc.cmd, Label: tc.cmd}},
+					}},
+				},
+			})
+		}
+		_ = s.Apply(fe.Frame{Ops: ops})
 		if !tc.withPopup {
 			s.HandleInput("\x1b") // dismiss empty slash autocomplete popup
 		}
@@ -485,13 +501,22 @@ func TestDialogWiringProductionCallersAndIntegrationForms(t *testing.T) {
 
 	// 4. Export options -> Enter transitions to DialogExportResult and sends /export <path>.
 	_ = s.Apply(fe.Frame{Ops: []fe.Op{
+		{Kind: fe.Remove, Region: fe.RegionDock, ID: "dock.below"},
 		{Kind: fe.Update, Region: fe.RegionDock, ID: "ed", Node: fe.Editor{
 			Text:     "/export",
 			Sendable: true,
-			Autocomplete: &fe.Autocomplete{
-				IsSlash: true,
-				Items:   []fe.AutocompleteItem{{Value: "/export", Label: "/export"}},
-			},
+		}},
+		{Kind: fe.Insert, Region: fe.RegionDock, ID: "dock.below", Index: 1, Node: fe.Lines{
+			Lines: []string{"→ /export"},
+			View: &fe.View{Root: fe.ViewNode{
+				Kind:       fe.ViewKindSelectList,
+				ID:         "commands",
+				Rows:       1,
+				Width:      40,
+				MaxVisible: 10,
+				Selected:   0,
+				Items:      []fe.ViewItem{{Value: "/export", Label: "/export"}},
+			}},
 		}},
 	}})
 	s.HandleInput("\r")

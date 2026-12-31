@@ -11,7 +11,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // PermissionAction is the action for a permission rule: "allow", "deny", or "ask".
@@ -193,6 +193,7 @@ func BuiltinAgents() map[string]BuiltinAgentInfo {
 				PermissionRule{Permission: "patch", Pattern: ".opencode/plans/*.md", Action: ActionAllow},
 				PermissionRule{Permission: "patch", Pattern: "**/.opencode/plans/*.md", Action: ActionAllow},
 				PermissionRule{Permission: "execute", Pattern: "*", Action: ActionDeny},
+				PermissionRule{Permission: "opencode_api", Pattern: "*", Action: ActionDeny},
 			),
 		},
 		"general": {
@@ -201,7 +202,6 @@ func BuiltinAgents() map[string]BuiltinAgentInfo {
 			Mode:        "subagent",
 			Rules: append(cloneRules(defaults),
 				PermissionRule{Permission: "question", Pattern: "*", Action: ActionDeny},
-				PermissionRule{Permission: "subagent", Pattern: "*", Action: ActionDeny},
 				PermissionRule{Permission: "todowrite", Pattern: "*", Action: ActionDeny},
 			),
 		},
@@ -216,6 +216,7 @@ func BuiltinAgents() map[string]BuiltinAgentInfo {
 				{Permission: "glob", Pattern: "*", Action: ActionAllow},
 				{Permission: "webfetch", Pattern: "*", Action: ActionAllow},
 				{Permission: "websearch", Pattern: "*", Action: ActionAllow},
+				{Permission: "execute", Pattern: "*", Action: ActionAllow},
 				{Permission: "read", Pattern: "*", Action: ActionAllow},
 				{Permission: "read", Pattern: "*.env", Action: ActionAsk},
 				{Permission: "read", Pattern: "*.env.*", Action: ActionAsk},
@@ -802,6 +803,18 @@ func (pe *PermissionEngine) ScopedRules(permission string) []PermissionRule {
 // an error. If action is "ask" and ctx has UI, prompts via inline FormDialog
 // (once / always / reject + optional feedback) with fallback to ctx.Confirm.
 func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentName string) error {
+	return pe.check(ctx, permission, pattern, agentName, nil)
+}
+
+// CheckWithSavePatterns enforces permission like Check, but records
+// saveOverride for "Allow always" instead of deriving them from pattern (used by
+// opencode_api so saved approvals match the curated route pattern such as
+// "GET /api/session/*").
+func (pe *PermissionEngine) CheckWithSavePatterns(ctx sdk.Context, permission, pattern string, saveOverride []string, agentName string) error {
+	return pe.check(ctx, permission, pattern, agentName, saveOverride)
+}
+
+func (pe *PermissionEngine) check(ctx sdk.Context, permission, pattern, agentName string, saveOverride []string) error {
 	normPerm := normalizePermissionKey(permission)
 
 	// Plan mode additionally blocks mutating shell/bash commands and Code Mode execution.
@@ -812,7 +825,7 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 		if agentName == "plan" {
 			return fmt.Errorf("permission denied in plan mode: execute tool is disallowed; switch to /build to run Code Mode")
 		}
-		if pe.IsActionDenied("shell") || pe.IsActionDenied("edit") {
+		if agentName != "explore" && (pe.IsActionDenied("shell") || pe.IsActionDenied("edit")) {
 			return fmt.Errorf("permission denied: execute requires shell and edit permissions (agent: %s)", agentName)
 		}
 	}
@@ -865,7 +878,10 @@ func (pe *PermissionEngine) Check(ctx sdk.Context, permission, pattern, agentNam
 		return fmt.Errorf("permission denied: %s on %q (agent: %s)", permission, truncateSingleLine(pattern, 80), agentName)
 	case ActionAsk:
 		if ctx.HasUI() {
-			savePatterns := computeSavePatternsForShell(normPerm, pattern, pe.resolvedShell())
+			savePatterns := saveOverride
+			if savePatterns == nil {
+				savePatterns = computeSavePatternsForShell(normPerm, pattern, pe.resolvedShell())
+			}
 			options := []sdk.FormOption{
 				{Value: "once", Label: "Allow once"},
 			}
@@ -990,6 +1006,11 @@ func computeSavePatternsForShell(normPerm, pattern, shell string) []string {
 	case "subagent", "task", "skill":
 		if pattern == "" {
 			return []string{"*"}
+		}
+		return []string{pattern}
+	case "opencode_api":
+		if pattern == "" {
+			return nil
 		}
 		return []string{pattern}
 	}

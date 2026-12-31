@@ -6,8 +6,8 @@ import (
 	"strings"
 	"time"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 )
 
 // sessionModalKind identifies one of the session-view native modals.
@@ -144,6 +144,7 @@ type messageActionItem struct {
 var defaultMessageActions = []messageActionItem{
 	{id: "message.jump", title: "Jump to", desc: "view message in session"},
 	{id: "session.revert", title: "Revert", desc: "undo messages and file changes"},
+	{id: "session.revert.keep-files", title: "Revert (keep files)", desc: "undo messages only"},
 	{id: "message.copy", title: "Copy", desc: "message text to clipboard"},
 	{id: "session.fork", title: "Fork", desc: "create a new session"},
 }
@@ -258,6 +259,17 @@ func (s *session) handleSessionModalInputLocked(data string) (handled bool, send
 					return true, "", ""
 				case "session.revert":
 					return true, "/undo", text
+				case "session.revert.keep-files":
+					if st := s.parseStatusesLocked(); st.revert != nil && len(st.revert.Files) > 0 {
+						s.ensureDialogsLocked().PushToast(ToastItem{
+							Message:  "Replacing the pending revert would restore files. Send a message or run /redo first.",
+							Variant:  ToastWarning,
+							Duration: 5 * time.Second,
+						})
+						s.scheduleToastTimerLocked()
+						return true, "", ""
+					}
+					return true, "/undo --keep-files", text
 				case "message.copy":
 					s.writeOSC52ClipboardLocked(text)
 					return true, "", ""

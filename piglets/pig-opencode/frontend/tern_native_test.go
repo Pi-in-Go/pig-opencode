@@ -6,10 +6,11 @@ import (
 	"testing"
 	"time"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
+	ternfe "github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend"
 	"github.com/MichaelKinsy/pigpen/piglets/pig-tern/frontend/terntest"
-	"github.com/stencil-hq/tern-sdk/go/tern"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
+	"github.com/stencil-hq/tern/sdk/go/tern"
 )
 
 func TestTernNativeBrandWelcomeAndStructuredTranscript(t *testing.T) {
@@ -91,8 +92,17 @@ func TestTernNativeBrandWelcomeAndStructuredTranscript(t *testing.T) {
 			},
 		},
 	)
-	if toasts := terntest.NodesByKind(ops, tern.KindToast); len(toasts) == 0 {
-		t.Fatalf("expected native toast node in %#v", ops)
+	// pig-tern v0.0.0-20261231190005 renders fe.Toast as a Tern notice part
+	// (ANSI node with chatPart "notice"), not tern.KindToast.
+	foundNotice := false
+	for _, n := range terntest.NodesByKind(ops, tern.KindAnsi) {
+		if terntest.StringProp(n, "chatPart") == "notice" && strings.Contains(terntest.StringProp(n, "text"), "Theme changed") {
+			foundNotice = true
+			break
+		}
+	}
+	if !foundNotice {
+		t.Fatalf("expected native notice node for toast in %#v", ops)
 	}
 	if turns := terntest.NodesByRole(ops, "pig.assistant"); len(turns) != 1 {
 		t.Fatalf("expected native pig.assistant turn, got %d", len(turns))
@@ -286,21 +296,31 @@ func TestTernNativeSidebarWorkingStopAndAutocomplete(t *testing.T) {
 				Text:     "/th",
 				Cursor:   3,
 				Sendable: true,
-				Autocomplete: &fe.Autocomplete{
-					Prefix:   "/th",
-					Selected: 0,
-					Total:    1,
-					Items: []fe.AutocompleteItem{
-						{Value: "/themes", Label: "/themes", Description: "Pick a color theme"},
-					},
-				},
+			},
+		},
+		fe.Op{
+			Kind:   fe.Insert,
+			Region: fe.RegionDock,
+			ID:     "dock.below",
+			Index:  2,
+			Node: fe.Lines{
+				Lines: []string{"→ /themes  Pick a color theme"},
+				View: &fe.View{Root: fe.ViewNode{
+					Kind:       fe.ViewKindSelectList,
+					ID:         "commands",
+					Rows:       1,
+					Width:      40,
+					MaxVisible: 10,
+					Selected:   0,
+					Items:      []fe.ViewItem{{Value: "/themes", Label: "/themes", Description: "Pick a color theme"}},
+				}},
 			},
 		},
 		fe.Op{
 			Kind:   fe.Insert,
 			Region: fe.RegionDock,
 			ID:     "footer",
-			Index:  2,
+			Index:  3,
 			Node: fe.Footer{
 				SessionName:  "Fix parser",
 				Cwd:          "~/repo",
@@ -341,9 +361,9 @@ func TestTernNativeSidebarWorkingStopAndAutocomplete(t *testing.T) {
 		t.Fatalf("sidebar mcp kv = %#v", mcp)
 	}
 
-	// Native autocomplete overlay list.
-	if ac := terntest.NodesByRole(ops, "pig.autocomplete"); len(ac) != 1 {
-		t.Fatalf("expected 1 pig.autocomplete overlay, got %d", len(ac))
+	// Native dock.below SelectList renders as a Tern list.
+	if lists := terntest.NodesByKind(ops, tern.KindList); len(lists) == 0 {
+		t.Fatalf("expected dock.below SelectList as a native list, got %#v", ops)
 	}
 
 	// Custom working row with spinner, elapsed, and Stop button invoking Env.Interrupt.
@@ -711,26 +731,20 @@ func TestTernNativeOverlayDismissConfirmAndQueuedMessages(t *testing.T) {
 	host := terntest.NewHost(t)
 	host.OpenReady(Frontend(), nil)
 
-	// Frame.QueuedMessages renders the opencode.queued dock header card.
-	host.ApplyFrame(fe.Frame{
-		QueuedMessages: &fe.QueuedMessages{
-			Steering:  []string{"prioritize tests"},
-			FollowUps: []string{"summarize changes"},
-		},
-	})
-	var ops []any
-	for _, f := range host.Frames() {
-		if raw, ok := f.Body["ops"].([]any); ok {
-			ops = append(ops, raw...)
-		}
+	// DockHeaderContext.QueuedMessages renders the opencode.queued dock header card.
+	queuedEls := opencodeDockHeaderNodes(ternfe.DockHeaderContext{QueuedMessages: ternfe.QueuedMessages{
+		Steering:  []string{"prioritize tests"},
+		FollowUps: []string{"summarize changes"},
+	}})
+	if len(queuedEls) != 1 {
+		t.Fatalf("expected 1 opencode.queued dock header element, got %d", len(queuedEls))
 	}
-	queued := terntest.NodesByRole(ops, "opencode.queued")
-	if len(queued) != 1 {
-		t.Fatalf("expected 1 opencode.queued card, got %d in %#v", len(queued), ops)
+	if empty := opencodeDockHeaderNodes(ternfe.DockHeaderContext{}); len(empty) != 0 {
+		t.Fatalf("expected no dock header elements without queued messages, got %d", len(empty))
 	}
 
 	// Capturing non-View overlay renders opencode.overlay with Confirm and Close buttons.
-	ops = host.ApplyOps(fe.Op{
+	ops := host.ApplyOps(fe.Op{
 		Kind:   fe.Insert,
 		Region: fe.RegionOverlay,
 		ID:     "overlay.1",

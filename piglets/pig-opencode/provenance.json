@@ -8,7 +8,7 @@
       "name": "opencode",
       "authors": ["Anomaly"],
       "url": "https://github.com/anomalyco/opencode",
-      "revision": "2bd7b0a1379794d95e5c95e9cb0780acf7f238ad",
+      "revision": "a90d7121ba3a903317386641cd76447a3810ca51",
       "path": "frontend",
       "license": "MIT",
       "licenseFile": "licenses/opencode-LICENSE",

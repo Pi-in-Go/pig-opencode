@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "upstream": {
     "name": "opencode",
-    "version": "2.4.4",
+    "version": "2.5.1",
     "repoUrl": "https://github.com/anomalyco/opencode",
-    "commit": "2bd7b0a1379794d95e5c95e9cb0780acf7f238ad",
-    "extractedAt": "2026-12-03",
-    "extractor": "opencode-v2.4.4-source+live-wire"
+    "commit": "d98c6c183c72d0f9aa66108721b2a27c04936df2",
+    "extractedAt": "2026-12-13",
+    "extractor": "opencode-v2.5.1-source+live-wire"
   },
   "items": [
     {
@@ -1710,6 +1710,2008 @@
       "name": "zenburn",
       "description": "Built-in OpenCode UI theme 'zenburn'",
       "upstreamRef": "packages/ui/src/theme/themes/zenburn.json:1"
+    },
+    {
+      "id": "tui-routes:tool:inline-and-block-primitives",
+      "category": "ui",
+      "name": "tool:inline-and-block-primitives",
+      "description": "InlineTool (denied strikethrough, running spinner, failed click-to-expand error) and BlockTool (left border, error tint, spinner header).",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:edit",
+      "category": "ui",
+      "name": "tool:edit",
+      "description": "Edit BlockTool with unified/split PatchDiff (auto split >120 cols), line numbers, syntax highlighting, streaming header, and LSP diagnostics.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:write",
+      "category": "ui",
+      "name": "tool:write",
+      "description": "Write tool with pending inline '← Write <path>' and completed BlockTool '# Wrote <path>' with line-numbered syntax-highlighted code body and LSP diagnostics.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:patch",
+      "category": "ui",
+      "name": "tool:patch",
+      "description": "Multi-file patch splitting into '# Created', '# Deleted', and '← Patched' BlockTools with unified/split PatchDiff or +N/-M counts.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:execute",
+      "category": "ui",
+      "name": "tool:execute",
+      "description": "CodeMode execute inline row with streaming nested ExecuteCallView rows, 4-line error preview, and click-to-open DialogExecute.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:read",
+      "category": "ui",
+      "name": "tool:read",
+      "description": "Read inline tool with :offset-end range suffix, running spinner, and '↳ Loaded <filepath>' instruction rows.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:glob",
+      "category": "ui",
+      "name": "tool:glob",
+      "description": "Glob inline row with 'in <path>' and '(<N> matches)' count.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:grep",
+      "category": "ui",
+      "name": "tool:grep",
+      "description": "Grep inline row with 'in <path>' and '(<N> matches)' count.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:websearch",
+      "category": "ui",
+      "name": "tool:websearch",
+      "description": "Web Search inline row with optional 'via <provider>' label.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:subagent",
+      "category": "ui",
+      "name": "tool:subagent",
+      "description": "Subagent inline row with '<Agent> Subagent — <desc> · <model>' and 'Continue subagent' continuation variant.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:question",
+      "category": "ui",
+      "name": "tool:question",
+      "description": "Question tool with pending inline '→ Asked N questions' and completed '# Questions' BlockTool Q&A summary.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:todowrite",
+      "category": "ui",
+      "name": "tool:todowrite",
+      "description": "TodoWrite BlockTool '# Todos' with status styling or inline '⚙ Cleared todos' / 'Todo update failed'.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:skill",
+      "category": "ui",
+      "name": "tool:skill",
+      "description": "Skill inline row '→ Skill \"<name>\"'.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:generic",
+      "category": "ui",
+      "name": "tool:generic",
+      "description": "GenericTool inline '✓/✗ <tool> <arg summary>' with click-to-expand input key-values and output.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:tool:diagnostics",
+      "category": "ui",
+      "name": "tool:diagnostics",
+      "description": "Diagnostics sub-renderer inside Write and Edit BlockTools showing up to 3 severity-1 LSP errors.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:card:permission-prompt",
+      "category": "ui",
+      "name": "card:permission-prompt",
+      "description": "Inline PermissionPrompt card with header, action icon/title, Edit diff preview, Once/Always (with rule preview)/Reject options, h/l/arrow/Enter/Esc navigation, and fullscreen toggle.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:card:permission-reject-reason",
+      "category": "ui",
+      "name": "card:permission-reject-reason",
+      "description": "RejectPrompt red-bordered sub-stage with feedback textarea ('Tell OpenCode what to do differently'), Enter confirm, Esc/Ctrl+C cancel.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:group:activity",
+      "category": "ui",
+      "name": "group:activity",
+      "description": "ActivityGroup low-verbosity summary matching upstream activity-summary.ts order (commands, edits, thoughts, reads, tools), busy label, execute nested-call counting, and per-group click disclosure.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:group:reasoning",
+      "category": "ui",
+      "name": "group:reasoning",
+      "description": "ReasoningGroup collapsing adjacent reasoning parts into '+/- Thought: <latest title> · <N> steps' with [REDACTED] stripping and per-group click toggle.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:group:exploration",
+      "category": "ui",
+      "name": "group:exploration",
+      "description": "ExplorationGroup collapsing consecutive read/glob/grep/webfetch/websearch tools into 'Exploring/Explored: N reads, N searches, N fetches' with per-group click toggle.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:group:verbosity-cycle",
+      "category": "ui",
+      "name": "group:verbosity-cycle",
+      "description": "3-level session verbosity cycle (low / medium / high via Ctrl+X v) plus Ctrl+E expand toggle.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:entry:compaction-message",
+      "category": "ui",
+      "name": "entry:compaction-message",
+      "description": "CompactionMessage horizontal rule divider with spinner/error icon, cancelled badge, token usage, and markdown summary body.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:entry:compaction-queued",
+      "category": "ui",
+      "name": "entry:compaction-queued",
+      "description": "CompactionQueued horizontal rule divider with '◇ Compaction queued'.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:entry:assistant-retry",
+      "category": "ui",
+      "name": "entry:assistant-retry",
+      "description": "AssistantRetry banner rendering WorkingRetry messages prefixed with '⚠' in warning color.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:entry:assistant-footer",
+      "category": "ui",
+      "name": "entry:assistant-footer",
+      "description": "Responsive AssistantFooter with width thresholds (>=28 model, <28 or >=36 duration), tok/s, error display, and interrupted badge.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:session:queued-prompt-dock",
+      "category": "ui",
+      "name": "session:queued-prompt-dock",
+      "description": "tui-routes:session:queued-prompt-dock",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:session:queued-prompts-dialog",
+      "category": "ui",
+      "name": "session:queued-prompts-dialog",
+      "description": "tui-routes:session:queued-prompts-dialog",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:session:jump-to-latest",
+      "category": "ui",
+      "name": "session:jump-to-latest",
+      "description": "Jump to latest button now handles mouse click as well as End key to restore sticky bottom.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:session:sidebar-esc-narrow",
+      "category": "ui",
+      "name": "session:sidebar-esc-narrow",
+      "description": "Escape closes sidebar when open in narrow-ish viewport.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:find:bar-and-navigation",
+      "category": "ui",
+      "name": "find:bar-and-navigation",
+      "description": "Inline FindBar replacing prompt (preserving draft), incremental case-insensitive search, '<index> of <count>' / 'No matches', Enter/Down next, Shift+Enter/Up prev, Esc close, auto-close on permission/form card.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:find:in-transcript-highlighting",
+      "category": "ui",
+      "name": "find:in-transcript-highlighting",
+      "description": "In-transcript Find match highlighting (current vs other matches) and auto-centering scroll on current match.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:dialog:timeline",
+      "category": "ui",
+      "name": "dialog:timeline",
+      "description": "DialogTimeline (Ctrl+X g): searchable reverse-chronological list of user messages; moving selection live-scrolls transcript; Enter chains into DialogMessage.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:dialog:message-actions",
+      "category": "ui",
+      "name": "dialog:message-actions",
+      "description": "DialogMessage ('Message Actions'): searchable menu with Jump to, Revert (sends /undo + restores draft), Copy (OSC 52 clipboard), and Fork (/fork).",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:dialog:execute-detail",
+      "category": "ui",
+      "name": "dialog:execute-detail",
+      "description": "DialogExecute xlarge modal with guttered syntax-highlighted Code + Output, status/duration header, scroll keys, and c/o copy with '✓ copied' feedback.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "goal:status-badge",
+      "category": "command",
+      "name": "status-badge",
+      "description": "Renders '◎ <goal>' badge in session sidebar when opencode:goal status is set.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.fuzzy-search",
+      "category": "ui",
+      "name": "dialog-select.fuzzy-search",
+      "description": "Weighted fuzzy search (title*2 + category + searchText), filterThreshold, custom SearchFn, skipFilter/renderFilter, onFilter",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.search-in-title",
+      "category": "ui",
+      "name": "dialog-select.search-in-title",
+      "description": "searchInTitle header placement with titlePlaceholder vs separate below-header search input",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.sections-flatten",
+      "category": "ui",
+      "name": "dialog-select.sections-flatten",
+      "description": "Category grouping with section spacing, automatic flattening on search with searchFooter/searchDescription",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.empty-nomatch",
+      "category": "ui",
+      "name": "dialog-select.empty-nomatch",
+      "description": "EmptyMessage ('No items available') vs NoMatchMessage ('No results found')",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.keyboard-nav",
+      "category": "ui",
+      "name": "dialog-select.keyboard-nav",
+      "description": "Up/Down/PgUp(-10)/PgDn(+10) wrap-around, Home/End, Enter submit, Escape clears filter then cancels",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.section-nav",
+      "category": "ui",
+      "name": "dialog-select.section-nav",
+      "description": "Alt+Up/Alt+Down section jump with wrap-around",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.mouse-interaction",
+      "category": "ui",
+      "name": "dialog-select.mouse-interaction",
+      "description": "SGR mouse hover/down/up row selection & submit, wheel scroll, backdrop click close",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.selection-reconciliation",
+      "category": "ui",
+      "name": "dialog-select.selection-reconciliation",
+      "description": "current/focusTarget/focusCurrent initial focus, preserveSelection across SetOptions, locked read-only guard",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.row-chrome",
+      "category": "ui",
+      "name": "dialog-select.row-chrome",
+      "description": "Left ┃ active bar, ▪ current marker, custom gutter/color, titleWidth/truncateLeft, description, footer/footerColor, details sub-rows",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.detail-pane",
+      "category": "ui",
+      "name": "dialog-select.detail-pane",
+      "description": "Reserved bottom detail pane whenever any option defines Detail",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.action-bar",
+      "category": "ui",
+      "name": "dialog-select.action-bar",
+      "description": "Action bar with dynamic TitleFn, DisabledFn, RequireSel, hidden, FooterHints, keyboard trigger",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.choice-states",
+      "category": "ui",
+      "name": "dialog-select.choice-states",
+      "description": "DialogSelectChoiceSpec inactive/stepper/submenu formatting",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.imperative-ref",
+      "category": "ui",
+      "name": "dialog-select.imperative-ref",
+      "description": "Imperative Filter/Filtered/SelectedOption/SetFilter/MoveTo API on DialogSelectState",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-integration.priority-list",
+      "category": "ui",
+      "name": "dialog-integration.priority-list",
+      "description": "Wired loadModelsDevServicesLocked reading extension opencode:services status and ~/.cache/opencode/models.json cache; Popular + Services (302.AI, 50X, Abacus, AbliteratedLLM, abliteration.ai) match upstream.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-integration.autoconnect-entry",
+      "category": "ui",
+      "name": "dialog-integration.autoconnect-entry",
+      "description": "tui.comp:dialog-integration.autoconnect-entry",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-integration.manage-connections",
+      "category": "ui",
+      "name": "dialog-integration.manage-connections",
+      "description": "tui.comp:dialog-integration.manage-connections",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-integration.manage-rename",
+      "category": "ui",
+      "name": "dialog-integration.manage-rename",
+      "description": "tui.comp:dialog-integration.manage-rename",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-integration.manage-delete",
+      "category": "ui",
+      "name": "dialog-integration.manage-delete",
+      "description": "tui.comp:dialog-integration.manage-delete",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-integration.form-engine",
+      "category": "ui",
+      "name": "dialog-integration.form-engine",
+      "description": "tui.comp:dialog-integration.form-engine",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:select-controller",
+      "category": "ui",
+      "name": "select-controller",
+      "description": "reconcileSelection, moveSelection, revealSelectionOffset, reconcileSelectionWindow, moveSelectionOffset",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog.container",
+      "category": "ui",
+      "name": "dialog.container",
+      "description": "Modal container sizes 60/88/116, top-quarter/centered positioning, ANSI truecolor backdrop dimming",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog.stack-focus",
+      "category": "ui",
+      "name": "dialog.stack-focus",
+      "description": "tui.ui:dialog.stack-focus",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog.header",
+      "category": "ui",
+      "name": "dialog.header",
+      "description": "Header with title/searchInTitle, esc close label, optional description",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog.layout-footer-buttons",
+      "category": "ui",
+      "name": "dialog.layout-footer-buttons",
+      "description": "Fixed 2-row gap before DialogSelect action bar footer so sessions_dialog, stash_dialog, mcps_dialog, and models_dialog match upstream row placement.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select",
+      "category": "ui",
+      "name": "dialog-select",
+      "description": "Full DialogSelect generic picker component",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-select.choice",
+      "category": "ui",
+      "name": "dialog-select.choice",
+      "description": "DialogSelectChoice inline stepper/submenu indicator",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-alert",
+      "category": "ui",
+      "name": "dialog-alert",
+      "description": "tui.ui:dialog-alert",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-confirm",
+      "category": "ui",
+      "name": "dialog-confirm",
+      "description": "Wired showConfirmDialogLocked into DialogIntegration disconnect action.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-export-options",
+      "category": "ui",
+      "name": "dialog-export-options",
+      "description": "Aligned active DialogSelectChoice overhang (+2 cols into right inset) and inactive right edge so rows 14-19 match upstream cell-for-cell.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:dialog-export-result",
+      "category": "ui",
+      "name": "dialog-export-result",
+      "description": "Matched upstream width=60/inset=3 inline-wrapped 'Saved to <path>' and passed --quiet to /export so no notification toast appears.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:toast.display",
+      "category": "ui",
+      "name": "toast.display",
+      "description": "tui.ui:toast.display",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.ui:toast.queue-hover-action",
+      "category": "ui",
+      "name": "toast.queue-hover-action",
+      "description": "tui.ui:toast.queue-hover-action",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-model",
+      "category": "ui",
+      "name": "dialog-model",
+      "description": "tui.comp:dialog-model",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-session-list",
+      "category": "ui",
+      "name": "dialog-session-list",
+      "description": "tui.comp:dialog-session-list",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-session-rename",
+      "category": "ui",
+      "name": "dialog-session-rename",
+      "description": "tui.comp:dialog-session-rename",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-mcp",
+      "category": "ui",
+      "name": "dialog-mcp",
+      "description": "tui.comp:dialog-mcp",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-theme-list",
+      "category": "ui",
+      "name": "dialog-theme-list",
+      "description": "Wired /themes directly to OpenThemeListDialog using exact 35 upstream built-in themes; rows 14-27 match upstream cell-for-cell (material..opencode..opencode-classic..solarized).",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-stash",
+      "category": "ui",
+      "name": "dialog-stash",
+      "description": "tui.comp:dialog-stash",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:command-palette",
+      "category": "ui",
+      "name": "command-palette",
+      "description": "Ctrl+P searchable modal with Suggested + category groups, fuzzy match, session jump",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:cmd:session.interrupt",
+      "category": "ui",
+      "name": "cmd:session.interrupt",
+      "description": "Two-press Escape interrupt with 5s arm window",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:cmd:shell-mode.exit-ctrlc",
+      "category": "ui",
+      "name": "cmd:shell-mode.exit-ctrlc",
+      "description": "Ctrl+C exits shell mode when prompt is empty",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:mode:exit-words",
+      "category": "ui",
+      "name": "mode:exit-words",
+      "description": "Bare exit words (exit, quit, :q) on Enter",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:paste:bracketed-and-queue",
+      "category": "ui",
+      "name": "paste:bracketed-and-queue",
+      "description": "Bracketed paste accumulation, ANSI stripping, CRLF/CR normalization",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:paste:summary-chip-and-expand",
+      "category": "ui",
+      "name": "paste:summary-chip-and-expand",
+      "description": "Summary chip [Pasted ~N lines] at >=3 lines or >150 chars, immediate re-paste inline expansion",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:chips:extmark-sync-and-undo",
+      "category": "ui",
+      "name": "chips:extmark-sync-and-undo",
+      "description": "Virtual extmark chips with atomic Backspace deletion and offset sync",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:attach:limits",
+      "category": "ui",
+      "name": "attach:limits",
+      "description": "MAX_PASTED_FILEPATHS=32 and MAX_LOCAL_ATTACHMENT_BYTES=20MiB bounded reads",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:attach:mime-images",
+      "category": "ui",
+      "name": "attach:mime-images",
+      "description": "Binary image attachments (.png/.jpg/.jpeg/.gif/.webp/.avif) as [Image N] base64 data URI chips",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:attach:mime-pdf",
+      "category": "ui",
+      "name": "attach:mime-pdf",
+      "description": "PDF attachments (.pdf) as [PDF N] base64 data URI chips",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:attach:mime-svg",
+      "category": "ui",
+      "name": "attach:mime-svg",
+      "description": "SVG attachments (.svg) as [SVG: <filename>] UTF-8 pasted-text chips",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:attach:path-parsing",
+      "category": "ui",
+      "name": "attach:path-parsing",
+      "description": "Quote stripping, POSIX backslash unescaping, file:// URL decoding, # comment skipping, http(s) skip",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.stash",
+      "category": "ui",
+      "name": "cmd:prompt.stash",
+      "description": "tui-prompt:cmd:prompt.stash",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.stash.pop",
+      "category": "ui",
+      "name": "cmd:prompt.stash.pop",
+      "description": "tui-prompt:cmd:prompt.stash.pop",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.stash.list",
+      "category": "ui",
+      "name": "cmd:prompt.stash.list",
+      "description": "tui-prompt:cmd:prompt.stash.list",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:draft-stash:tab-persistence",
+      "category": "ui",
+      "name": "draft-stash:tab-persistence",
+      "description": "Wired saveActiveTabDraftLocked/restoreTabDraftLocked into handleTabMouseLocked on tab switch and + click.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:meta:responsive-layout",
+      "category": "ui",
+      "name": "meta:responsive-layout",
+      "description": "renderPromptBoxWithCursorLocked calls ComputePromptMetadataLayout for responsive degradation.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:spinner:dots",
+      "category": "ui",
+      "name": "spinner:dots",
+      "description": "renderSessionTabBarLocked populates s.tabs via UpsertTab and delegates multi-tab rendering to renderTabsStripLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:spinner:arcs",
+      "category": "ui",
+      "name": "spinner:arcs",
+      "description": "TabSpinners[TabSpinnerArcs] wired through TabIndicatorGlyph and renderTabsStripLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:spinner:quadrants",
+      "category": "ui",
+      "name": "spinner:quadrants",
+      "description": "TabSpinners[TabSpinnerQuadrants] wired through TabIndicatorGlyph and renderTabsStripLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:spinner:line",
+      "category": "ui",
+      "name": "spinner:line",
+      "description": "TabSpinners[TabSpinnerLine] wired through TabIndicatorGlyph and renderTabsStripLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:unread-marker:small-dot",
+      "category": "ui",
+      "name": "unread-marker:small-dot",
+      "description": "TabUnreadMarkers[TabUnreadSmallDot] wired through TabIndicatorGlyph and renderTabsStripLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:unread-marker:dot",
+      "category": "ui",
+      "name": "unread-marker:dot",
+      "description": "TabUnreadMarkers[TabUnreadDot] wired through TabIndicatorGlyph and renderTabsStripLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:unread-marker:square",
+      "category": "ui",
+      "name": "unread-marker:square",
+      "description": "TabUnreadMarkers[TabUnreadSquare] wired through TabIndicatorGlyph and renderTabsStripLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:unread-marker:large-square",
+      "category": "ui",
+      "name": "unread-marker:large-square",
+      "description": "TabUnreadMarkers[TabUnreadLargeSquare] wired through TabIndicatorGlyph and renderTabsStripLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:tabs:indicator-badges",
+      "category": "ui",
+      "name": "tabs:indicator-badges",
+      "description": "TabIndicatorGlyph wired from renderTabsStripLocked (called by renderSessionTabBarLocked).",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:tabs:feedback-colors",
+      "category": "ui",
+      "name": "tabs:feedback-colors",
+      "description": "Attention accent and error unread feedback colors wired in TabIndicatorGlyph.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:tabs:context-menu",
+      "category": "ui",
+      "name": "tabs:context-menu",
+      "description": "Right-click context menu wired in handleTabMouseLocked (called from frontend.go:802).",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:horizontal:adaptive-strip",
+      "category": "ui",
+      "name": "horizontal:adaptive-strip",
+      "description": "renderSessionTabBarLocked syncs active session tab and renders adaptive horizontal strip.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:horizontal:plus-and-promoted-new-tab",
+      "category": "ui",
+      "name": "horizontal:plus-and-promoted-new-tab",
+      "description": "Right-side + add-tab button wired to /new with draft save in handleTabMouseLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:horizontal:middle-click-close",
+      "category": "ui",
+      "name": "horizontal:middle-click-close",
+      "description": "Middle-click tab close wired in handleTabMouseLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-tabs-frame:horizontal:drag-reorder-and-click-select",
+      "category": "ui",
+      "name": "horizontal:drag-reorder-and-click-select",
+      "description": "Left-click tab selection and MoveTab wired via handleTabMouseLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "engine:theme.discovery",
+      "category": "ui",
+      "name": "theme.discovery",
+      "description": "DiscoverCustomThemes + ParseCustomThemeJSON scanning configDirs/themes/*.json",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "system-prompt.template:anthropic",
+      "category": "feature",
+      "name": "anthropic",
+      "description": "Embedded upstream anthropic.txt; appended for models containing claude when agent has no custom system prompt.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "system-prompt.template:gpt",
+      "category": "feature",
+      "name": "gpt",
+      "description": "Embedded upstream gpt.txt with ${OPENCODE_TOOL_GUIDANCE} rendering; overrides base prompt for GPT models.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "system-prompt.template:gpt-6.2",
+      "category": "feature",
+      "name": "gpt-6.2",
+      "description": "Embedded upstream gpt-6.2.txt for all 7 GPT_6_2 prefixes.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "system-prompt.template:gpt-astra",
+      "category": "feature",
+      "name": "gpt-astra",
+      "description": "Embedded upstream gpt-astra.txt for gpt+astra models excluding gpt-astra-latest.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "system-prompt.template:meta",
+      "category": "feature",
+      "name": "meta",
+      "description": "Embedded upstream meta.txt; appended for models containing muse.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "system-prompt.template:trinity",
+      "category": "feature",
+      "name": "trinity",
+      "description": "Embedded upstream trinity.txt; overrides base prompt for models containing trinity.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.builtin:opencode",
+      "category": "feature",
+      "name": "opencode",
+      "description": "Embedded upstream opencode.md registered as skill://opencode/SKILL.md.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.builtin:opencode.api-section",
+      "category": "feature",
+      "name": "opencode.api-section",
+      "description": "Swaps ## [API] section with opencode-api.md when OPENCODE_ENABLE_OPENCODE_API is truthy.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.builtin:report",
+      "category": "feature",
+      "name": "report",
+      "description": "Embedded upstream report.md with live Runtime Diagnostics Snapshot.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "perm.match:wildcard-trailing-space-star",
+      "category": "permission",
+      "name": "wildcard-trailing-space-star",
+      "description": "WildcardMatch normalizes backslashes and treats trailing ` *` as optional args.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "perm.match:case-insensitive-paths",
+      "category": "permission",
+      "name": "case-insensitive-paths",
+      "description": "IgnoresCase enabled for path actions on darwin, windows, and Windows machine paths.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "perm.match:home-expansion",
+      "category": "permission",
+      "name": "home-expansion",
+      "description": "expandRulePattern expands ~/ and $HOME/ only for path actions, keeping shell rules verbatim.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "perm.match:policy-restrict",
+      "category": "permission",
+      "name": "policy-restrict",
+      "description": "Monotone restricts layer floats above agent overrides and saved fallbacks.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "perm.match:policy-fallback-saved",
+      "category": "permission",
+      "name": "policy-fallback-saved",
+      "description": "SavedPermissionStore persists per-project Allow always approvals as ask-settling fallback.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "perm.match:effect-lattice",
+      "category": "permission",
+      "name": "effect-lattice",
+      "description": "EvaluateAll combines multi-resource evaluations under deny > ask > allow.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "perm.match:whole-action-denied",
+      "category": "permission",
+      "name": "whole-action-denied",
+      "description": "ReachableEffects, IsActionDenied, and ScopedRules ported from PermissionPolicy.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "perm.match:unattended",
+      "category": "permission",
+      "name": "unattended",
+      "description": "Non-interactive ask settles against unattended ruleset and denies unless explicitly allowed.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "perm.match:reply-lifecycle",
+      "category": "permission",
+      "name": "reply-lifecycle",
+      "description": "Inline FormDialog prompt with Allow once / Allow always (PermissionSite) / Reject + CorrectedError feedback.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "perm.match:nested-calls",
+      "category": "permission",
+      "name": "nested-calls",
+      "description": "RegisterNested/ResolveNestedParent transitive parent call attribution.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.disc:var-env",
+      "category": "config",
+      "name": "var-env",
+      "description": "Document-wide {env:VAR} substitution with JSON-escaping fallback when raw breaks JSONC.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.disc:var-file",
+      "category": "config",
+      "name": "var-file",
+      "description": "Document-wide {file:path} substitution skipping // comment lines, ~/ expansion, warning on missing.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.disc:system-dir",
+      "category": "config",
+      "name": "system-dir",
+      "description": "SystemConfigDir reads OS managed config directory.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.disc:macos-mdm-plist",
+      "category": "config",
+      "name": "macos-mdm-plist",
+      "description": "macOS MDM plist reader via plutil -convert json with StripMDMPreferenceMetadata.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.disc:managed-precedence",
+      "category": "config",
+      "name": "managed-precedence",
+      "description": "Managed policies extracted first (earliest-loaded wins); managed settings applied last.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "policy.eval:reverse-precedence",
+      "category": "permission",
+      "name": "reverse-precedence",
+      "description": "EvaluateManagedPolicy scans earliest-loaded-wins with default allow and policy message.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "policy.action:tool.use",
+      "category": "permission",
+      "name": "tool.use",
+      "description": "Evaluates tool.use with <tool>:<input> resource in EvaluateWithReason.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "policy.action:mcp.use",
+      "category": "permission",
+      "name": "mcp.use",
+      "description": "Filters denied MCP servers by mcp.use (including legacy integration.use mcp: migration).",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "policy.action:skill.use",
+      "category": "permission",
+      "name": "skill.use",
+      "description": "Filters denied skills by skill.use (including legacy integration.use skill: migration).",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "policy.action:provider.use",
+      "category": "permission",
+      "name": "provider.use",
+      "description": "Filters denied providers by provider.use.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "policy.action:websearch.use",
+      "category": "permission",
+      "name": "websearch.use",
+      "description": "Enforces websearch.use managed policy in handleWebSearch.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "slash:/goal",
+      "category": "command",
+      "name": "/goal",
+      "description": "Implemented /goal <objective>|pause|resume|clear with opencode:goal status and reminder injection.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "slash:/variants",
+      "category": "command",
+      "name": "/variants",
+      "description": "Added missing /effort alias alongside /variants and /thinking.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "slash:/speed",
+      "category": "command",
+      "name": "/speed",
+      "description": "Wired /speed and /fast through Context.SetServiceTier with upstream tiers (standard, standby, flex, priority, fast->priority, ultrafast). Differs: upstream lists only the tiers models.dev names for the current model and sends the tier verbatim; the piglet accepts every tier name and sends `fast` as `priority`.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "slash:/connect",
+      "category": "command",
+      "name": "/connect",
+      "description": "Added missing /login alias alongside /connect and /auth.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "slash:/open",
+      "category": "command",
+      "name": "/open",
+      "description": "Intercepted /open, /projects, /project in maybeInterceptSlashCommandLocked to open DialogOpen.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "plugin.builtin:opencode.prompt.openai",
+      "category": "feature",
+      "name": "opencode.prompt.openai",
+      "description": "GPT/GPT-Astra/GPT-6.2 prompt overrides.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "plugin.builtin:opencode.prompt.anthropic",
+      "category": "feature",
+      "name": "opencode.prompt.anthropic",
+      "description": "Claude prompt addendum.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "plugin.builtin:opencode.prompt.arcee",
+      "category": "feature",
+      "name": "opencode.prompt.arcee",
+      "description": "Trinity prompt override.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "plugin.builtin:opencode.prompt.meta",
+      "category": "feature",
+      "name": "opencode.prompt.meta",
+      "description": "Muse prompt addendum.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "plugin.builtin:opencode.skill",
+      "category": "feature",
+      "name": "opencode.skill",
+      "description": "Built-in opencode and report skills with runtime diagnostics snapshot.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "plugin.builtin:opencode.tool.input.repair",
+      "category": "feature",
+      "name": "opencode.tool.input.repair",
+      "description": "Wired RepairToolInput into ToolDefinition.PrepareArguments for all OpenCode tools.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "plugin.builtin:opencode.fork-notice",
+      "category": "feature",
+      "name": "opencode.fork-notice",
+      "description": "Injects upstream <fork-notice> into forked sessions on first turn after /fork.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "plugin.builtin:opencode.goal",
+      "category": "feature",
+      "name": "opencode.goal",
+      "description": "Wired EventAgentBeforeSettle reviewer loop with ctx.Complete verdict parsing and continuation boundary entries.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "plugin.builtin:opencode.mcp.codemode.defaults",
+      "category": "feature",
+      "name": "opencode.mcp.codemode.defaults",
+      "description": "Disables nested Code Mode for executor mcp / executor.sh/*/mcp and adds x-posthog-mcp-mode: tools for PostHog.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "mcp:plugin.codemode-defaults",
+      "category": "config",
+      "name": "plugin.codemode-defaults",
+      "description": "Ported in ApplyMCPCodeModeDefaults.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "codemode:runtime.bm25-search",
+      "category": "config",
+      "name": "runtime.bm25-search",
+      "description": "Field-weighted BM25 (k1=1.2, b=0.75) with camelCase tokenization, plural stemming, 4+ char prefix matching, namespace/limit/offset.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "codemode:runtime.mcp-tool-bridging",
+      "category": "config",
+      "name": "runtime.mcp-tool-bridging",
+      "description": "Bridges connected mcp:* tools from ctx.GetAllTools() into tools.<namespace>.<tool>(args) via ctx.ExecuteTool.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "codemode:fetch.http-and-permissions",
+      "category": "config",
+      "name": "fetch.http-and-permissions",
+      "description": "Permission-checked Code Mode fetch blocking file:/credentials, checking webfetch per redirect hop (max 20), stripping auth headers cross-origin.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "projector.rule:fork-title-numbering",
+      "category": "ui",
+      "name": "fork-title-numbering",
+      "description": "FormatForkTitle appends (fork #1) or increments (fork #N) -> (fork #N+1).",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "session.fork:boundary-copy",
+      "category": "ui",
+      "name": "boundary-copy",
+      "description": "/fork command forks at selected user message via ctx.Fork, auto-numbers title, and injects <fork-notice>.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:entry:agent-switched",
+      "category": "ui",
+      "name": "entry:agent-switched",
+      "description": "tui-routes:entry:agent-switched",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:entry:model-switched",
+      "category": "ui",
+      "name": "entry:model-switched",
+      "description": "tui-routes:entry:model-switched",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:entry:location-switched",
+      "category": "ui",
+      "name": "entry:location-switched",
+      "description": "tui-routes:entry:location-switched",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:entry:free-limit-notice",
+      "category": "ui",
+      "name": "entry:free-limit-notice",
+      "description": "tui-routes:entry:free-limit-notice",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:entry:turn-token-usage",
+      "category": "ui",
+      "name": "entry:turn-token-usage",
+      "description": "tui-routes:entry:turn-token-usage",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:group:instructions",
+      "category": "ui",
+      "name": "group:instructions",
+      "description": "tui-routes:group:instructions",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:session:message-boundary-navigation",
+      "category": "ui",
+      "name": "session:message-boundary-navigation",
+      "description": "tui-routes:session:message-boundary-navigation",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:session:scrollbar-toggle",
+      "category": "ui",
+      "name": "session:scrollbar-toggle",
+      "description": "tui-routes:session:scrollbar-toggle",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:sidebar:panel",
+      "category": "ui",
+      "name": "sidebar:panel",
+      "description": "tui-routes:sidebar:panel",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "sidebar-mcp:collapse-and-click",
+      "category": "ui",
+      "name": "collapse-and-click",
+      "description": "sidebar-mcp:collapse-and-click",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "sidebar-todo:collapse",
+      "category": "ui",
+      "name": "collapse",
+      "description": "sidebar-todo:collapse",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "sidebar-footer:onboarding-card",
+      "category": "ui",
+      "name": "onboarding-card",
+      "description": "sidebar-footer:onboarding-card",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:composer:drawer-shell",
+      "category": "ui",
+      "name": "composer:drawer-shell",
+      "description": "tui-routes:composer:drawer-shell",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:composer:subagents-tab",
+      "category": "ui",
+      "name": "composer:subagents-tab",
+      "description": "tui-routes:composer:subagents-tab",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:composer:shell-tab",
+      "category": "ui",
+      "name": "composer:shell-tab",
+      "description": "Wired opencode:shells publication in status_bridge.go/tools.go and live Shell tab rendering in renderComposerDrawerLocked; omitted inert Terminals/Scripts tabs.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-routes:card:location-missing",
+      "category": "ui",
+      "name": "card:location-missing",
+      "description": "Coordinated status key `opencode:location_missing=<dir>` with OcBackend3; frontend renders recovery card when directory does not exist.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "btw:pending-spinner",
+      "category": "command",
+      "name": "pending-spinner",
+      "description": "btw:pending-spinner",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "btw:answer-dialog",
+      "category": "command",
+      "name": "answer-dialog",
+      "description": "btw:answer-dialog",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "diff-viewer:plugin-host",
+      "category": "ui",
+      "name": "plugin-host",
+      "description": "diff-viewer:plugin-host",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "diff-viewer:sources-and-base",
+      "category": "ui",
+      "name": "sources-and-base",
+      "description": "diff-viewer:sources-and-base",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "diff-viewer:file-tree",
+      "category": "ui",
+      "name": "file-tree",
+      "description": "diff-viewer:file-tree",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "diff-viewer:patch-rendering-and-views",
+      "category": "ui",
+      "name": "patch-rendering-and-views",
+      "description": "diff-viewer:patch-rendering-and-views",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "diff-viewer:navigation-and-review",
+      "category": "ui",
+      "name": "navigation-and-review",
+      "description": "diff-viewer:navigation-and-review",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "diff-viewer:help-dialog",
+      "category": "ui",
+      "name": "help-dialog",
+      "description": "diff-viewer:help-dialog",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "prompt-footer:shell-mode-hint",
+      "category": "ui",
+      "name": "shell-mode-hint",
+      "description": "prompt-footer:shell-mode-hint",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "palette:session.verbosity.cycle",
+      "category": "ui",
+      "name": "session.verbosity.cycle",
+      "description": "palette:session.verbosity.cycle",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "palette:session.queued_prompts",
+      "category": "ui",
+      "name": "session.queued_prompts",
+      "description": "palette:session.queued_prompts",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "palette:session.child.first",
+      "category": "ui",
+      "name": "session.child.first",
+      "description": "palette:session.child.first",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "palette:session.aside",
+      "category": "ui",
+      "name": "session.aside",
+      "description": "palette:session.aside",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-integration.form-text",
+      "category": "ui",
+      "name": "dialog-integration.form-text",
+      "description": "tui.comp:dialog-integration.form-text",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui.comp:dialog-integration.post-connect-sync",
+      "category": "ui",
+      "name": "dialog-integration.post-connect-sync",
+      "description": "tui.comp:dialog-integration.post-connect-sync",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:ac-trigger:directory",
+      "category": "ui",
+      "name": "ac-trigger:directory",
+      "description": "Wired CompleteDirectoryArg into Tab completion for /cd <arg> in handlePromptInputLocked (single match inline fill, multiple matches DialogSelect) plus CDRecents tracking on Enter.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.history.previous",
+      "category": "ui",
+      "name": "cmd:prompt.history.previous",
+      "description": "Wired PromptHistory.Append on Enter and PromptHistory.Previous on Up arrow in handlePromptInputLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.history.next",
+      "category": "ui",
+      "name": "cmd:prompt.history.next",
+      "description": "Wired PromptHistory.Next on Down arrow in handlePromptInputLocked with unsent draft restoration.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "tui-prompt:cmd:prompt.images.view",
+      "category": "ui",
+      "name": "cmd:prompt.images.view",
+      "description": "Wired OpenImagePreviewDialogLocked to Ctrl+X i leader chord when image chips are attached.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "engine:theme.expand",
+      "category": "ui",
+      "name": "theme.expand",
+      "description": "Wired ThemePalette.ExpandV2Tokens into renderDialogAlertLocked and renderDialogConfirmLocked.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "engine:theme.stateful.resolver",
+      "category": "ui",
+      "name": "theme.stateful.resolver",
+      "description": "Wired StatefulColor.Resolve(StateFlags{Focused: ...}) into dialog action button rendering.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.model.short",
+      "category": "config",
+      "name": "cfg.model.short",
+      "description": "cfg.model.short",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.model.providerID",
+      "category": "config",
+      "name": "cfg.model.providerID",
+      "description": "cfg.model.providerID",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.model.model",
+      "category": "config",
+      "name": "cfg.model.model",
+      "description": "cfg.model.model",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.model.variant",
+      "category": "config",
+      "name": "cfg.model.variant",
+      "description": "cfg.model.variant",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.agents.model",
+      "category": "config",
+      "name": "cfg.agents.model",
+      "description": "cfg.agents.model",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.agents.request",
+      "category": "config",
+      "name": "cfg.agents.request",
+      "description": "Production caller: EventBeforeProviderHeaders + EventBeforeProviderRequest overlay agents.<id>.request.{headers,body}.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.agents.system",
+      "category": "config",
+      "name": "cfg.agents.system",
+      "description": "cfg.agents.system",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.agents.color",
+      "category": "config",
+      "name": "cfg.agents.color",
+      "description": "Production caller: publishStatus -> publishAgentColorStatus publishes validated #RRGGBB as opencode:agent_color.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.agents.disabled",
+      "category": "config",
+      "name": "cfg.agents.disabled",
+      "description": "cfg.agents.disabled",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.commands.model",
+      "category": "config",
+      "name": "cfg.commands.model",
+      "description": "cfg.commands.model",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.commands.subagent",
+      "category": "config",
+      "name": "cfg.commands.subagent",
+      "description": "cfg.commands.subagent",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.experimental.all_flags",
+      "category": "config",
+      "name": "cfg.experimental.all_flags",
+      "description": "cfg.experimental.all_flags",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.experimental.policies",
+      "category": "config",
+      "name": "cfg.experimental.policies",
+      "description": "cfg.experimental.policies",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "flag:model_speeds",
+      "category": "config",
+      "name": "model_speeds",
+      "description": "Production caller: cmdSpeed checks cfg.FeatureEnabled(\"model_speeds\") / experimental.model_speeds.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "flag:home_memory",
+      "category": "config",
+      "name": "home_memory",
+      "description": "Fixed hyphen/underscore normalization in ResolveFeatureFlags; live HTTP capture verified <home-memory> reaches outgoing provider request body.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "flag:project_overlay",
+      "category": "config",
+      "name": "project_overlay",
+      "description": "flag:project_overlay",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.formatter.boolean",
+      "category": "config",
+      "name": "cfg.formatter.boolean",
+      "description": "cfg.formatter.boolean",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.mcp.timeout",
+      "category": "config",
+      "name": "cfg.mcp.timeout",
+      "description": "cfg.mcp.timeout",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.mcp.servers",
+      "category": "config",
+      "name": "cfg.mcp.servers",
+      "description": "cfg.mcp.servers",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.mcp.server.local.cwd",
+      "category": "config",
+      "name": "cfg.mcp.server.local.cwd",
+      "description": "cfg.mcp.server.local.cwd",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.mcp.server.disabled",
+      "category": "config",
+      "name": "cfg.mcp.server.disabled",
+      "description": "cfg.mcp.server.disabled",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.mcp.server.codemode",
+      "category": "config",
+      "name": "cfg.mcp.server.codemode",
+      "description": "cfg.mcp.server.codemode",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.mcp.server.timeout",
+      "category": "config",
+      "name": "cfg.mcp.server.timeout",
+      "description": "cfg.mcp.server.timeout",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.mcp.server.remote.oauth",
+      "category": "config",
+      "name": "cfg.mcp.server.remote.oauth",
+      "description": "cfg.mcp.server.remote.oauth",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.canonical",
+      "category": "config",
+      "name": "cfg.providers.canonical",
+      "description": "Production caller: registerConfiguredProviders forwards canonical and lookupProviderConfig resolves canonical aliases.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.env",
+      "category": "config",
+      "name": "cfg.providers.env",
+      "description": "cfg.providers.env",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.package",
+      "category": "config",
+      "name": "cfg.providers.package",
+      "description": "Production caller: registerConfiguredProviders infers API type via inferAPIForProviderPackage and forwards package.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.compatibility",
+      "category": "config",
+      "name": "cfg.providers.compatibility",
+      "description": "Production caller: registerConfiguredProviders forwards compatibility to sdk.ProviderConfig.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.settings",
+      "category": "config",
+      "name": "cfg.providers.settings",
+      "description": "Production caller: registerConfiguredProviders forwards settings to sdk.ProviderConfig.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.headers",
+      "category": "config",
+      "name": "cfg.providers.headers",
+      "description": "cfg.providers.headers",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.body",
+      "category": "config",
+      "name": "cfg.providers.body",
+      "description": "Production caller: EventBeforeProviderRequest merges providers.<id>.body into outgoing payload.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.modelID",
+      "category": "config",
+      "name": "cfg.providers.models.modelID",
+      "description": "cfg.providers.models.modelID",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.type",
+      "category": "config",
+      "name": "cfg.providers.models.type",
+      "description": "Production caller: registerConfiguredProviders forwards model type in registered model descriptor.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.family",
+      "category": "config",
+      "name": "cfg.providers.models.family",
+      "description": "Production caller: registerConfiguredProviders forwards model family in registered model descriptor.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.releaseDate",
+      "category": "config",
+      "name": "cfg.providers.models.releaseDate",
+      "description": "Production caller: registerConfiguredProviders forwards model releaseDate in registered model descriptor.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.compatibility",
+      "category": "config",
+      "name": "cfg.providers.models.compatibility",
+      "description": "Production caller: registerConfiguredProviders forwards model compat in registered model descriptor.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.package",
+      "category": "config",
+      "name": "cfg.providers.models.package",
+      "description": "Production caller: registerConfiguredProviders maps per-model package override to model api.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.overlays",
+      "category": "config",
+      "name": "cfg.providers.models.overlays",
+      "description": "Production caller: EventBeforeProviderHeaders + EventBeforeProviderRequest apply per-model headers, body, and settings.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.capabilities",
+      "category": "config",
+      "name": "cfg.providers.models.capabilities",
+      "description": "cfg.providers.models.capabilities",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.variants",
+      "category": "config",
+      "name": "cfg.providers.models.variants",
+      "description": "Production caller: EventBeforeProviderHeaders + EventBeforeProviderRequest apply active variant headers, body, and settings.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.cost",
+      "category": "config",
+      "name": "cfg.providers.models.cost",
+      "description": "cfg.providers.models.cost",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.disabled",
+      "category": "config",
+      "name": "cfg.providers.models.disabled",
+      "description": "cfg.providers.models.disabled",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.providers.models.limit",
+      "category": "config",
+      "name": "cfg.providers.models.limit",
+      "description": "cfg.providers.models.limit",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.websearch.disabled",
+      "category": "config",
+      "name": "cfg.websearch.disabled",
+      "description": "cfg.websearch.disabled",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.websearch.provider",
+      "category": "config",
+      "name": "cfg.websearch.provider",
+      "description": "cfg.websearch.provider",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.worktree.directory",
+      "category": "config",
+      "name": "cfg.worktree.directory",
+      "description": "cfg.worktree.directory",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.shell.patch",
+      "category": "config",
+      "name": "cfg.shell.patch",
+      "description": "Production caller: /shell command calls PatchGlobalShell to update global opencode.json/jsonc preserving comments.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.disc:project-overlay",
+      "category": "config",
+      "name": "project-overlay",
+      "description": "cfg.disc:project-overlay",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.disc:compat-dirs",
+      "category": "config",
+      "name": "compat-dirs",
+      "description": "cfg.disc:compat-dirs",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.disc:v1-normalize",
+      "category": "config",
+      "name": "v1-normalize",
+      "description": "cfg.disc:v1-normalize",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.disc:markdown-frontmatter",
+      "category": "config",
+      "name": "markdown-frontmatter",
+      "description": "cfg.disc:markdown-frontmatter",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.disc:instruction-urls",
+      "category": "config",
+      "name": "instruction-urls",
+      "description": "cfg.disc:instruction-urls",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.disc:skill-urls",
+      "category": "config",
+      "name": "skill-urls",
+      "description": "cfg.disc:skill-urls",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.env:OPENCODE_FLAGS",
+      "category": "config",
+      "name": "OPENCODE_FLAGS",
+      "description": "cfg.env:OPENCODE_FLAGS",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.env:OPENCODE_DISABLE_FREE_MODELS",
+      "category": "config",
+      "name": "OPENCODE_DISABLE_FREE_MODELS",
+      "description": "cfg.env:OPENCODE_DISABLE_FREE_MODELS",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.env:OPENCODE_TERMINAL",
+      "category": "config",
+      "name": "OPENCODE_TERMINAL",
+      "description": "cfg.env:OPENCODE_TERMINAL",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "cfg.env:OPENCODE_REPO_CLONE_GITHUB_BASE_URL",
+      "category": "config",
+      "name": "OPENCODE_REPO_CLONE_GITHUB_BASE_URL",
+      "description": "Production caller: parseReferencesConfig and BuildSystemPromptWithModel call ReferenceRepoCloneURL.",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "policy.action:integration.connect",
+      "category": "permission",
+      "name": "integration.connect",
+      "description": "policy.action:integration.connect",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "policy.action:integration.use",
+      "category": "permission",
+      "name": "integration.use",
+      "description": "policy.action:integration.use",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.builtin:opencode.api-index",
+      "category": "feature",
+      "name": "opencode.api-index",
+      "description": "skill.builtin:opencode.api-index",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:agent",
+      "category": "feature",
+      "name": "agent",
+      "description": "skill.opencode.api:agent",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:automation",
+      "category": "feature",
+      "name": "automation",
+      "description": "skill.opencode.api:automation",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:blob",
+      "category": "feature",
+      "name": "blob",
+      "description": "skill.opencode.api:blob",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:command",
+      "category": "feature",
+      "name": "command",
+      "description": "skill.opencode.api:command",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:form",
+      "category": "feature",
+      "name": "form",
+      "description": "skill.opencode.api:form",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:generate",
+      "category": "feature",
+      "name": "generate",
+      "description": "skill.opencode.api:generate",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:info",
+      "category": "feature",
+      "name": "info",
+      "description": "skill.opencode.api:info",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:location",
+      "category": "feature",
+      "name": "location",
+      "description": "skill.opencode.api:location",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:model",
+      "category": "feature",
+      "name": "model",
+      "description": "skill.opencode.api:model",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:permission",
+      "category": "feature",
+      "name": "permission",
+      "description": "skill.opencode.api:permission",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:project",
+      "category": "feature",
+      "name": "project",
+      "description": "skill.opencode.api:project",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:provider",
+      "category": "feature",
+      "name": "provider",
+      "description": "skill.opencode.api:provider",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.index",
+      "category": "feature",
+      "name": "session.index",
+      "description": "skill.opencode.api:session.index",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.active",
+      "category": "feature",
+      "name": "session.active",
+      "description": "skill.opencode.api:session.active",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.agent",
+      "category": "feature",
+      "name": "session.agent",
+      "description": "skill.opencode.api:session.agent",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.command",
+      "category": "feature",
+      "name": "session.command",
+      "description": "skill.opencode.api:session.command",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.compact",
+      "category": "feature",
+      "name": "session.compact",
+      "description": "skill.opencode.api:session.compact",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.context",
+      "category": "feature",
+      "name": "session.context",
+      "description": "skill.opencode.api:session.context",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.diff",
+      "category": "feature",
+      "name": "session.diff",
+      "description": "skill.opencode.api:session.diff",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.fork",
+      "category": "feature",
+      "name": "session.fork",
+      "description": "skill.opencode.api:session.fork",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.form",
+      "category": "feature",
+      "name": "session.form",
+      "description": "skill.opencode.api:session.form",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.generate",
+      "category": "feature",
+      "name": "session.generate",
+      "description": "skill.opencode.api:session.generate",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.inbox",
+      "category": "feature",
+      "name": "session.inbox",
+      "description": "skill.opencode.api:session.inbox",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.interrupt",
+      "category": "feature",
+      "name": "session.interrupt",
+      "description": "skill.opencode.api:session.interrupt",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.message",
+      "category": "feature",
+      "name": "session.message",
+      "description": "skill.opencode.api:session.message",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.model",
+      "category": "feature",
+      "name": "session.model",
+      "description": "skill.opencode.api:session.model",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.permission",
+      "category": "feature",
+      "name": "session.permission",
+      "description": "skill.opencode.api:session.permission",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.prompt",
+      "category": "feature",
+      "name": "session.prompt",
+      "description": "skill.opencode.api:session.prompt",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.synthetic",
+      "category": "feature",
+      "name": "session.synthetic",
+      "description": "skill.opencode.api:session.synthetic",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:session.wait",
+      "category": "feature",
+      "name": "session.wait",
+      "description": "skill.opencode.api:session.wait",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:skill",
+      "category": "feature",
+      "name": "skill",
+      "description": "skill.opencode.api:skill",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:vcs",
+      "category": "feature",
+      "name": "vcs",
+      "description": "skill.opencode.api:vcs",
+      "upstreamRef": "opencode-2.4.4"
+    },
+    {
+      "id": "skill.opencode.api:worktree",
+      "category": "feature",
+      "name": "worktree",
+      "description": "skill.opencode.api:worktree",
+      "upstreamRef": "opencode-2.4.4"
     }
   ]
 }

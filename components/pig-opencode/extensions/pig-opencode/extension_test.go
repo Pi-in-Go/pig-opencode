@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 func TestStripJSONCAndConfigLoading(t *testing.T) {
@@ -382,10 +382,10 @@ func TestOpenCodeV243ToolsPatchExecuteUndoAndModelPolicy(t *testing.T) {
 		t.Fatalf("expected extension named pig-opencode")
 	}
 
-	// 1. Model policy: default 12 wire tools vs GPT-5+ patch swap vs opt-in todowrite.
+	// 1. Model policy: default 11 wire tools (webfetch moved into Code Mode fetch() in v2.7.0) vs GPT-5+ patch swap vs opt-in todowrite.
 	cfg := &OpenCodeConfig{}
 	defTools := activeToolListForModel("porter-1", cfg)
-	wantDef := []string{"edit", "glob", "grep", "question", "read", "shell", "skill", "subagent", "webfetch", "websearch", "write", "execute"}
+	wantDef := []string{"edit", "glob", "grep", "question", "read", "shell", "skill", "subagent", "websearch", "write", "execute"}
 	if !reflect.DeepEqual(defTools, wantDef) {
 		t.Fatalf("default active tools = %v, want %v", defTools, wantDef)
 	}
@@ -871,14 +871,14 @@ func TestV243CommandsAndCodeModeBridge(t *testing.T) {
 		t.Fatalf("unexpected session summary:\n%s", sum)
 	}
 
-	// Re-assert exact 12 default wire tools and 11 GPT-5 wire tools invariant.
+	// Re-assert exact 11 default wire tools and 10 GPT-5 wire tools invariant.
 	defTools := activeToolListForModel("claude-sonnet-4-5", &OpenCodeConfig{})
-	if len(defTools) != 12 {
-		t.Fatalf("expected 12 default wire tools, got %d: %v", len(defTools), defTools)
+	if len(defTools) != 11 {
+		t.Fatalf("expected 11 default wire tools, got %d: %v", len(defTools), defTools)
 	}
 	gpt5Tools := activeToolListForModel("gpt-5", &OpenCodeConfig{})
-	if len(gpt5Tools) != 11 {
-		t.Fatalf("expected 11 GPT-5 wire tools, got %d: %v", len(gpt5Tools), gpt5Tools)
+	if len(gpt5Tools) != 10 {
+		t.Fatalf("expected 10 GPT-5 wire tools, got %d: %v", len(gpt5Tools), gpt5Tools)
 	}
 }
 

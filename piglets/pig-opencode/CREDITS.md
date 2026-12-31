@@ -6,6 +6,6 @@
 
 - **opencode** — Anomaly
   URL: https://github.com/anomalyco/opencode
-  Version: v2.4.4
-  Pinned revision: `2bd7b0a1379794d95e5c95e9cb0780acf7f238ad`
+  Version: v2.7.0
+  Pinned revision: `a90d7121ba3a903317386641cd76447a3810ca51`
   License: MIT (`licenses/opencode-LICENSE`)

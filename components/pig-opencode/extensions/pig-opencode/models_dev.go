@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 //go:embed models_dev_fallback.json
@@ -203,8 +203,18 @@ func LoadModelsDevServices(allowFetch bool) []ModelsDevServiceEntry {
 }
 
 func modelsDevFetchDisabled() bool {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv("OPENCODE_DISABLE_MODELS_FETCH")))
-	return v == "1" || v == "true" || v == "yes"
+	for _, key := range []string{
+		"OPENCODE_DISABLE_MODELS_FETCH",
+		"PIG_OFFLINE",
+		"PI_OFFLINE",
+		"OPENCODE_OFFLINE",
+	} {
+		v := strings.ToLower(strings.TrimSpace(os.Getenv(key)))
+		if v == "1" || v == "true" || v == "yes" || v == "on" {
+			return true
+		}
+	}
+	return false
 }
 
 func modelsDevURL() string {
@@ -227,7 +237,7 @@ func refreshModelsDevCache(endpoint, cachePath string, timeout time.Duration) er
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "opencode/2.4.3")
+	req.Header.Set("User-Agent", "opencode/2.5.1")
 	client := &http.Client{Timeout: timeout}
 	resp, err := client.Do(req)
 	if err != nil {

@@ -3,7 +3,7 @@ package pigopencode
 import (
 	"context"
 	"fmt"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -72,10 +72,15 @@ func (s *runtimeState) handleEdit(ctx sdk.Context, params map[string]any) (any, 
 		}
 		s.recordModifiedFile(ctx, absPath)
 		s.runFormattersForFile(absPath)
+		diagText, diagList := s.collectLSPDiagnosticsForFile(absPath, updated)
+		details := map[string]any{"path": absPath, "filePath": absPath}
+		if len(diagList) > 0 {
+			details["diagnostics"] = diagList
+		}
 		return sdk.ToolResult{
-			Content: "Edit applied successfully.",
+			Content: "Edit applied successfully." + diagText,
 			Preview: fmt.Sprintf("edited %s", filepath.Base(absPath)),
-			Details: map[string]any{"path": absPath, "filePath": absPath},
+			Details: details,
 		}, nil
 	}
 
@@ -108,16 +113,21 @@ func (s *runtimeState) handleEdit(ctx sdk.Context, params map[string]any) (any, 
 
 	s.recordModifiedFile(ctx, absPath)
 	s.runFormattersForFile(absPath)
+	diagText, diagList := s.collectLSPDiagnosticsForFile(absPath, outText)
 	patch := buildUnifiedDiff(absPath, normContent, updated)
 
+	details := map[string]any{
+		"path":     absPath,
+		"filePath": absPath,
+		"patch":    patch,
+	}
+	if len(diagList) > 0 {
+		details["diagnostics"] = diagList
+	}
 	return sdk.ToolResult{
-		Content: "Edit applied successfully.",
+		Content: "Edit applied successfully." + diagText,
 		Preview: fmt.Sprintf("edited %s", filepath.Base(absPath)),
-		Details: map[string]any{
-			"path":     absPath,
-			"filePath": absPath,
-			"patch":    patch,
-		},
+		Details: details,
 	}, nil
 }
 

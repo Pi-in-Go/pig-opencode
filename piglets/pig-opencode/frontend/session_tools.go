@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 // diffLineKind classifies one line in a parsed unified diff hunk.
@@ -749,8 +749,6 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 		fg := s.theme.TextMuted
 		if failed {
 			fg = s.theme.Error
-		} else if card.WaitingForPermission {
-			fg = s.theme.Warning
 		}
 		prefix := icon + " "
 		if showSpinner {
@@ -783,8 +781,6 @@ func (s *session) renderEnhancedToolCardLocked(nodeID string, card fe.ToolCard, 
 	borderColor := s.theme.Border
 	if isError {
 		borderColor = s.theme.Error
-	} else if card.WaitingForPermission {
-		borderColor = s.theme.Warning
 	}
 	innerW := width - 3
 	if innerW < 8 {

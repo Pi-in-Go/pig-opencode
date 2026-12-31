@@ -302,7 +302,7 @@ func BuiltinSkillVirtualFiles(cfg *OpenCodeConfig) map[string]string {
 
 	var idx strings.Builder
 	idx.WriteString("# OpenCode HTTP API Reference\n\n")
-	idx.WriteString("Use `fetch(\"opencode:///api/...\")` inside Code Mode or HTTP requests against the local OpenCode server.\n\n")
+	idx.WriteString("Use `fetch(\"opencode:///api/...\")` inside Code Mode (gated by the `opencode_api` permission) or HTTP requests against the local OpenCode server. Only the curated routes listed below are exposed.\n\n")
 	idx.WriteString("## Conventions\n")
 	idx.WriteString("- `current` in place of `{sessionID}` aliases the calling session.\n")
 	idx.WriteString("- Directory scoping uses the `x-opencode-directory` header or `directory` query parameter.\n")

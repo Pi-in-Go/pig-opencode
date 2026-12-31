@@ -7,23 +7,21 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
 type fakeTrustStateCtx struct {
-	state sdk.ProjectTrustState
-	err   error
+	trusted bool
+	err     error
 }
 
-func (f fakeTrustStateCtx) ProjectTrustState() (sdk.ProjectTrustState, error) {
-	return f.state, f.err
+func (f fakeTrustStateCtx) IsProjectTrusted() (bool, error) {
+	return f.trusted, f.err
 }
 
 // TestProjectTrustStateHelperAndConfigLoading verifies that project-scoped files
-// load ONLY when the host reports sdk.ProjectTrustStateTrusted ("trusted"), and
-// fail closed on refused, undecided, nil context, or an older host that returns
-// an error for projectTrustState.
+// load ONLY when the host reports trusted=true via IsProjectTrusted(), and
+// fail closed on untrusted, nil context, or an older host that returns
+// an error for isProjectTrusted.
 func TestProjectTrustStateHelperAndConfigLoading(t *testing.T) {
 	t.Setenv("PIG_CODING_AGENT_DIR", "")
 	t.Setenv("PI_CODING_AGENT_DIR", "")
@@ -77,9 +75,8 @@ func TestProjectTrustStateHelperAndConfigLoading(t *testing.T) {
 		name string
 		ctx  projectTrustProvider
 	}{
-		{name: "undecided", ctx: fakeTrustStateCtx{state: sdk.ProjectTrustStateUndecided}},
-		{name: "refused", ctx: fakeTrustStateCtx{state: sdk.ProjectTrustStateRefused}},
-		{name: "old_host_unknown_method", ctx: fakeTrustStateCtx{err: errors.New("unknown host method: projectTrustState")}},
+		{name: "untrusted", ctx: fakeTrustStateCtx{trusted: false}},
+		{name: "old_host_unknown_method", ctx: fakeTrustStateCtx{err: errors.New("unknown host method: isProjectTrusted")}},
 		{name: "nil_ctx", ctx: nil},
 	}
 
@@ -123,7 +120,7 @@ func TestProjectTrustStateHelperAndConfigLoading(t *testing.T) {
 
 	// Trusted state loads all project resources.
 	t.Run("trusted", func(t *testing.T) {
-		ctx := fakeTrustStateCtx{state: sdk.ProjectTrustStateTrusted}
+		ctx := fakeTrustStateCtx{trusted: true}
 		if !isProjectTrusted(ctx) {
 			t.Fatalf("trusted state must return true")
 		}
@@ -181,34 +178,26 @@ func TestSessionStartProjectTrustStateOverWire(t *testing.T) {
 		{
 			name: "trusted",
 			wireReply: func() *wireCallResult {
-				return &wireCallResult{Result: json.RawMessage(`{"state":"trusted"}`)}
+				return &wireCallResult{Result: json.RawMessage(`{"trusted":true}`)}
 			},
 			expectMCP:      true,
 			expectWarnNote: false,
 		},
 		{
-			name: "refused",
+			name: "untrusted",
 			wireReply: func() *wireCallResult {
-				return &wireCallResult{Result: json.RawMessage(`{"state":"refused"}`)}
+				return &wireCallResult{Result: json.RawMessage(`{"trusted":false}`)}
 			},
 			expectMCP:      false,
 			expectWarnNote: true,
 		},
 		{
-			name: "undecided",
-			wireReply: func() *wireCallResult {
-				return &wireCallResult{Result: json.RawMessage(`{"state":"undecided"}`)}
-			},
-			expectMCP:      false,
-			expectWarnNote: false, // fake host has hasUI=true: PiG already asked in interactive UI
-		},
-		{
 			name: "old_host_error",
 			wireReply: func() *wireCallResult {
-				return &wireCallResult{Error: &wireErrorObj{Code: "unsupported", Message: "unknown method: projectTrustState"}}
+				return &wireCallResult{Error: &wireErrorObj{Code: "unsupported", Message: "unknown method: isProjectTrusted"}}
 			},
 			expectMCP:      false,
-			expectWarnNote: false, // hasUI=true, non-refused state
+			expectWarnNote: false, // hasUI=true, host returned error
 		},
 	}
 
@@ -252,7 +241,7 @@ func TestSessionStartProjectTrustStateOverWire(t *testing.T) {
 				case "call":
 					var cr *wireCallResult
 					switch env.Call.Method {
-					case "projectTrustState":
+					case "isProjectTrusted":
 						cr = tc.wireReply()
 					case "registerMcpServer":
 						var args map[string]any
@@ -322,8 +311,8 @@ func TestPermissionRejectPlainAbortsVsFeedbackContinues(t *testing.T) {
 		}
 		h := startExtensionTestHost(t, tmp)
 		h.dispatchEvent("session_start", json.RawMessage(`{"reason":"startup"}`), func(method string, _ map[string]any) json.RawMessage {
-			if method == "projectTrustState" {
-				return json.RawMessage(`{"state":"trusted"}`)
+			if method == "isProjectTrusted" {
+				return json.RawMessage(`{"trusted":true}`)
 			}
 			return json.RawMessage(`{}`)
 		})
@@ -353,8 +342,8 @@ func TestPermissionRejectPlainAbortsVsFeedbackContinues(t *testing.T) {
 						"values":    map[string]any{"decision": "reject", "reason": feedback},
 					})
 					res = b
-				case "projectTrustState":
-					res = json.RawMessage(`{"state":"trusted"}`)
+				case "isProjectTrusted":
+					res = json.RawMessage(`{"trusted":true}`)
 				}
 				h.writeFrame(wireEnvelope{Type: "call_result", ID: env.ID, CallResult: &wireCallResult{Result: res}})
 			case "response":

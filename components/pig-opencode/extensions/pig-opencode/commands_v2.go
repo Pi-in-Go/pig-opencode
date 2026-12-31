@@ -10,11 +10,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 func (s *runtimeState) registerV2Commands(ext *sdk.Extension) {
 	ext.Command("btw", "One-shot answer from the session's context without adding to it", s.cmdBtw)
+	ext.Command("side", "One-shot answer from the session's context without adding to it", s.cmdBtw)
 	ext.Command("cd", "Change working directory", s.cmdCd)
 	ext.Command("clear", "Clear session", func(ctx sdk.Context, _ string) error {
 		return s.cmdNew(ctx)
@@ -53,14 +54,15 @@ func (s *runtimeState) registerV2Commands(ext *sdk.Extension) {
 	ext.Command("fork", "Fork session from message", s.cmdFork)
 	ext.Command("reload", "Reload configuration", s.cmdReload)
 	ext.Command("background", "Background active tasks", func(ctx sdk.Context, _ string) error {
-		bgShells.mu.Lock()
+		bgMgr := s.getBgShells()
+		bgMgr.mu.Lock()
 		running := 0
-		for _, p := range bgShells.procs {
-			if !p.Done {
+		for _, p := range bgMgr.procs {
+			if p != nil && !p.Done {
 				running++
 			}
 		}
-		bgShells.mu.Unlock()
+		bgMgr.mu.Unlock()
 		safeNotify(ctx, fmt.Sprintf("Backgrounded active run (%d background shell task(s) tracked).", running), "info")
 		return nil
 	})
@@ -288,13 +290,14 @@ func (s *runtimeState) cmdEditor(ctx sdk.Context, _ string) error {
 
 func (s *runtimeState) cmdHighlights(ctx sdk.Context) error {
 	text := strings.Join([]string{
-		"OpenCode v2.4.4 / pig-opencode v0.2.0 Highlights:",
-		"  • Searchable /themes Swatch Picker: Type-to-filter across all 48 themes with 5-color ANSI swatch previews (respecting NO_COLOR).",
+		"OpenCode v2.7.0 / pig-opencode v0.2.0 Highlights:",
+		"  • Searchable /themes Swatch Picker: Type-to-filter across all 47 themes with 5-color ANSI swatch previews (respecting NO_COLOR).",
 		"  • Command Palette Session Jump: Paste a session ID (`ses_...`, UUID, prefix, or `opencode://session/<id>`) into Ctrl+P to jump straight to `/resume <id>`.",
 		"  • Built-In Worktree Tools: Manage isolated git worktrees via /worktrees or Code Mode (`tools.opencode.worktree_list`, `worktree_create`, `worktree_remove`).",
 		"  • Live Code Mode Bridge: `execute` scripts call real Go-backed `tools.opencode.*` (`models`, `cd`, `session_read`, `session_search`, `session_rename`, `session_move`, `session_interrupt`, `worktree_*`, `list_mcp_resources`).",
-		"  • Ephemeral /btw Side-Questions: Ask quick questions against current conversation context without polluting the session transcript.",
-		"  • Exact 12 Default Wire Tools & 47 Themes: Native Go binary on PiG v0.9.0 with alphabetical `/` command autocomplete.",
+		"  • Ephemeral /btw Side-Questions: Ask quick questions against current conversation context without polluting the session transcript (alias: /side).",
+		"  • Code Mode fetch(): HTTP requests and curated `opencode:///api/...` routes under webfetch/opencode_api permissions; `explore` enables `execute` by default.",
+		"  • Exact 11 Default Wire Tools & 47 Themes: Native Go binary on PiG 1.0.0 with alphabetical `/` command autocomplete, head+tail output truncation, and Ctrl+Shift+P / Super+K palette shortcuts.",
 	}, "\n")
 	safeNotify(ctx, text, "info")
 	return nil
@@ -799,7 +802,7 @@ func (s *runtimeState) cmdPlugins(ctx sdk.Context) error {
 	var b strings.Builder
 	b.WriteString("OpenCode Plugins & Fused Components\n")
 	b.WriteString("  Fused PiG extensions:\n")
-	b.WriteString("    - pig-opencode (OpenCode v2.4.4 tools, agents, commands, Code Mode, permissions)\n")
+	b.WriteString("    - pig-opencode (OpenCode v2.7.0 tools, agents, commands, Code Mode, permissions)\n")
 	b.WriteString("    - pig-mcp-adapter (opencode.json MCP bridge)\n")
 	if disabled, src := isHarnessDropInDisabledFor(s.effectiveCwd(ctx), pigAgentDir()); disabled {
 		fmt.Fprintf(&b, "  Native OpenCode drop-in discovery: disabled (%s)\n", src)
@@ -957,7 +960,21 @@ func (s *runtimeState) cmdDebug(ctx sdk.Context) error {
 	fmt.Fprintf(&b, "  Active Tools: %s (%d)\n", strings.Join(activeTools, ", "), len(activeTools))
 	fmt.Fprintf(&b, "  MCP:          %s\n", formatMCPStatus(cfg, regMCP))
 	fmt.Fprintf(&b, "  Formatters:   %d configured\n", len(cfg.Formatter))
-	fmt.Fprintf(&b, "  LSP Servers:  %d configured\n", len(cfg.LSP))
+	if cfg.LSPDisabled {
+		b.WriteString("  LSP Servers:  disabled (lsp=false)\n")
+	} else if snaps := s.lsp.statusSnapshots(cfg); len(snaps) > 0 {
+		var parts []string
+		for _, sn := range snaps {
+			if sn.Error != "" {
+				parts = append(parts, fmt.Sprintf("%s=%s (%s)", sn.Name, sn.Status, sn.Error))
+			} else {
+				parts = append(parts, fmt.Sprintf("%s=%s", sn.Name, sn.Status))
+			}
+		}
+		fmt.Fprintf(&b, "  LSP Servers:  %d configured (%s)\n", len(snaps), strings.Join(parts, ", "))
+	} else {
+		fmt.Fprintf(&b, "  LSP Servers:  %d configured\n", len(cfg.LSP))
+	}
 	fmt.Fprintf(&b, "  References:   %d configured\n", len(cfg.References))
 	fmt.Fprintf(&b, "  Policies:     %d rule(s)\n", len(cfg.PolicyRules))
 	fmt.Fprintf(&b, "  Config Files: %d loaded\n", len(cfg.LoadedFiles))

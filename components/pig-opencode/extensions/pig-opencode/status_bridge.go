@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 func safeIsIdle(ctx sdk.Context) bool {
@@ -26,44 +26,31 @@ func safeHasPendingMessages(ctx sdk.Context) bool {
 	return v
 }
 
-func safeGetSteeringMessages(ctx sdk.Context) ([]string, bool) {
-	list, err := ctx.GetSteeringMessages()
-	if err != nil {
-		return nil, false
-	}
-	return list, true
+// Note: PiG SDK v0.9.5 does not expose steering/follow-up queue inspection or
+// mutation RPCs on sdk.Context; return unavailable so callers fall back to
+// local queue state.
+func safeGetSteeringMessages(_ sdk.Context) ([]string, bool) {
+	return nil, false
 }
 
-func safeGetFollowUpMessages(ctx sdk.Context) ([]string, bool) {
-	list, err := ctx.GetFollowUpMessages()
-	if err != nil {
-		return nil, false
-	}
-	return list, true
+func safeGetFollowUpMessages(_ sdk.Context) ([]string, bool) {
+	return nil, false
 }
 
-func safeRemoveSteeringMessage(ctx sdk.Context, idx int) (bool, bool) {
-	v, err := ctx.RemoveSteeringMessage(idx)
-	if err != nil {
-		return false, false
-	}
-	return v, true
+func safeRemoveSteeringMessage(_ sdk.Context, _ int) (bool, bool) {
+	return false, false
 }
 
-func safeRemoveFollowUpMessage(ctx sdk.Context, idx int) (bool, bool) {
-	v, err := ctx.RemoveFollowUpMessage(idx)
-	if err != nil {
-		return false, false
-	}
-	return v, true
+func safeRemoveFollowUpMessage(_ sdk.Context, _ int) (bool, bool) {
+	return false, false
 }
 
-func safeClearSteeringQueue(ctx sdk.Context) bool {
-	return ctx.ClearSteeringQueue() == nil
+func safeClearSteeringQueue(_ sdk.Context) bool {
+	return false
 }
 
-func safeClearFollowUpQueue(ctx sdk.Context) bool {
-	return ctx.ClearFollowUpQueue() == nil
+func safeClearFollowUpQueue(_ sdk.Context) bool {
+	return false
 }
 
 type queuedItem struct {
@@ -508,9 +495,10 @@ func (s *runtimeState) publishComposerStatuses(ctx sdk.Context) {
 		s.safeSetStatus(ctx, "opencode:subagents", string(raw))
 	}
 
-	bgShells.mu.Lock()
-	shells := make([]composerShellStatus, 0, len(bgShells.procs))
-	for _, proc := range bgShells.procs {
+	bgMgr := s.getBgShells()
+	bgMgr.mu.Lock()
+	shells := make([]composerShellStatus, 0, len(bgMgr.procs))
+	for _, proc := range bgMgr.procs {
 		if proc == nil {
 			continue
 		}
@@ -521,7 +509,7 @@ func (s *runtimeState) publishComposerStatuses(ctx sdk.Context) {
 			ExitCode: proc.ExitCode,
 		})
 	}
-	bgShells.mu.Unlock()
+	bgMgr.mu.Unlock()
 	sort.Slice(shells, func(i, j int) bool { return shells[i].ID < shells[j].ID })
 	if len(shells) == 0 {
 		s.safeSetStatus(ctx, "opencode:shells", "")

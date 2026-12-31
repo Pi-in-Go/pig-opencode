@@ -39,6 +39,40 @@ func FormatToolRepairNotice(called, target, expression string, inCodeMode, alias
 	return "<tool-repair>\n" + line + "\n</tool-repair>"
 }
 
+// RenameShellCwd renames `cwd` to `workdir` for the `shell` tool unless `workdir`
+// is already set, matching upstream tool-input-repair.ts (#68184).
+func RenameShellCwd(value any) any {
+	obj, ok := value.(map[string]any)
+	if !ok || obj == nil {
+		return value
+	}
+	cwdVal, hasCwd := obj["cwd"]
+	if !hasCwd {
+		return value
+	}
+	if _, hasWorkdir := obj["workdir"]; hasWorkdir {
+		return value
+	}
+	out := make(map[string]any, len(obj))
+	for k, v := range obj {
+		if k == "cwd" {
+			continue
+		}
+		out[k] = v
+	}
+	out["workdir"] = cwdVal
+	return out
+}
+
+// RepairToolInputForTool applies tool-specific pre-repair (e.g. shell `cwd` -> `workdir`)
+// followed by RepairToolInput.
+func RepairToolInputForTool(toolName string, value any, schema map[string]any) any {
+	if toolName == "shell" {
+		value = RenameShellCwd(value)
+	}
+	return RepairToolInput(value, schema)
+}
+
 // RepairToolInput repairs common LLM JSON-schema input mistakes matching
 // upstream packages/core/src/plugin/tool-input-repair.ts:
 //   - Stringified root/nested objects and arrays
