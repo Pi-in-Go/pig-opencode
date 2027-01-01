@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Pi-in-Go/pig-opencode/main/assets/card.webp" alt="pig-opencode — PiG Piglet" width="100%">
+</p>
+
 <h1 align="center">pig-opencode</h1>
 
 <p align="center">

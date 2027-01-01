@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/Pi-in-Go/pig-opencode/main/assets/card.webp" alt="pig-opencode — PiG Piglet" width="100%">
+</p>
+
 # pig-opencode
 
 An unofficial single-binary fused Go homage to Anomaly's [OpenCode](https://github.com/anomalyco/opencode) v2.7.0 (commit `a90d7121ba3a903317386641cd76447a3810ca51`) built on PiG 1.0.0 (SDK `v0.9.6`). Not affiliated with or endorsed by Anomaly.
