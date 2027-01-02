@@ -61,3 +61,7 @@ go -C piglets/pig-opencode/frontend test -count=1 ./...
 ## Upstream and license
 
 Unofficial homage; not affiliated with or endorsed by Anomaly. Licensed under [MIT](LICENSE); upstream notices and pinned commit are in `components/pig-opencode/CREDITS.md`, `components/pig-opencode/provenance.json`, and `components/pig-opencode/licenses/opencode-LICENSE`.
+
+## Trademark
+
+PiG is an independent project inspired by Pi. Pi is a trademark of Earendil Inc. PiG is not affiliated with, endorsed by, or sponsored by Earendil Inc.
